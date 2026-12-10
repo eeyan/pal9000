@@ -132,7 +132,7 @@ describe('completion log', () => {
 
     expect(el('status-strip').hidden).toBe(false);
     expect(el('status-strip').textContent).toContain('0/5 SET 1');
-    expect(el('status-strip').textContent).toContain('0/7 SET 2');
+    expect(el('status-strip').textContent).toContain('0/6 SET 2');
   });
 
   it('renders header, name, both set headings, the done row, and every pending week', async () => {
@@ -166,7 +166,7 @@ describe('completion log', () => {
     expect(texts).toHaveLength(2 + SETS.length + ALL_WEEKS.length);
 
     expect(el('status-strip').textContent).toContain('1/5 SET 1');
-    expect(el('status-strip').textContent).toContain('0/7 SET 2');
+    expect(el('status-strip').textContent).toContain('0/6 SET 2');
   });
 
   it('renders a stored name as literal text, never as markup', async () => {

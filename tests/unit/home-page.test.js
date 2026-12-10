@@ -62,7 +62,7 @@ describe('per-set tally', () => {
 
     expect(setStatus(1).textContent).toBe('1/5 COMPLETE');
     expect(setStatus(1).classList.contains('ok')).toBe(false);
-    expect(setStatus(2).textContent).toBe('0/7 COMPLETE');
+    expect(setStatus(2).textContent).toBe('0/6 COMPLETE');
     expect(setStatus(2).classList.contains('ok')).toBe(false);
   });
 

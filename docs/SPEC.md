@@ -149,6 +149,7 @@ Optional tools get ~15% usage. Levers, in Ian's control as instructor, strongest
 1. Reference the weekly set in class + a recurring LMS announcement (reminders are the cheapest proven lever).
 2. If Baruch course policy allows: a few low-stakes points for completing weekly sets ~~(self-reported or screenshot — no backend needed)~~.
    *Amended 2026-08-31:* **extra credit, not participation** — PAL stays off the syllabus; up to 5 points on each test (Set 1: 1 per verified week; Set 2: 5 for any 5 of 7), added after any curve. The website never mentions grades or points; that lives in the LMS announcement.
+   *Amended 2026-12-09:* **Set 2 is weeks 6–11, not 6–12.** The semester had 11 content weeks; Dec 1 and Dec 8 were final presentations, so there was never a Week 12 set. Mentions of 6–12 below are as written at the time.
    *Amended 2026-08-30:* still no backend, but hand-in is **two per-set checkpoints**, not weekly. Weeks group into sets (1–5 before Test 1, 6–12 before the final); students paste one signed completion log per set into a Brightspace assignment. 79 students × 2 submissions instead of × 12. See "As built (2026-08-30)".
 3. Seed exam-review sessions with questions drawn from the bank so the tool visibly mirrors the exam.
 

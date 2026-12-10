@@ -1,6 +1,6 @@
 // Course structure: weeks grouped into SETS, each set closing at a checkpoint
 // (an in-class test). Students submit their completion log once per set, not
-// weekly — 79 students × 2 checkpoints beats 79 × 12.
+// weekly — 79 students × 2 checkpoints beats 79 × 11.
 //
 // This module ships to the browser AND is imported by Eleventy data files,
 // tests, and scripts/verify.js — keep it dependency-free and side-effect-free.
@@ -16,7 +16,7 @@ export const SETS = [
   },
   {
     set: 2,
-    weeks: [6, 7, 8, 9, 10, 11, 12],
+    weeks: [6, 7, 8, 9, 10, 11],
     checkpoint: 'FINAL EXAM',
     // The final moved to finals week (Dec 15–21, 2026); the exact slot is
     // assigned by the registrar. Until then the heading says FINALS WEEK and
