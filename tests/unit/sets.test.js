@@ -34,6 +34,6 @@ describe('sets', () => {
     expect(setHeading(SETS[0])).toBe('SET 1 · WEEKS 1–5 · DUE OCT 6 (TEST 1)');
     // A set whose exact date isn't assigned yet carries a label instead.
     expect(setHeading({ set: 9, weeks: [6, 7], checkpoint: 'FINAL EXAM', checkpointDate: '2026-12-21', dueLabel: 'FINALS WEEK' })).toBe('SET 9 · WEEKS 6–7 · DUE FINALS WEEK (FINAL EXAM)');
-    expect(setHeading(SETS[1])).toBe('SET 2 · WEEKS 6–11 · DUE FINALS WEEK (FINAL EXAM)');
+    expect(setHeading(SETS[1])).toBe('SET 2 · WEEKS 6–11 · DUE DEC 15 (FINAL EXAM)');
   });
 });

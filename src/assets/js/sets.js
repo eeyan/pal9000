@@ -18,12 +18,10 @@ export const SETS = [
     set: 2,
     weeks: [6, 7, 8, 9, 10, 11],
     checkpoint: 'FINAL EXAM',
-    // The final moved to finals week (Dec 15–21, 2026); the exact slot is
-    // assigned by the registrar. Until then the heading says FINALS WEEK and
-    // the verifier's "after checkpoint" check uses the end of that window.
-    // When the date lands: set checkpointDate and delete dueLabel.
-    checkpointDate: '2026-12-21',
-    dueLabel: 'FINALS WEEK',
+    // Final exam: Dec 15, 2026, 6–8 PM. A set whose date isn't assigned yet
+    // can carry a dueLabel (e.g. 'FINALS WEEK') that replaces the date in the
+    // heading until it lands.
+    checkpointDate: '2026-12-15',
   },
 ];
 
