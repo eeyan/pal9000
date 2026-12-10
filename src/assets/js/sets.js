@@ -43,6 +43,8 @@ export function shortDate(iso) {
 }
 
 // Header line for a set, shared by the home page and the completion log.
+// It names where the log goes: students read "DUE" alone as "finish the
+// weeks by then" and missed that the log has to be submitted.
 export function setHeading(s) {
-  return `SET ${s.set} · ${weekRange(s)} · DUE ${s.dueLabel ?? shortDate(s.checkpointDate)} (${s.checkpoint})`;
+  return `SET ${s.set} · ${weekRange(s)} · DUE ON BRIGHTSPACE ${s.dueLabel ?? shortDate(s.checkpointDate)} (${s.checkpoint})`;
 }

@@ -30,7 +30,8 @@ describe('built site', () => {
     expect($('.mission-list .mission-locked').length).toBe(allWeeks.length - bank.weeks.length);
     for (const s of SETS) {
       const head = $(`#set-${s.set}-h`);
-      expect(head.text(), `set ${s.set} heading`).toContain(setHeading(s));
+      // The page joins the date and checkpoint with non-breaking spaces.
+      expect(head.text().replaceAll('\u00a0', ' '), `set ${s.set} heading`).toContain(setHeading(s));
       expect(head.find(`[data-set-status="${s.set}"]`).length).toBe(1);
       expect(head.closest('.set-block').find('.mission').length).toBe(s.weeks.length);
     }
