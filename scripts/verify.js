@@ -6,6 +6,15 @@
 //   node scripts/verify.js --csv submissions.txt      # CSV instead of a table
 //   node scripts/verify.js --min-score 0.5 subs.txt   # score floor (default 0.7)
 //   cat log.txt | node scripts/verify.js
+//   node scripts/verify.js --set 2 submissions.zip [typed.txt]
+//
+// A .zip is the LMS's bulk download of the assignment's submissions. Each log
+// in it is tied to the student who submitted it: the output gains a leading
+// STUDENT column (enter points against that, not the typed NAME), logs merge
+// per student, a typed NAME that isn't the submitting student is flagged,
+// and submissions with no log in them (attachment only) are listed. Plain
+// text passed alongside (screenshots typed out) joins the student whose name
+// its NAME line matches.
 //
 // Input is plain text: every "PAL 9000 · COMPLETION LOG" header starts a new
 // student's log. Paste Brightspace text submissions one after another (or
@@ -20,6 +29,7 @@
 import { readFileSync } from 'node:fs';
 import { LOG_HEADER, normalizeName, parseLog, verifyCompletion } from '../src/assets/js/completion.js';
 import { SETS } from '../src/assets/js/sets.js';
+import { readSubmissions, sameStudent } from './lib/submissions.js';
 
 const args = process.argv.slice(2);
 let onlySet = null;
@@ -44,12 +54,14 @@ if (onlySet !== null && !SETS.some((s) => s.set === onlySet)) {
   process.exit(2);
 }
 
-const text = files.length
-  ? files.map((f) => readFileSync(f, 'utf8')).join('\n')
-  : readFileSync(0, 'utf8');
+// [{ student, text, attachments }] — student is null for plain text.
+const inputs = files.length
+  ? files.flatMap((f) => readSubmissions(f))
+  : [{ student: null, text: readFileSync(0, 'utf8'), attachments: [] }];
+const students = [...new Set(inputs.map((i) => i.student).filter(Boolean))];
 
 // Split on the log header; anything before the first header is ignored.
-const chunks = text.split(LOG_HEADER).slice(1);
+const chunks = inputs.flatMap((inp) => inp.text.split(LOG_HEADER).slice(1).map((chunk) => ({ chunk, student: inp.student })));
 if (chunks.length === 0) {
   console.error(`No logs found — expected at least one "${LOG_HEADER}" header.`);
   process.exit(2);
@@ -61,7 +73,13 @@ const setOfWeek = (w) => SETS.find((s) => s.weeks.includes(w))?.set ?? null;
 const checkpointFor = (w) => SETS.find((s) => s.weeks.includes(w))?.checkpointDate ?? null;
 const label = (w) => `W${String(w).padStart(2, '0')}`;
 
-const logs = chunks.map((chunk, i) => ({ n: i + 1, ...parseLog(chunk) }));
+const logs = chunks.map(({ chunk, student }, i) => ({ n: i + 1, student, ...parseLog(chunk) }));
+// Typed-out logs (no student attached) join the student their NAME matches.
+for (const log of logs) {
+  if (log.student || !log.name) continue;
+  const hits = students.filter((st) => sameStudent(log.name, st));
+  if (hits.length === 1) [log.student] = hits;
+}
 const headerNames = new Set(logs.map((l) => normalizeName(l.name)).filter(Boolean));
 
 // ---------- pass 1: verify each log ----------
@@ -72,6 +90,7 @@ for (const log of logs) {
   log.valid = new Map(); // week → code
   log.other = new Map(); // week → name it verifies under
   if (!log.name) log.flags.push('no name');
+  else if (log.student && !sameStudent(log.name, log.student)) log.flags.push(`NAME "${log.name}" is not the submitting student`);
   if (log.names.length > 1) log.flags.push(`${log.names.length} NAME lines in one paste (two logs merged?)`);
   for (const line of log.unparsed) log.flags.push(`unreadable line: "${line.slice(0, 40)}"`);
 
@@ -110,12 +129,13 @@ for (const log of logs) {
 }
 for (const log of logs) if (sharedFrom.has(log.n)) log.flags.push('code shared with a later log');
 
-// ---------- pass 2: merge logs by name ----------
+// ---------- pass 2: merge logs by submitting student, else by name ----------
 const byName = new Map();
 for (const log of logs) {
-  const key = normalizeName(log.name) || `#${log.n}`;
-  if (!byName.has(key)) byName.set(key, { name: log.name || '(no name)', logs: [], valid: new Map(), other: new Map(), flags: [] });
+  const key = log.student ? `student:${log.student}` : (normalizeName(log.name) || `#${log.n}`);
+  if (!byName.has(key)) byName.set(key, { student: log.student ?? '', name: log.name || '(no name)', logs: [], valid: new Map(), other: new Map(), flags: [] });
   const row = byName.get(key);
+  if (row.name === '(no name)' && log.name) row.name = log.name;
   row.logs.push(log.n);
   for (const [w, c] of log.valid) row.valid.set(w, c);
   for (const [w, nm] of log.other) if (!row.valid.has(w)) row.other.set(w, nm);
@@ -126,6 +146,7 @@ const rows = [...byName.values()].map((r) => {
   for (const w of r.valid.keys()) bySet[setOfWeek(w)] = (bySet[setOfWeek(w)] ?? 0) + 1;
   if (r.logs.length > 1) r.flags.unshift(`${r.logs.length} logs merged (#${r.logs.join(', #')})`);
   return {
+    student: r.student,
     name: r.name,
     logs: r.logs,
     bySet,
@@ -135,20 +156,33 @@ const rows = [...byName.values()].map((r) => {
   };
 });
 
+// Students who submitted something with no log in it: listed, never dropped.
+for (const st of students) {
+  if (rows.some((r) => r.student === st)) continue;
+  const files_ = inputs.filter((i) => i.student === st).flatMap((i) => i.attachments);
+  rows.push({ student: st, name: '—', logs: [], bySet: {}, weeks: [], other: [],
+    flags: [files_.length ? `attachment only (${files_.join(', ')})` : 'no log in the submission'] });
+}
+rows.sort((a, b) => (a.student && b.student ? a.student.localeCompare(b.student) : 0));
+
 // ---------- output ----------
+const withStudents = students.length > 0;
 const setCols = activeSets.map((s) => s.set);
 if (csv) {
   const q = (v) => `"${String(v).replaceAll('"', '""')}"`;
-  console.log(['logs', 'name', ...setCols.map((s) => `set${s}`), 'weeks', 'other', 'flags'].join(','));
+  console.log([...(withStudents ? ['student'] : []), 'logs', 'name', ...setCols.map((s) => `set${s}`), 'weeks', 'other', 'flags'].join(','));
   for (const r of rows) {
-    console.log([q(r.logs.join(' ')), q(r.name), ...setCols.map((s) => r.bySet[s] ?? 0),
+    console.log([...(withStudents ? [q(r.student)] : []), q(r.logs.join(' ')), q(r.name), ...setCols.map((s) => r.bySet[s] ?? 0),
       q(r.weeks.join(' ')), q(r.other.join(' ')), q(r.flags.join('; '))].join(','));
   }
 } else {
   const w = Math.max(4, ...rows.map((r) => r.name.length));
-  console.log(['LOGS'.padEnd(6), 'NAME'.padEnd(w), ...setCols.map((s) => `SET${s}`), 'WEEKS'.padEnd(20), 'OTHER'.padEnd(8), 'FLAGS'].join('  '));
+  const sw = Math.max(7, ...rows.map((r) => r.student.length));
+  const lead = (v) => (withStudents ? [v.padEnd(sw)] : []);
+  console.log([...lead('STUDENT'), 'LOGS'.padEnd(6), 'NAME'.padEnd(w), ...setCols.map((s) => `SET${s}`), 'WEEKS'.padEnd(20), 'OTHER'.padEnd(8), 'FLAGS'].join('  '));
   for (const r of rows) {
     console.log([
+      ...lead(r.student || '—'),
       r.logs.map((n) => `#${n}`).join(',').padEnd(6), r.name.padEnd(w),
       ...setCols.map((s) => String(r.bySet[s] ?? 0).padStart(4)),
       r.weeks.map(label).join(' ').padEnd(20),
@@ -157,4 +191,5 @@ if (csv) {
     ].join('  '));
   }
   console.log(`\n${logs.length} log${logs.length === 1 ? '' : 's'} checked, ${rows.length} student${rows.length === 1 ? '' : 's'}.`);
+  if (withStudents) console.log(`${students.length} submitted.`);
 }

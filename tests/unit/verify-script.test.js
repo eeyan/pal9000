@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildLog, logText, signCompletion } from '../../src/assets/js/completion.js';
@@ -136,5 +136,71 @@ describe('scripts/verify.js', () => {
     expect(table).toContain('NAME');
     expect(table).toMatch(/10 logs checked, \d+ students\./);
     expect(() => execFileSync('node', [SCRIPT], { cwd: ROOT, input: 'nothing here', stdio: 'pipe' })).toThrow();
+  });
+});
+
+// The LMS's bulk download: one entry per submission, named for the student.
+describe('submissions zip', () => {
+  let zrows;
+  let table;
+  beforeAll(async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pal-zip-'));
+    const put = (entry, name, body) => {
+      mkdirSync(join(dir, 'in', entry), { recursive: true });
+      writeFileSync(join(dir, 'in', entry, name), body);
+    };
+    const html = (text) => `<html><head><title>x</title></head><body><p>${text.split('\n').join('<br>')}</p></body></html>`;
+    // Typed name has a middle initial and different case: still the same student.
+    put('101-501 - Jordan Rivera - Dec 14, 2026 915 PM', 'TextSubmission-1.html', html(await log('jordan q. rivera', [6, 7])));
+    // Resubmission after another week, pasted as separate paragraphs.
+    put('101-502 - Jordan Rivera - Dec 15, 2026 530 PM', 'TextSubmission-2.html',
+      `<html><body>${(await log('jordan q. rivera', [6, 7, 8])).split('\n').map((l) => `<div>${l.replace('·', '&middot;')}</div>`).join('')}</body></html>`);
+    // Handed in a classmate's log wholesale: the codes verify, the name isn't theirs.
+    put('102-503 - Casey Lin - Dec 15, 2026 1202 PM', 'TextSubmission-3.html', html(await log('Jordan Q. Rivera', [9])));
+    // Screenshot only; the instructor typed it out into a text file.
+    put('103-504 - Sam Okafor - Dec 15, 2026 545 PM', 'IMG_0042.png', 'not really a png');
+    put('104-505 - Riley Park - Dec 15, 2026 550 PM', 'photo.jpg', 'not really a jpg');
+    writeFileSync(join(dir, 'in', 'index.html'), '<html><body>PAL 9000 · COMPLETION LOG should be ignored here</body></html>');
+    const typed = join(dir, 'typed.txt');
+    writeFileSync(typed, await log('Sam Okafor', [6, 10]));
+    const zip = join(dir, 'subs.zip');
+    execFileSync('zip', ['-qr', zip, '.'], { cwd: join(dir, 'in') });
+    const out = execFileSync('node', [SCRIPT, '--set', '2', '--csv', zip, typed], { encoding: 'utf8' });
+    expect(out.split('\n')[0]).toBe('student,logs,name,set2,weeks,other,flags');
+    zrows = out.trim().split('\n').slice(1).map(parseCsvLine);
+    table = execFileSync('node', [SCRIPT, '--set', '2', zip, typed], { encoding: 'utf8' });
+  });
+  const bare = (c) => c.replace(/^"|"$/g, '');
+  const rowFor = (student) => zrows.map((r) => r.map(bare)).find((r) => r[0] === student);
+
+  it('ties each log to the submitting student and merges resubmissions', () => {
+    const [, , name, set2, weeks, , flags] = rowFor('Jordan Rivera');
+    expect(name).toBe('jordan q. rivera');
+    expect(set2).toBe('3');
+    expect(weeks).toBe('6 7 8');
+    expect(flags).toContain('logs merged');
+    expect(flags).not.toContain('not the submitting student');
+  });
+
+  it('flags a log whose NAME is not the student who submitted it', () => {
+    const [, , , set2, , , flags] = rowFor('Casey Lin');
+    expect(set2).toBe('1'); // counted, flagged: the instructor decides
+    expect(flags).toContain('NAME "Jordan Q. Rivera" is not the submitting student');
+  });
+
+  it('joins a typed-out log to the student it names, and lists attachment-only submissions', () => {
+    const [, , , set2, weeks, , flags] = rowFor('Sam Okafor');
+    expect(set2).toBe('2');
+    expect(weeks).toBe('6 10');
+    expect(flags).not.toContain('attachment only');
+    const riley = rowFor('Riley Park');
+    expect(riley[3]).toBe('0');
+    expect(riley[6]).toBe('attachment only (photo.jpg)');
+    expect(zrows.length).toBe(4);
+  });
+
+  it('adds a STUDENT column to the table', () => {
+    expect(table.split('\n')[0]).toMatch(/^STUDENT\s+LOGS\s+NAME/);
+    expect(table).toContain('4 submitted.');
   });
 });
