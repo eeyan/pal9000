@@ -60,8 +60,17 @@ const inputs = files.length
   : [{ student: null, text: readFileSync(0, 'utf8'), attachments: [] }];
 const students = [...new Set(inputs.map((i) => i.student).filter(Boolean))];
 
-// Split on the log header; anything before the first header is ignored.
-const chunks = inputs.flatMap((inp) => inp.text.split(LOG_HEADER).slice(1).map((chunk) => ({ chunk, student: inp.student })));
+// Students also paste the finish-screen stamp ("PAL 9000 · WEEK 07 · COMPLETE
+// · 8/10 · CODE") instead of the log; read it as that week's record.
+const STAMP_RE = /^\s*PAL 9000\s*·\s*WEEK\s*(\d{1,2})\s*·\s*COMPLETE\s*·\s*(\d+\s*\/\s*\d+)\s*·\s*(\S+)/gmu;
+
+// Split on the log header. In pasted text anything before the first header
+// is ignored; in a named submission it is kept, because students paste the
+// record lines without the header (or with it at the bottom).
+const chunks = inputs.flatMap((inp) => {
+  const parts = inp.text.replace(STAMP_RE, 'W$1 ✓ · $2 · $3').split(LOG_HEADER);
+  return (inp.student ? parts : parts.slice(1)).map((chunk) => ({ chunk, student: inp.student }));
+});
 if (chunks.length === 0) {
   console.error(`No logs found — expected at least one "${LOG_HEADER}" header.`);
   process.exit(2);
@@ -73,7 +82,13 @@ const setOfWeek = (w) => SETS.find((s) => s.weeks.includes(w))?.set ?? null;
 const checkpointFor = (w) => SETS.find((s) => s.weeks.includes(w))?.checkpointDate ?? null;
 const label = (w) => `W${String(w).padStart(2, '0')}`;
 
-const logs = chunks.map(({ chunk, student }, i) => ({ n: i + 1, student, ...parseLog(chunk) }));
+const logs = chunks.map(({ chunk, student }) => ({ student, ...parseLog(chunk) }))
+  .filter((l) => !l.student || l.name || l.records.length || l.unparsed.length) // a submission's empty pieces
+  .map((l, i) => ({ ...l, n: i + 1 }));
+for (const log of logs) {
+  // A paste that lost the line break after the name: "NAME · Jo LeeSET 1 · WEEKS 1–5 · …".
+  log.name = log.name.replace(/\s*SET \d+ · WEEKS .*$/u, '');
+}
 // Typed-out logs (no student attached) join the student their NAME matches.
 for (const log of logs) {
   if (log.student || !log.name) continue;
@@ -89,7 +104,12 @@ for (const log of logs) {
   log.flags = [];
   log.valid = new Map(); // week → code
   log.other = new Map(); // week → name it verifies under
-  if (!log.name) log.flags.push('no name');
+  if (!log.name && log.student) {
+    // Codes are bound to the name, so a log that verifies under the submitting
+    // student's own name is theirs.
+    log.name = log.student;
+    log.flags.push('no NAME line: checked under the submitting student\'s name');
+  } else if (!log.name) log.flags.push('no name');
   else if (log.student && !sameStudent(log.name, log.student)) log.flags.push(`NAME "${log.name}" is not the submitting student`);
   if (log.names.length > 1) log.flags.push(`${log.names.length} NAME lines in one paste (two logs merged?)`);
   for (const line of log.unparsed) log.flags.push(`unreadable line: "${line.slice(0, 40)}"`);

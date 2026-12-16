@@ -47,23 +47,38 @@ function walk(dir) {
 export function readSubmissions(path) {
   if (!/\.zip$/i.test(path)) return [{ student: null, text: readFileSync(path, 'utf8'), attachments: [] }];
 
+  // Every entry is listed, but only the text ones are extracted: attachments
+  // are reported by name, and their file names (screenshots especially) can
+  // carry bytes the file system refuses.
+  const entries = execFileSync('unzip', ['-Z1', path], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\n').filter((e) => e && !e.endsWith('/'));
+  const bySubmission = new Map(); // entry name → item
+  const itemFor = (parts) => {
+    // The student is in whichever path part carries the "id-id - name - date" shape.
+    const key = parts.find((p) => parseEntryName(p));
+    if (!key) return null;
+    const hit = parseEntryName(key);
+    if (!bySubmission.has(key)) bySubmission.set(key, { student: hit.student, text: '', attachments: [] });
+    return { item: bySubmission.get(key), leaf: hit.file ?? parts[parts.length - 1] };
+  };
+  for (const entry of entries) {
+    const found = itemFor(entry.split('/'));
+    if (found && !TEXT_EXT_RE.test(found.leaf)) found.item.attachments.push(found.leaf);
+  }
+
   const dir = mkdtempSync(join(tmpdir(), 'pal-subs-'));
   try {
-    execFileSync('unzip', ['-qq', '-o', path, '-d', dir]);
-    const bySubmission = new Map(); // entry name → item
+    try {
+      execFileSync('unzip', ['-qq', '-o', '-C', path, '*.html', '*.htm', '*.txt', '-d', dir], { stdio: 'pipe' });
+    } catch (err) {
+      // 11 = nothing matched (a zip of attachments only). Anything else is real.
+      if (err.status !== 11) throw new Error(`unzip failed on ${path}: ${String(err.stderr).trim().split('\n')[0]}`);
+    }
     for (const file of walk(dir)) {
-      const parts = relative(dir, file).split(sep);
-      // The student is in whichever path part carries the "id-id - name - date" shape.
-      const hit = parts.map(parseEntryName).find(Boolean);
-      if (!hit) continue;
-      const key = parts.find((p) => parseEntryName(p));
-      if (!bySubmission.has(key)) bySubmission.set(key, { student: hit.student, text: '', attachments: [] });
-      const item = bySubmission.get(key);
-      const leaf = hit.file ?? parts[parts.length - 1];
-      if (TEXT_EXT_RE.test(leaf)) {
-        const raw = readFileSync(file, 'utf8');
-        item.text += `\n${/\.html?$/i.test(leaf) ? htmlToText(raw) : raw}\n`;
-      } else item.attachments.push(leaf);
+      const found = itemFor(relative(dir, file).split(sep));
+      if (!found) continue;
+      const raw = readFileSync(file, 'utf8');
+      found.item.text += `\n${/\.html?$/i.test(found.leaf) ? htmlToText(raw) : raw}\n`;
     }
     return [...bySubmission.values()];
   } finally {

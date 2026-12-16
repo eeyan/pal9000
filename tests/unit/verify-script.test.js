@@ -160,6 +160,18 @@ describe('submissions zip', () => {
     // Screenshot only; the instructor typed it out into a text file.
     put('103-504 - Sam Okafor - Dec 15, 2026 545 PM', 'IMG_0042.png', 'not really a png');
     put('104-505 - Riley Park - Dec 15, 2026 550 PM', 'photo.jpg', 'not really a jpg');
+    // Pasted the record lines only: no header, no NAME.
+    const done = (text) => text.split('\n').filter((l) => /^W\d\d ✓/.test(l));
+    put('105-506 - Avery Stone - Dec 15, 2026 1101 AM', 'TextSubmission-5.html', html(done(await log('Avery Stone', [6, 7, 9])).join('\n')));
+    // Pasted the finish-screen stamps instead of the log.
+    const stamps = done(await log('Devon Ortiz', [8, 11])).map((l) => {
+      const [, w, score, code] = /^W(\d\d) ✓ .* · (\d+\/\d+) · (\S+)$/.exec(l);
+      return `PAL 9000 · WEEK ${w} · COMPLETE · ${score} · ${code}`;
+    });
+    put('106-507 - Devon Ortiz - Dec 15, 2026 1130 AM', 'TextSubmission-6.html', html(stamps.join('\n')));
+    // The paste lost the line break after the name.
+    put('107-508 - Pat Quinn - Dec 15, 2026 1145 AM', 'TextSubmission-7.html',
+      html((await log('Pat', [10])).replace('NAME · Pat\n', 'NAME · Pat')));
     writeFileSync(join(dir, 'in', 'index.html'), '<html><body>PAL 9000 · COMPLETION LOG should be ignored here</body></html>');
     const typed = join(dir, 'typed.txt');
     writeFileSync(typed, await log('Sam Okafor', [6, 10]));
@@ -196,11 +208,26 @@ describe('submissions zip', () => {
     const riley = rowFor('Riley Park');
     expect(riley[3]).toBe('0');
     expect(riley[6]).toBe('attachment only (photo.jpg)');
-    expect(zrows.length).toBe(4);
+    expect(zrows.length).toBe(7);
+  });
+
+  it('counts a paste with no header or NAME under the submitting student', () => {
+    const [, , name, set2, weeks, , flags] = rowFor('Avery Stone');
+    expect(name).toBe('Avery Stone');
+    expect(set2).toBe('3');
+    expect(weeks).toBe('6 7 9');
+    expect(flags).toContain('no NAME line');
+  });
+
+  it('reads finish-screen stamps as records, and a NAME run into the set heading', () => {
+    expect(rowFor('Devon Ortiz').slice(3, 5)).toEqual(['2', '8 11']);
+    const pat = rowFor('Pat Quinn');
+    expect(pat.slice(2, 5)).toEqual(['Pat', '1', '10']);
+    expect(pat[6]).toBe('');
   });
 
   it('adds a STUDENT column to the table', () => {
     expect(table.split('\n')[0]).toMatch(/^STUDENT\s+LOGS\s+NAME/);
-    expect(table).toContain('4 submitted.');
+    expect(table).toContain('7 submitted.');
   });
 });
