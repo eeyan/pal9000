@@ -16,7 +16,10 @@
 // Shared by the browser, tests, and scripts/verify.js — keep it free of DOM
 // and Node-only imports. Hashing uses Web Crypto, which both provide.
 
-export const SALT = 'PAL9000/CIS9000/FA2026';
+import { TERM } from './term.js';
+
+// Bound to the semester: a code from last term does not verify in this one.
+export const SALT = `PAL9000/CIS9000/${TERM.id}`;
 export const LOG_HEADER = 'PAL 9000 · COMPLETION LOG';
 export const NAME_MAX = 60;
 

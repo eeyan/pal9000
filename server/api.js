@@ -1,0 +1,548 @@
+// The PAL 9000 API: one function, Request in, Response out.
+//
+// Its one job is that a student's progress survives anything that happens to a
+// device. Everything a device sends is merged into the record on the server
+// (doc.js: nothing finished is ever dropped) and written with a
+// compare-and-swap, so two devices saving at once can't overwrite each other.
+//
+// It never learns whose progress it keeps. There are no names, emails or
+// passwords; a record belongs to whoever can open it. A browser holds a pass
+// that does, given with the first save. Another device gets in with a pairing
+// code shown on the first, and after a total loss there is a recovery key. The
+// record is sealed so that only those can open it (crypto.js).
+//
+//   acct/<id>   { sessions, key, docs, was }  a record; `docs` is sealed
+//               { movedTo, k }                combined with another record
+//               { gone }                      erased
+//   pair/<tag>  a pairing code: which record, and its key, wrapped; 15 minutes
+//   key/<tag>   a recovery key, likewise, for as long as the record exists
+//   snap/       sealed copies of a record: one per active day, one per clear
+//
+// Storage and the clock are handed in, so the same code runs on the host, in
+// the dev server and in the tests. More in docs/ARCHITECTURE.md.
+
+import { isEmpty, merge, parseDoc, same } from '../src/assets/js/doc.js';
+import { foldTyped, fromCode, fromToken, newKey, open, randomCode, randomId, sameSecret, seal } from './crypto.js';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const COOKIE_DAYS = 400; // the longest browsers honor
+const BODY_MAX = 512 * 1024;
+const SESSIONS_MAX = 24;
+const PAIR_MS = 15 * 60_000;
+const PAIR_LENGTH = 8;
+const KEY_LENGTH = 20;
+const COPY_DAYS = 30;
+const GUESS_COST = 200_000; // rounds of hashing per typed code
+
+export class HttpError extends Error {
+  constructor(status, error, extra = {}) {
+    super(error);
+    Object.assign(this, { status, body: { error, ...extra } });
+  }
+}
+
+// The record was combined with another one while this request was under way.
+class Moved extends Error {}
+
+export function createApi({
+  store, term, forgetAfter = null, adminToken = null, routes = {}, clock = Date.now, insecureCookie = false, guessCost = GUESS_COST,
+  log = () => {}, pause = (ms) => new Promise((r) => { setTimeout(r, ms); }),
+}) {
+  const cookieName = insecureCookie ? 'pal' : '__Host-pal';
+
+  // ---------- storage with compare-and-swap ----------
+
+  // Read, change, write; if someone else wrote in between, start over from what
+  // they wrote. `change` gets the current value (null if none) and returns the
+  // next one, or undefined to leave it alone. → the value now stored.
+  async function swap(key, change) {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const found = await store.get(key);
+      const next = await change(found?.value ?? null);
+      if (next === undefined) return found?.value ?? null;
+      if (await store.set(key, next, found ? { ifMatch: found.etag } : { ifNew: true })) return next;
+      await pause(Math.random() * 25 * 2 ** attempt);
+    }
+    throw new HttpError(503, 'busy');
+  }
+
+  const read = async (key) => (await store.get(key))?.value ?? null;
+
+  // A brake on abuse. It is counted in this process and nowhere else: nothing
+  // about who asked is stored, and a whole class behind one campus address
+  // never queues up to write the same counter.
+  const counts = new Map();
+  function limit(kind, ip, max, now) {
+    const hour = Math.floor(now / HOUR);
+    const key = `${kind} ${ip}`;
+    const was = counts.get(key);
+    const n = was?.hour === hour ? was.n + 1 : 1;
+    if (counts.size > 10_000) counts.clear();
+    counts.set(key, { hour, n });
+    if (n > max) throw new HttpError(429, 'too-many', { retryAfter: Math.ceil(((hour + 1) * HOUR - now) / 1000) });
+  }
+
+  // ---------- records ----------
+
+  const at = (id) => `acct/${id}`;
+  const docLabel = (id) => `${id}/${term}`;
+
+  // From a record and the key that opens it, through any it was combined into.
+  // (Never a circle: progress only moves into a record that hasn't itself moved.)
+  async function follow(row, k) {
+    for (let hops = 0; row?.movedTo && hops < 50; hops += 1) {
+      k = await open(k, row.k, `${row.id} moved`);
+      row = await read(at(row.movedTo));
+    }
+    return row && !row.movedTo ? { acct: row, k } : null;
+  }
+
+  async function docOf(acct, k) {
+    const sealed = acct.docs?.[term];
+    return sealed ? parseDoc(await open(k, sealed, docLabel(acct.id)), term) : null;
+  }
+
+  // Merge a document into a record.
+  async function addDoc({ acct: { id }, k }, incoming, now, alsoChange = (a) => a) {
+    let doc = null;
+    const acct = await swap(at(id), async (row) => {
+      if (!row || row.gone || row.movedTo) throw new Moved();
+      const had = await docOf(row, k);
+      doc = had && incoming ? merge(had, incoming) : (incoming ?? had);
+      const next = await alsoChange(row);
+      if (doc && (!had || !same(had, doc))) {
+        if (had) await keepCopy(row, doc.cleared.all > had.cleared.all || doc.cleared.review > had.cleared.review, now);
+        return { ...next, docs: { ...next.docs, [term]: await seal(k, doc, docLabel(id)) } };
+      }
+      return next === row ? undefined : next;
+    });
+    return { acct, k, doc };
+  }
+
+  // What the record held before the day's first change, and before every clear.
+  async function keepCopy(row, clearing, now) {
+    const name = new Date(now).toISOString().slice(0, clearing ? 19 : 10).replaceAll(':', '');
+    try {
+      await store.set(`snap/${row.id}/${term}/${name}`, row.docs[term], { ifNew: true });
+    } catch (err) {
+      log('keeping a copy failed', err?.message); // worth knowing, not worth failing a save over
+    }
+  }
+
+  // Combine record `from` into `to`. Its progress is copied over first, and it
+  // becomes a pointer only if nothing was saved to it in the meantime; if
+  // something was, that is copied over too. Its other devices follow the
+  // pointer, and so does its recovery key.
+  async function combine(from, to, now) {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const found = await store.get(at(from.acct.id));
+      const row = found?.value;
+      if (!row || row.gone) return;
+      if (row.movedTo) {
+        // Combined by someone else just now. Into the same one: done. Into
+        // another: start over from there, or its progress would be left behind.
+        if ((await follow(row, from.k))?.acct.id === to.acct.id) return;
+        throw new Moved();
+      }
+      await addDoc(to, await docOf(row, from.k), now, (x) => ({ ...x, was: [...new Set([...(x.was ?? []), row.id, ...(row.was ?? [])])] }));
+      const pointer = {
+        v: 1, id: row.id, created: row.created, sessions: row.sessions, key: row.key, movedTo: to.acct.id, k: await seal(from.k, to.k, `${row.id} moved`),
+      };
+      if (await store.set(at(row.id), pointer, { ifMatch: found.etag })) return;
+    }
+    throw new HttpError(503, 'busy');
+  }
+
+  // ---------- sessions ----------
+
+  // A device's pass is `<record id>.<token>`, and it is kept in two places,
+  // because browsers clear each of them at times when they leave the other. The
+  // cookie is set by the server and hidden from scripts, so it outlives Safari's
+  // clean-ups of script storage and is copied into an app put on the home
+  // screen. The page keeps the same pass next to its progress and sends it along;
+  // that one counts first. After a device has changed hands the page says so
+  // (`fresh`), because the cookie may still be the last student's.
+  function passesOf(req, body) {
+    const cookie = new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`).exec(req.headers.get('cookie') ?? '')?.[1];
+    return [...new Set([body.pass, body.fresh === true ? null : cookie])].flatMap((pass) => {
+      const m = /^([\w-]{16,40})\.([\w-]{20,80})$/.exec(pass ?? '');
+      return m ? [{ id: m[1], token: m[2] }] : [];
+    });
+  }
+
+  function cookieFor(pass, maxAge = COOKIE_DAYS * 86_400) {
+    return `${cookieName}=${pass}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${insecureCookie ? '' : '; Secure'}`;
+  }
+
+  function withSession(sessions, tag, session) {
+    const all = { ...sessions, [tag]: session };
+    for (const [old] of Object.entries(all).sort(([, a], [, b]) => b.seen - a.seen).slice(SESSIONS_MAX)) delete all[old];
+    return all;
+  }
+
+  async function newSession(id, k, now) {
+    const token = randomId(32);
+    const mine = await fromToken(token);
+    return { token, tag: mine.tag, session: { k: await seal(mine.key, k, id), seen: now } };
+  }
+
+  // → { acct, k, tag, token } for a device that is let in; { gone: true } if its
+  // record was erased; { out: true } if another device disconnected this one; or
+  // null, for a stranger.
+  async function whoIs(req, body) {
+    let no = null;
+    for (const pass of passesOf(req, body)) {
+      const who = await admit(pass);
+      if (who?.acct) return who;
+      no ??= who;
+    }
+    return no;
+  }
+
+  // A device whose record was combined into another arrives with its old pass:
+  // its session moves to the new record here, before anything else happens, so
+  // whatever pass it is given next is a valid one.
+  async function admit({ id, token }) {
+    const row = await read(at(id));
+    if (!row) return null;
+    if (row.gone) return { gone: true };
+    const mine = await fromToken(token);
+    const session = row.sessions[mine.tag];
+    if (!session) return { out: true };
+    const k = await open(mine.key, session.k, row.id);
+    if (!row.movedTo) return { acct: row, k, tag: mine.tag, token };
+
+    const home = await follow(row, k);
+    if (!home) return null;
+    if (home.acct.gone) return { gone: true };
+    const moved = { k: await seal(mine.key, home.k, home.acct.id), seen: session.seen };
+    const acct = await swap(at(home.acct.id), (x) => {
+      if (!x || x.gone || x.movedTo) throw new Moved();
+      return x.sessions[mine.tag] ? undefined : { ...x, sessions: withSession(x.sessions, mine.tag, moved) };
+    });
+    return { acct, k: home.k, tag: mine.tag, token };
+  }
+
+  function turnAway(who) {
+    if (who?.gone) throw new HttpError(410, 'erased');
+    if (who?.out) throw new HttpError(401, 'disconnected');
+  }
+
+  async function mustBeIn({ req, body }) {
+    const who = await whoIs(req, body);
+    turnAway(who);
+    if (!who) throw new HttpError(401, 'no-record');
+    return who;
+  }
+
+  async function createRecord(doc, now) {
+    const id = randomId(16);
+    const k = newKey();
+    const { token, tag, session } = await newSession(id, k, now);
+    const acct = {
+      v: 1, id, created: now, key: null, sessions: { [tag]: session }, docs: { [term]: await seal(k, doc, docLabel(id)) },
+    };
+    await swap(at(id), (row) => (row ? undefined : acct));
+    return { acct, k, doc, token };
+  }
+
+  function reply({ acct, doc, token }, now) {
+    const record = {
+      devices: Object.values(acct.sessions).filter((s) => now - s.seen < 45 * DAY).length, key: Boolean(acct.key), since: acct.created,
+    };
+    const pass = `${acct.id}.${token}`;
+    // Renewing the cookie each time keeps its 400 days running from the last visit.
+    return json(200, { ok: true, doc, record, pass, now }, cookieFor(pass));
+  }
+
+  function incomingDoc(body) {
+    if (body.doc === null || body.doc === undefined) return null;
+    if (body.doc?.term && body.doc.term !== term) throw new HttpError(409, 'other-term', { term });
+    try {
+      const doc = parseDoc(body.doc, term);
+      return isEmpty(doc) && !doc.cleared.all && !doc.cleared.review ? null : doc;
+    } catch {
+      throw new HttpError(400, 'bad-document');
+    }
+  }
+
+  // ---------- routes ----------
+
+  // Save, and get back the merged result. This is also how a device with nothing
+  // on it asks whether it has a record.
+  async function sync({ req, body, ip, now }) {
+    const incoming = incomingDoc(body);
+    const who = await whoIs(req, body);
+    turnAway(who);
+    if (!who) {
+      // Someone looking around has nothing to save and gets no cookie, and the
+      // last student's is taken off a device that has changed hands.
+      if (!incoming) return json(200, { ok: true, doc: null, record: null, now }, body.fresh === true ? cookieFor('', 0) : null);
+      limit('new', ip, 600, now);
+      return reply(await createRecord(incoming, now), now);
+    }
+    const { acct, doc } = await addDoc(who, incoming, now, (row) => {
+      const s = row.sessions[who.tag];
+      return !s || now - s.seen < DAY / 2 ? row : { ...row, sessions: { ...row.sessions, [who.tag]: { ...s, seen: now } } };
+    });
+    return reply({ acct, doc, token: who.token }, now);
+  }
+
+  // A short code for connecting another device in the next few minutes.
+  async function pair({ req, body, ip, now }) {
+    const who = await mustBeIn({ req, body });
+    limit('pair', ip, 300, now);
+    const code = randomCode(PAIR_LENGTH);
+    const until = now + PAIR_MS;
+    const by = await fromCode('pair', code, guessCost);
+    await store.set(`pair/${by.tag}`, { acct: who.acct.id, k: await seal(by.key, who.k, by.tag), until });
+    return json(200, { ok: true, code, until });
+  }
+
+  // The recovery key: always the same one, unless it is replaced. The record
+  // keeps it sealed, so any connected device can show it again.
+  async function recoveryKey({ req, body, ip, now }) {
+    const who = await mustBeIn({ req, body });
+    const { id, key: old } = who.acct;
+    const show = async (acct) => json(200, { ok: true, key: await open(who.k, acct.key.box, `${id} key`) });
+    if (old && body.replace !== true) return show(who.acct);
+    limit('key', ip, 300, now);
+    const code = randomCode(KEY_LENGTH);
+    const by = await fromCode('key', code, guessCost);
+    // The key must work before anything says that it exists.
+    await store.set(`key/${by.tag}`, { acct: id, k: await seal(by.key, who.k, by.tag), made: now });
+    const mine = { tag: by.tag, box: await seal(who.k, code, `${id} key`) };
+    const acct = await swap(at(id), (row) => {
+      if (!row || row.gone || row.movedTo) throw new Moved();
+      return row.key && row.key.tag !== old?.tag ? undefined : { ...row, key: mine }; // another device was faster
+    });
+    if (acct.key.tag !== by.tag) await store.delete(`key/${by.tag}`);
+    else if (old) for (const tag of await keysOf({ ...acct, key: old })) await store.delete(`key/${tag}`);
+    return show(acct);
+  }
+
+  // A record's own recovery key and those of the records combined into it.
+  async function keysOf(acct) {
+    const all = [acct, ...await Promise.all((acct.was ?? []).map((id) => read(at(id))))];
+    return all.map((row) => row?.key?.tag).filter(Boolean);
+  }
+
+  // Connect this device with a pairing code or a recovery key. What is already on
+  // it comes along, unless the student says that it isn't theirs.
+  async function join({ req, body, ip, now }) {
+    limit('join', ip, 300, now);
+    const code = foldTyped(body.code);
+    const kind = { [PAIR_LENGTH]: 'pair', [KEY_LENGTH]: 'key' }[code.length];
+    const by = kind && await fromCode(kind, code, guessCost);
+    const row = by && await read(`${kind}/${by.tag}`);
+    const target = row && !(row.until <= now) ? await follow(await read(at(row.acct)), await open(by.key, row.k, by.tag)) : null;
+    if (!target || target.acct.gone) throw new HttpError(400, 'wrong-code');
+
+    const incoming = incomingDoc(body);
+    const who = await whoIs(req, body);
+    const here = who?.acct ? who : null;
+    let out;
+    if (here?.acct.id === target.acct.id) {
+      out = { ...(await addDoc(target, incoming, now)), token: here.token };
+    } else {
+      const apart = body.join === 'separate';
+      if (here && !apart) await combine(here, target, now);
+      const { token, tag, session } = await newSession(target.acct.id, target.k, now);
+      out = {
+        ...(await addDoc(target, apart ? null : incoming, now, (x) => ({ ...x, sessions: withSession(x.sessions, tag, session) }))),
+        token,
+      };
+    }
+    if (kind === 'pair') await store.delete(`pair/${by.tag}`);
+    return reply(out, now);
+  }
+
+  // Disconnect this device, or every other one.
+  async function leave({ req, body, now }) {
+    const others = body.others === true;
+    const who = await whoIs(req, body);
+    if (who?.acct) {
+      const staying = (sessions) => Object.fromEntries(Object.entries(sessions).filter(([tag]) => (tag === who.tag) === others));
+      const acct = await swap(at(who.acct.id), (row) => {
+        if (!row || row.gone || row.movedTo) throw new Moved();
+        return { ...row, sessions: staying(row.sessions) };
+      });
+      // A record that was combined into this one still lets its old devices in.
+      for (const id of acct.was ?? []) {
+        await swap(at(id), (row) => (row?.movedTo ? { ...row, sessions: staying(row.sessions) } : undefined));
+      }
+      if (others) return reply({ acct, doc: await docOf(acct, who.k), token: who.token }, now);
+    }
+    return json(200, { ok: true }, cookieFor('', 0));
+  }
+
+  // The copies kept of this record: their names, or the contents of one.
+  async function copies({ req, body }) {
+    const { acct, k } = await mustBeIn({ req, body });
+    const folder = `snap/${acct.id}/${term}/`;
+    if (body.copy === undefined) {
+      return json(200, { ok: true, copies: (await store.list(folder)).map((key) => key.slice(folder.length)).sort().reverse() });
+    }
+    const sealed = /^[\dT-]{10,17}$/.test(body.copy) ? await read(folder + body.copy) : null;
+    if (!sealed) throw new HttpError(404, 'no-copy');
+    return json(200, { ok: true, doc: parseDoc(await open(k, sealed, docLabel(acct.id)), term) });
+  }
+
+  // Everything in the record is deleted. What stays is an empty marker, so that
+  // the student's other devices learn of it instead of uploading again.
+  async function erase({ req, body, now }) {
+    if (body.confirm !== true) throw new HttpError(400, 'confirm');
+    const who = await mustBeIn({ req, body });
+    const was = await markGone(who.acct.id, now);
+    for (const id of was?.was ?? []) await markGone(id, now);
+    return json(200, { ok: true }, cookieFor('', 0));
+  }
+
+  // (If this is cut off halfway, tidy finishes the job.)
+  async function markGone(id, now) {
+    let was = null;
+    await swap(at(id), (row) => { was = row; return row?.gone ? undefined : { v: 1, id, gone: now }; });
+    if (was?.key) await store.delete(`key/${was.key.tag}`);
+    for (const key of await store.list(`snap/${id}/`)) await store.delete(key);
+    return was;
+  }
+
+  async function health() {
+    try {
+      await store.get('acct/health-check');
+      return json(200, { ok: true, term });
+    } catch (err) {
+      log('storage check failed', err?.message);
+      return json(503, { ok: false, term });
+    }
+  }
+
+  // ---------- housekeeping, once a day ----------
+
+  // Forget used-up codes, old copies, what an interrupted erase left behind and
+  // progress from earlier semesters; and after the date promised on the privacy
+  // page, everything.
+  async function tidy({ now = clock() } = {}) {
+    const removed = { codes: 0, copies: 0, records: 0 };
+    const drop = async (key, what) => { await store.delete(key); removed[what] += 1; };
+    const over = isOver(now);
+    const records = new Map();
+    await each(await store.list('acct/'), async (key) => { records.set(key.slice(5), await read(key)); });
+
+    await each(records.keys(), async (id) => {
+      const row = records.get(id);
+      if (!row) return;
+      if (row.movedTo && (records.get(row.movedTo)?.gone || !records.has(row.movedTo))) {
+        await markGone(id, records.get(row.movedTo)?.gone ?? now);
+        records.set(id, { gone: now });
+        return;
+      }
+      const seen = Math.max(row.created ?? 0, row.gone ?? 0, ...Object.values(row.sessions ?? {}).map((s) => s.seen));
+      const stale = !row.docs?.[term] && !row.movedTo && now - seen > COPY_DAYS * DAY;
+      if (over || stale) {
+        await drop(at(id), 'records');
+        records.delete(id);
+      } else if (row.docs && Object.keys(row.docs).some((t) => t !== term)) {
+        await swap(at(id), (x) => (x?.docs ? { ...x, docs: x.docs[term] ? { [term]: x.docs[term] } : {} } : undefined));
+      }
+    });
+    const lives = (id) => records.has(id) && !records.get(id)?.gone;
+
+    await each(await store.list('snap/'), async (key) => {
+      const [, id, ofTerm, name] = key.split('/');
+      if (!lives(id) || ofTerm !== term || now - Date.parse(name.slice(0, 10)) > COPY_DAYS * DAY) await drop(key, 'copies');
+    });
+    await each(await store.list('pair/'), async (key) => { if (!((await read(key))?.until > now)) await drop(key, 'codes'); });
+    await each(await store.list('key/'), async (key) => {
+      const row = await read(key);
+      if (row && !(now - row.made < DAY) && !(lives(row.acct) && records.get(row.acct).key?.tag === key.slice(4))) await drop(key, 'codes');
+    });
+    return removed;
+  }
+
+  const isOver = (now) => forgetAfter !== null && now > forgetAfter;
+
+  // ---------- dispatch ----------
+
+  const table = {
+    'POST sync': sync,
+    'POST pair': pair,
+    'POST key': recoveryKey,
+    'POST join': join,
+    'POST leave': leave,
+    'POST copies': copies,
+    'POST erase': erase,
+  };
+  const more = Object.fromEntries(Object.entries(routes).map(([name, fn]) => [name, (input) => fn({ ...input, store, swap, read, limit, term, log })]));
+
+  async function handle(req, { ip = 'unknown' } = {}) {
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^.*?\/api\//, '').replace(/\/$/, '');
+    const name = `${req.method} ${path}`;
+    try {
+      if (name === 'GET health') return await health();
+      const route = table[name] ?? more[name];
+      if (!route) throw new HttpError(404, 'not-found');
+      const now = clock();
+      if (path.startsWith('admin/')) await adminOnly(req, ip, now);
+      else sameOriginOnly(req, url);
+      if (table[name] && isOver(now)) throw new HttpError(410, 'term-over');
+      const input = { req, url, ip, now, body: await readBody(req) };
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          return await route(input);
+        } catch (err) {
+          if (!(err instanceof Moved)) throw err;
+          if (attempt === 4) throw new HttpError(503, 'busy');
+        }
+      }
+    } catch (err) {
+      if (err instanceof HttpError) {
+        return json(err.status, err.body, null, err.body.retryAfter ? { 'Retry-After': String(err.body.retryAfter) } : {});
+      }
+      log('unexpected', path, err?.stack ?? err);
+      return json(500, { error: 'failed' });
+    }
+  }
+
+  async function adminOnly(req, ip, now) {
+    if (!adminToken) throw new HttpError(503, 'not-configured');
+    const sent = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1] ?? '';
+    if (await sameSecret(sent, adminToken)) return;
+    limit('admin', ip, 30, now);
+    throw new HttpError(401, 'not-allowed');
+  }
+
+  return { handle, tidy };
+}
+
+// Run `fn` over a list, a dozen at a time.
+export async function each(list, fn) {
+  const queue = [...list];
+  await Promise.all(Array.from({ length: 12 }, async () => { while (queue.length) await fn(queue.shift()); }));
+}
+
+// Only this site's own pages may change anything.
+function sameOriginOnly(req, url) {
+  const site = req.headers.get('sec-fetch-site');
+  const origin = req.headers.get('origin');
+  if (site ? site !== 'same-origin' : origin !== url.origin) throw new HttpError(403, 'cross-site');
+}
+
+async function readBody(req) {
+  if (!/^application\/json\b/i.test(req.headers.get('content-type') ?? '')) throw new HttpError(415, 'json-only');
+  const text = await req.text();
+  if (text.length > BODY_MAX) throw new HttpError(413, 'too-large');
+  try {
+    const body = JSON.parse(text || '{}');
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body;
+  } catch { /* falls through */ }
+  throw new HttpError(400, 'bad-json');
+}
+
+export function json(status, body, cookie = null, headers = {}) {
+  const h = new Headers({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
+  if (cookie) h.append('Set-Cookie', cookie);
+  return new Response(JSON.stringify(body), { status, headers: h });
+}
