@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildLog, logText, signCompletion } from '../../src/assets/js/completion.js';
+import { completionStamp } from '../../src/assets/js/engine.js';
 import { SETS, setHeading } from '../../src/assets/js/sets.js';
 
 const ROOT = join(import.meta.dirname, '../..');
@@ -224,6 +225,33 @@ describe('submissions zip', () => {
     const pat = rowFor('Pat Quinn');
     expect(pat.slice(2, 5)).toEqual(['Pat', '1', '10']);
     expect(pat[6]).toBe('');
+  });
+
+  it('reads a log pasted as one line, and the finish screen exactly as the site shows it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pal-shapes-'));
+    const run = (name, text) => {
+      writeFileSync(join(dir, `${name}.txt`), text);
+      const out = execFileSync('node', [SCRIPT, '--csv', '--set', '2', join(dir, `${name}.txt`)], { cwd: ROOT, encoding: 'utf8' });
+      return parseCsvLine(out.trim().split('\n')[1]);
+    };
+    const whole = await log('Jordan Rivera', [6, 7, 8]);
+    expect(run('one-line', whole.replaceAll('\n', ' ')).slice(1, 5)).toEqual(['"Jordan Rivera"', '3', '"6 7 8"', '""']);
+
+    // completionStamp() on one line, codeLine() on the next (week-page.js), in
+    // a US and a day-first date format, one of them run together.
+    const progress = await progressFor('Jordan Rivera', [6, 7, 8]);
+    const line = (w) => `${progress[w].score}/${progress[w].total} · ${progress[w].code} · Jordan Rivera`;
+    const stamps = `PAL 9000 · COMPLETION LOG\nNAME · Jordan Rivera\n${completionStamp(6, progress[6].at)}\n${line(6)}\n`
+      + `PAL 9000 · WEEK 07 · COMPLETE · 20/11/2026, 20:06\n${line(7)}\nPAL 9000 · WEEK 08 · COMPLETE · Nov 20, 2026, 8:06 PM${line(8)}`;
+    expect(run('stamps', stamps).slice(1, 5)).toEqual(['"Jordan Rivera"', '3', '"6 7 8"', '""']);
+  });
+
+  it('says so when a text has codes it could not read, rather than scoring it zero', async () => {
+    const text = (await log('Odd Shape', [6, 7])).split('\n').map((l) => (l.startsWith('W') ? `week: ${l.split(' · ').at(-1)}` : l)).join('\n');
+    const f = join(mkdtempSync(join(tmpdir(), 'pal-odd-')), 'odd.txt');
+    writeFileSync(f, text);
+    const out = execFileSync('node', [SCRIPT, f], { cwd: ROOT, encoding: 'utf8' });
+    expect(out).toContain('2 more codes in the text than could be read: CHECK BY HAND');
   });
 
   it('adds a STUDENT column to the table', () => {

@@ -60,15 +60,32 @@ const inputs = files.length
   : [{ student: null, text: readFileSync(0, 'utf8'), attachments: [] }];
 const students = [...new Set(inputs.map((i) => i.student).filter(Boolean))];
 
-// Students also paste the finish-screen stamp ("PAL 9000 · WEEK 07 · COMPLETE
-// · 8/10 · CODE") instead of the log; read it as that week's record.
-const STAMP_RE = /^\s*PAL 9000\s*·\s*WEEK\s*(\d{1,2})\s*·\s*COMPLETE\s*·\s*(\d+\s*\/\s*\d+)\s*·\s*(\S+)/gmu;
+// Students also paste the finish screen instead of the log: "PAL 9000 · WEEK 07
+// · COMPLETE · Nov 3, 2026, 7:12 PM" and, on the next line, "8/10 · CODE ·
+// Name". Read each as that week's record. The score is the pair right before
+// the code; a date may have slashes in it too.
+const STAMP_RE = /PAL 9000\s*·\s*WEEK\s*(\d{1,2})\s*·\s*COMPLETE\s*·[\s\S]{0,60}?(\d{1,2}\s*\/\s*\d{1,2})\s*·\s*([0-9A-Z]{6}-[0-9A-Z]{6}|UNSIGNED)\b(?:\s*·\s*([^\n]+))?/gu;
+function readStamps(text) {
+  let name = null;
+  const out = text.replace(STAMP_RE, (_, week, score, code, who) => {
+    name ??= who?.replace(/\s*PAL 9000 ·.*$/u, '').trim() || null;
+    return `\nW${week} ✓ · ${score} · ${code}\n`;
+  });
+  return name && !/^\s*NAME\s*·/mu.test(out) ? `NAME · ${name}\n${out}` : out;
+}
+
+// Some boxes and phones paste the whole log as one line. Put each part back on
+// a line of its own.
+const unfold = (text) => text.replace(/[ \t\u00a0]*(?=\bW\d{1,2}\b\s|\bSET \d+ ·|\bNAME ·)/gu, '\n');
+
+// Every completion code starts with its minute, and those start with 0.
+const CODE_SHAPE_RE = /\b0[0-9A-Z]{5}-[0-9A-Z]{6}\b/g;
 
 // Split on the log header. In pasted text anything before the first header
 // is ignored; in a named submission it is kept, because students paste the
 // record lines without the header (or with it at the bottom).
 const chunks = inputs.flatMap((inp) => {
-  const parts = inp.text.replace(STAMP_RE, 'W$1 ✓ · $2 · $3').split(LOG_HEADER);
+  const parts = unfold(readStamps(inp.text)).split(LOG_HEADER);
   return (inp.student ? parts : parts.slice(1)).map((chunk) => ({ chunk, student: inp.student }));
 });
 if (chunks.length === 0) {
@@ -82,8 +99,8 @@ const setOfWeek = (w) => SETS.find((s) => s.weeks.includes(w))?.set ?? null;
 const checkpointFor = (w) => SETS.find((s) => s.weeks.includes(w))?.checkpointDate ?? null;
 const label = (w) => `W${String(w).padStart(2, '0')}`;
 
-const logs = chunks.map(({ chunk, student }) => ({ student, ...parseLog(chunk) }))
-  .filter((l) => !l.student || l.name || l.records.length || l.unparsed.length) // a submission's empty pieces
+const logs = chunks.map(({ chunk, student }) => ({ student, codes: new Set(chunk.match(CODE_SHAPE_RE)).size, ...parseLog(chunk) }))
+  .filter((l) => !l.student || l.name || l.records.length || l.unparsed.length || l.codes) // a submission's empty pieces
   .map((l, i) => ({ ...l, n: i + 1 }));
 for (const log of logs) {
   // A paste that lost the line break after the name: "NAME · Jo LeeSET 1 · WEEKS 1–5 · …".
@@ -113,6 +130,10 @@ for (const log of logs) {
   else if (log.student && !sameStudent(log.name, log.student)) log.flags.push(`NAME "${log.name}" is not the submitting student`);
   if (log.names.length > 1) log.flags.push(`${log.names.length} NAME lines in one paste (two logs merged?)`);
   for (const line of log.unparsed) log.flags.push(`unreadable line: "${line.slice(0, 40)}"`);
+  // Never let a zero pass quietly: codes that didn't make it into a record mean
+  // the text is in a shape this script doesn't know.
+  const read = new Set(log.records.map((r) => r.code).filter(Boolean)).size;
+  if (log.codes > read) log.flags.push(`${log.codes - read} more code${log.codes - read === 1 ? '' : 's'} in the text than could be read: CHECK BY HAND`);
 
   for (const rec of log.records) {
     if (!wanted.has(rec.week)) continue;
