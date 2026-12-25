@@ -1,0 +1,222 @@
+/* PAL 9000: an exam paper, not a control panel. A plain page, ruled rows, one ink.
+
+   Color has jobs and nothing else has color. Ink blue is what can be pressed.
+   Green and red are right and wrong. Amber is the eye in the corner, which is
+   also the lamp that shows whether work is being saved.
+
+   The thing to remember the site by is the answer sheet: a row of bubbles that
+   fill in as the student goes (quiz.css). */
+
+@font-face { font-family: 'Michroma'; font-display: swap; src: url('/assets/fonts/michroma-400.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400 600; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-var.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400 600; font-style: italic; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-italic-var.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('/assets/fonts/ibm-plex-mono-400.woff2') format('woff2'); }
+
+/* Every pair used for text is at least 4.5:1, every edge of a control at least
+   3:1 (tests/unit/contrast.test.js). */
+:root {
+  --page: #f7f7f5;
+  --surface: #ffffff;
+  --rule: #d5d5cf;
+  --control: #767a80;
+  --text: #1b1d21;
+  --quiet: #54585f;
+  --ink: #1f3a5f;
+  --ink-hover: #162b47;
+  --on-ink: #ffffff;
+  --link: #1f4e8c;
+  --right: #0f6b3f;
+  --right-tint: #e6f3ec;
+  --wrong: #a4262c;
+  --wrong-tint: #faeaea;
+  --note: #6b4700;
+  --note-tint: #fff4d9;
+  --amber: #ffb000;
+  --eye-rim: #1b1d21;
+  --eye-pupil: #fff3d6;
+
+  --small: 0.875rem; /*  14px, and nothing is smaller */
+  --ui: 1rem; /*         16px: labels, buttons, status */
+  --body: 1.0625rem; /*  17px: reading */
+  --large: 1.25rem; /*   20px: h2, results */
+  --title: clamp(1.5rem, 1.3rem + 1vw, 1.875rem); /* 24 to 30px */
+
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
+  --radius: 6px;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --page: #121417;
+  --surface: #1b1e23;
+  --rule: #343941;
+  --control: #7d848f;
+  --text: #eceae5;
+  --quiet: #b0b3b8;
+  --ink: #9cc3f5;
+  --ink-hover: #b9d5f8;
+  --on-ink: #0c1a2b;
+  --link: #9cc3f5;
+  --right: #6fd6a0;
+  --right-tint: #14291f;
+  --wrong: #ff9a94;
+  --wrong-tint: #33191b;
+  --note: #ffcf66;
+  --note-tint: #2b2310;
+  --eye-rim: #eceae5;
+  --eye-pupil: #3a2800;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding: var(--s4) 0 6rem; }
+body {
+  margin: 0; min-height: 100svh; display: flex; flex-direction: column;
+  background: var(--page); color: var(--text);
+  font: 400 var(--body)/1.6 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+/* One column, the width of a readable line. */
+.page, .site-head, .site-foot, .notices { width: min(42.5rem, 100% - 2.5rem); margin-inline: auto; }
+.page { flex: 1; padding-bottom: var(--s7); }
+
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: break-word; }
+h1 { font-size: var(--title); margin-bottom: var(--s4); }
+h2 { font-size: var(--large); margin: var(--s6) 0 var(--s3); }
+h3, h4 { font-size: var(--body); margin: var(--s5) 0 var(--s1); }
+p, ul, ol, dl { margin: 0 0 var(--s4); }
+ul, ol { padding-left: 1.4em; }
+li + li { margin-top: var(--s2); }
+dt { font-weight: 600; }
+dd { margin: 0 0 var(--s3); }
+a, .link { color: var(--link); text-underline-offset: 0.2em; }
+code, .code { font: 400 1em/1.5 'IBM Plex Mono', ui-monospace, monospace; }
+.small { font-size: var(--small); color: var(--quiet); }
+
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+/* Focused by a script, to be read out; a box around a heading would look like an error. */
+[tabindex="-1"]:focus { outline: none; }
+
+.sr-only, .skip:not(:focus) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.skip { position: absolute; z-index: 9; top: var(--s2); left: var(--s2); padding: var(--s3) var(--s4); background: var(--surface); }
+
+/* ---------- header ---------- */
+
+.site-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--s5);
+  padding-top: max(var(--s2), env(safe-area-inset-top)); margin-bottom: var(--s5); border-bottom: 1px solid var(--rule);
+}
+.ident { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); }
+.mark {
+  display: inline-flex; align-items: center; gap: var(--s3); min-height: 48px;
+  font: 400 1rem/1 'Michroma', sans-serif; letter-spacing: 0.06em; color: var(--text); text-decoration: none;
+}
+.eye { width: 1.5rem; height: 1.5rem; flex: none; }
+.eye-rim { fill: none; stroke: var(--eye-rim); stroke-width: 1.5; }
+.eye-iris { fill: var(--amber); }
+.eye-pupil { fill: var(--eye-pupil); }
+
+/* The eye is a lamp: lit when work is saved, flickering while it's being saved,
+   out when there's no connection. The words next to it say the same. */
+[data-lamp="off"] .eye-iris { fill: none; stroke: var(--control); stroke-width: 1.5; }
+[data-lamp="off"] .eye-pupil { fill: var(--control); }
+[data-lamp="warn"] .eye-iris { fill: var(--wrong); }
+.lamp { font-size: var(--small); color: var(--quiet); }
+a.lamp { display: inline-flex; align-items: center; min-height: 32px; text-decoration: none; }
+a.lamp:hover { text-decoration: underline; }
+[data-lamp="off"] .lamp, [data-lamp="warn"] .lamp { color: var(--text); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-lamp="busy"] .eye-iris { animation: saving 1.2s ease-in-out infinite alternate; }
+  @keyframes saving { to { opacity: 0.45; } }
+}
+
+.to-settings { display: inline-flex; align-items: center; min-height: 48px; font-size: var(--ui); }
+.tabs { flex: 1 0 100%; display: flex; flex-wrap: wrap; column-gap: var(--s5); }
+.tabs a {
+  display: inline-flex; align-items: center; gap: var(--s2); min-height: 48px; margin-bottom: -1px;
+  font-size: var(--ui); color: var(--quiet); text-decoration: none; border-bottom: 3px solid transparent;
+}
+.tabs a:hover { color: var(--text); }
+.tabs [aria-current] { color: var(--text); font-weight: 600; border-bottom-color: var(--ink); }
+.count {
+  min-width: 1.6em; padding: 0 0.4em; border-radius: 1em;
+  background: var(--ink); color: var(--on-ink); font-size: var(--small); font-weight: 600; text-align: center;
+}
+@media (min-width: 45rem) {
+  .site-head { flex-wrap: nowrap; }
+  .tabs { order: 1; flex: 1; justify-content: center; }
+  .to-settings { order: 2; }
+}
+
+/* ---------- notices, footer ---------- */
+
+.notice, .panel { padding: var(--s3) var(--s4); margin: 0 0 var(--s4); border-radius: var(--radius); }
+.notice { background: var(--note-tint); color: var(--note); font-size: var(--ui); line-height: 1.5; }
+.notice a, .notice .link { color: inherit; }
+.panel { background: var(--surface); border: 1px solid var(--rule); }
+.panel > :last-child { margin-bottom: 0; }
+.panel > :first-child { margin-top: 0; }
+
+.site-foot {
+  padding: var(--s4) 0 max(var(--s5), env(safe-area-inset-bottom)); border-top: 1px solid var(--rule);
+  font-size: var(--small); color: var(--quiet);
+}
+.site-foot nav { display: flex; flex-wrap: wrap; column-gap: var(--s5); }
+.site-foot a { padding: var(--s3) 0; }
+.site-foot p { margin: var(--s2) 0 0; }
+
+/* ---------- things to press and fill in ---------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.25rem;
+  font: 600 var(--ui)/1.25 'IBM Plex Sans', system-ui, sans-serif; text-align: center; text-decoration: none;
+  color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius);
+  cursor: pointer; touch-action: manipulation;
+}
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.btn.primary:hover { background: var(--ink-hover); }
+.btn.danger { color: var(--wrong); border-color: var(--wrong); }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+
+/* A button that reads as a link. */
+.link { font: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; text-align: left; }
+
+label { font-weight: 600; }
+input[type="text"], input[type="search"], select, textarea {
+  display: block; width: 100%; min-height: 48px; padding: 0.6rem 0.75rem; margin-top: var(--s1);
+  font: 400 var(--body)/1.4 'IBM Plex Sans', system-ui, sans-serif; /* 16px or more, or iPhones zoom in */
+  color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius);
+}
+textarea { resize: vertical; }
+input.code { font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.problem { margin: var(--s2) 0 0; color: var(--wrong); font-size: var(--ui); }
+.problem:empty { display: none; }
+
+details.more { border-block: 1px solid var(--rule); margin: var(--s4) 0; }
+details.more + details.more { border-top: 0; margin-top: calc(-1 * var(--s4)); }
+summary { cursor: pointer; }
+details.more > summary { min-height: 48px; padding: 0.7rem 0; font-weight: 600; }
+
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--ui); }
+th, td { padding: 0.7rem var(--s3) 0.7rem 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: baseline; }
+thead th { color: var(--quiet); font-weight: 400; border-bottom-color: var(--control); }
+
+/* ---------- ruled rows, for lists of weeks and the like ---------- */
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows > li { margin: 0; border-bottom: 1px solid var(--rule); }
+
+@media (forced-colors: active) {
+  .eye { forced-color-adjust: none; }
+}
+@media print {
+  .tabs, .to-settings, .lamp, .site-foot, .notices, .dock, .skip { display: none; }
+  body { background: none; }
+}

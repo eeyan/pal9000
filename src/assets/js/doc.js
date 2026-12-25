@@ -108,11 +108,11 @@ function mergeSitting(a, b) {
   if (a.at !== b.at) return a.at > b.at ? a : b;
   const t = Math.max(a.t, b.t);
   if (!a.s || !b.s) return { at: a.at, t, s: null };
-  const setup = (x) => JSON.stringify([x.s.ids, x.s.label, x.s.atEnd]);
-  const { ids, label, atEnd } = (setup(a) >= setup(b) ? a : b).s;
+  const setup = (x) => JSON.stringify([x.s.ids, x.s.label, x.s.atEnd, x.s.mix]);
+  const { ids, label, atEnd, mix } = (setup(a) >= setup(b) ? a : b).s;
   const either = (x, y) => mergeMap(x, y, (p, q) => (p && q ? (p < q ? p : q) : p ?? q), Boolean);
   const on = a.t === b.t ? [a.s.on, b.s.on].sort((x, y) => (String(x) < String(y) ? 1 : -1))[0] : (a.t > b.t ? a : b).s.on;
-  return { at: a.at, t, s: { ids, picks: either(a.s.picks, b.s.picks), again: either(a.s.again, b.s.again), on, label, atEnd } };
+  return { at: a.at, t, s: { ids, picks: either(a.s.picks, b.s.picks), again: either(a.s.again, b.s.again), on, label, atEnd, mix } };
 }
 
 export function merge(a, b) {
@@ -258,10 +258,13 @@ export function setHanded(doc, set, mark, now) {
 // One pass through a list of questions on one page: what was picked for each on
 // the first try and, after a miss, the second. Kept by question id, not
 // position, so fixing or dropping a question mid-week loses nothing else.
+//
+//   atEnd  right and wrong are shown at the end only, as in a test
+//   mix    the answers are shown in another order than the bank's
 
-export function startSitting(doc, key, { ids, label = '', atEnd = false }, now) {
+export function startSitting(doc, key, { ids, label = '', atEnd = false, mix = false }, now) {
   const at = Math.max(now, doc.cleared.all + 1, (doc.open[key]?.at ?? 0) + 1);
-  const s = { ids: [...ids], picks: {}, again: {}, on: null, label, atEnd };
+  const s = { ids: [...ids], picks: {}, again: {}, on: null, label, atEnd, mix };
   return { ...doc, open: { ...doc.open, [key]: { at, t: at, s } } };
 }
 
@@ -284,7 +287,7 @@ export function endSitting(doc, key, now) {
   return withSitting(doc, key, () => null, now);
 }
 
-// → { at, ids, picks, again, on, label, atEnd } or null
+// → { at, ids, picks, again, on, label, atEnd, mix } or null
 export function sitting(doc, key) {
   const o = doc.open[key];
   return o?.s ? { at: o.at, ...o.s } : null;
@@ -426,6 +429,7 @@ function parseSitting(o) {
       on: ids.includes(o.s.on) ? o.s.on : null,
       label: String(o.s.label ?? '').slice(0, 80),
       atEnd: o.s.atEnd === true,
+      mix: o.s.mix === true,
     },
   };
 }

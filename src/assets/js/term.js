@@ -128,13 +128,20 @@ export function longDate(iso) {
   return `${DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${MONTHS[m - 1]} ${d}`;
 }
 
-// "Weeks 1–5"
-export function weekRange(s) {
-  return `Weeks ${s.weeks[0]}–${s.weeks.at(-1)}`;
+// "Test 1", "Final exam": the test's name on its own.
+export function testTitle(s) {
+  const name = s.test.replace(/^the /, '');
+  return name[0].toUpperCase() + name.slice(1);
 }
 
-// "Set 1 · Weeks 1–5 · due on Brightspace Mar 9": the set's line in the log.
-export function setLine(s) {
-  const date = s.due ?? s.testDate;
-  return `Set ${s.set} · ${weekRange(s)}${date ? ` · due on ${TERM.lms} ${shortDate(date)}` : ''}`;
+// "test-1": the part of the Progress page about this test, and the name of its
+// practice test in the student's progress.
+export function testKey(s) {
+  return `test-${s.set}`;
+}
+
+// "weeks 1 to 5"
+export function weekRange(s) {
+  const [first, last] = [s.weeks[0], s.weeks.at(-1)];
+  return first === last ? `week ${first}` : `weeks ${first} to ${last}`;
 }
