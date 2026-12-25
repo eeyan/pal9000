@@ -63,7 +63,9 @@ describe.each(['published', 'preview'])('%s', (name) => {
     each(($, file) => {
       expect($('script:not([src]):not([type="application/json"])').length, `${file}: script in the page`).toBe(0);
       expect($('style, [style]').length, `${file}: style in the page`).toBe(0);
-      $('script[src^="http"]').each((_, el) => { expect(policy, file).toContain(new URL($(el).attr('src')).origin); });
+      expect($('script[src^="http"], link[rel="stylesheet"][href^="http"]').length, `${file}: code from elsewhere`).toBe(0);
+      const counter = $('meta[name="visits"]').attr('data-to');
+      if (counter) expect(/connect-src ([^;]*)/.exec(policy)[1], file).toContain(new URL(counter).origin);
       $('*').each((_, el) => { expect(Object.keys(el.attribs).filter((a) => a.startsWith('on')), file).toEqual([]); });
     });
   });
@@ -85,10 +87,7 @@ describe.each(['published', 'preview'])('%s', (name) => {
   });
 
   it('pages that can carry a code in their address leave the visit counter out', () => {
-    for (const { file, $ } of sites[name].pages) {
-      const counted = $('script[data-website-id]').length;
-      expect(counted, file).toBe(/^(connect|settings)\//.test(file) ? 0 : 1);
-    }
+    each(($, file) => expect($('meta[name="visits"]').length, file).toBe(/^(connect|settings)\//.test(file) ? 0 : 1));
   });
 
   it('has a page for each of its weeks, linked from Practice under the right test', () => {

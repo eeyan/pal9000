@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as term from '../../src/assets/js/term.js';
+import { loadBank } from '../../src/lib/bank.js';
 
 const { TERM, SETS, WEEKS, OPENS } = term;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,6 +37,11 @@ describe('this semester\'s settings', () => {
       expect(TERM.forgetAfter).toMatch(DATE);
       for (const s of SETS) expect(TERM.forgetAfter > (s.due ?? s.testDate ?? '')).toBe(true);
     }
+  });
+
+  // The Privacy page promises that date, and says it is there before the first week opens.
+  it('says when everything is deleted before a week is published', () => {
+    if (loadBank().weeks.length) expect(TERM.forgetAfter, 'forgetAfter in src/assets/js/term.js').not.toBeNull();
   });
 });
 

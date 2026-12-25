@@ -187,7 +187,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
         explanation(q, { options, pick }),
         reflection(q, store),
         sourceOf(q),
-        h('p', { class: 'tools' }, right && !at.again && guessed(q), starButton(q, store), reportProblem(q, { pick })),
+        h('p', { class: 'tools' }, right && !at.again && guessed(q), starButton(q, store), reportProblem(q, { pick, options })),
         allAnswered && !at.again && missed.length > 0 && h('p', { class: 'panel' },
           `That was the last question. You answered ${score} of ${total} correctly. Next, a second try at ${missed.length === 1 ? 'the one' : `the ${missed.length}`} you missed.`)),
       h('div', { class: 'dock' }, h('button', { class: 'btn primary', type: 'button', onclick: goOn }, nextLabel(s, at)))));
@@ -221,6 +221,6 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     },
     begin,
     // Would reloading the page now take something away, or move it under someone's eyes?
-    busy: () => !document.hidden || Boolean($('input[name="answer"]:checked:enabled', root)),
+    busy: () => !document.hidden || Boolean($('input[name="answer"]:checked:enabled, .feedback-form:not([hidden])', root)),
   };
 }

@@ -21,7 +21,7 @@ const KEEPALIVE_MAX = 60_000; // browsers cap what may be sent from a closing pa
 
 export class NotTheApi extends Error {}
 
-export async function post(path, body, { keepalive = false, timeout = 15_000 } = {}) {
+export async function post(path, body, { keepalive = false, timeout = 15_000, credentials = 'same-origin' } = {}) {
   const payload = JSON.stringify(body);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeout);
@@ -29,7 +29,7 @@ export async function post(path, body, { keepalive = false, timeout = 15_000 } =
     const res = await fetch(`/api/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
+      credentials,
       body: payload,
       keepalive: keepalive && payload.length < KEEPALIVE_MAX,
       signal: abort.signal,

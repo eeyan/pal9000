@@ -1,6 +1,6 @@
 // A week's page: its questions, one at a time, and how it went.
 
-import { dueNow, keepOpenWhile, openWeeks, ready, savedLine, started, store } from './app.js';
+import { dueNow, keepOpenWhile, openWeeks, outbox, ready, savedLine, started, store } from './app.js';
 import { addAttempt, bestAttempt, sitting } from './doc.js';
 import { $, fill, goTo, h } from './dom.js';
 import { keyCard } from './key-card.js';
@@ -8,6 +8,7 @@ import { lookBackAt } from './question.js';
 import { createQuiz } from './quiz.js';
 import { sheet } from './sheet.js';
 import { tally } from './sitting.js';
+import { countWeek } from './stats.js';
 import { isComplete, setStatus, weekStatus } from './status.js';
 import { goalFor, isOpen, longDate, opensAt, setForWeek, testKey, testTitle, TERM } from './term.js';
 import { count, date, onDay } from './words.js';
@@ -24,6 +25,7 @@ const quiz = createQuiz(root, {
   mode: 'week',
   back: { href: '/', text: 'All weeks' },
   complete(doc, s, now) {
+    countWeek(outbox, { week, doc, sitting: s, questions });
     const { right, total } = tally(s, questions);
     return addAttempt(doc, week, { at: now, score: right, total }, now);
   },

@@ -6,7 +6,8 @@
   <title>{% if title %}{{ title }} | {% endif %}{{ site.name }}</title>
   <meta name="description" content="Weekly practice questions for {{ term.course }}: {{ term.courseTitle }}, {{ term.label }}.">
   <meta name="theme-color" content="#f7f7f5">
-  <script src="/boot.js"></script>
+{% if not private %}  <meta name="visits" content="counted" data-to="{{ site.counter.to }}" data-site="{{ site.counter.site }}" data-on="{{ site.origin }}">
+{% endif %}  <script src="/boot.js"></script>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
@@ -20,8 +21,7 @@
 {% endfor %}{% set main = script or 'page.js' %}
 {% for file in main | imports %}  <link rel="modulepreload" href="{{ build.assets }}/js/{{ file }}">
 {% endfor %}  <script type="module" src="{{ build.assets }}/js/{{ main }}"></script>
-{% if not private %}  <script defer src="{{ site.counter.src }}" data-website-id="{{ site.counter.id }}" data-domains="{{ site.counter.domains }}" data-exclude-search="true" data-exclude-hash="true"></script>
-{% endif %}</head>
+</head>
 <body>
   <a class="skip" href="#main">Skip to the content</a>
   <header class="site-head">

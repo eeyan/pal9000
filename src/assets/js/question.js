@@ -103,7 +103,7 @@ export function lookBackAt(q, { store, s = null, number = null, open = false }) 
     explanation(q, { options, pick }),
     reflection(q, store),
     sourceOf(q),
-    h('p', { class: 'tools' }, starButton(q, store), reportProblem(q, { pick })),
+    h('p', { class: 'tools' }, starButton(q, store), reportProblem(q, { pick, options })),
   ];
   const card = h('details', { class: 'look', id: `look-${q.id}`, open },
     h('summary', {},

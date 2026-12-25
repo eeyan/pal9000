@@ -4,8 +4,10 @@
 
 import weeks from './bank/index.js';
 import { embeddedHere, installed } from './browser.js';
+import { countVisit } from './count.js';
 import { dueIds, isEmpty } from './doc.js';
 import { $, $$, fill, h } from './dom.js';
+import { createOutbox } from './outbox.js';
 import { createStore, DOC_KEY } from './store.js';
 import { createSync } from './sync.js';
 import { isOpen, SERVER_COPY } from './term.js';
@@ -27,11 +29,13 @@ export const store = createStore({ storage });
 // A browser that keeps neither storage nor cookies would never find its way back
 // to a copy on the server, so none is made, and nothing is called saved.
 export const sync = createSync({ store, serverCopy: SERVER_COPY && (store.kept || navigator.cookieEnabled) });
+export const outbox = createOutbox({ storage, store });
 
 // Resolves once it is known what this student has done. With nothing on this
 // device that takes the server's answer: the browser may have cleared it. With
 // something, wait only a moment for what other devices have added.
 export const ready = sync.start({ patience: !isEmpty(store.doc) ? 1_200 : navigator.onLine ? 6_000 : 0 });
+ready.then(outbox.sendAll);
 
 export const openWeeks = () => weeks.filter((w) => isOpen(w.week, store.now()));
 export const openIds = () => openWeeks().flatMap((w) => w.ids);
@@ -40,10 +44,11 @@ export const dueNow = () => dueIds(store.doc, store.now(), openIds());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) sync.flush();
   else sync.wake();
+  outbox.sendAll();
 });
 addEventListener('pagehide', () => sync.flush());
 addEventListener('pageshow', (event) => { if (event.persisted) sync.wake(); });
-addEventListener('online', () => sync.wake());
+addEventListener('online', () => { sync.wake(); outbox.sendAll(); });
 addEventListener('storage', (event) => { if (event.key === DOC_KEY || event.key === null) store.refresh(); });
 
 // This device now belongs to someone else, perhaps by a choice made in another
@@ -158,7 +163,7 @@ sync.subscribe(() => { drawHeader(); drawNotices(); });
 
 // ---------- newer versions ----------
 
-const BUILD = /\/assets\/([^/]+)\//.exec(import.meta.url)?.[1];
+export const BUILD = /\/assets\/([^/]+)\//.exec(import.meta.url)?.[1];
 let newer = false;
 let checkedAt = Date.now();
 let busy = () => false;
@@ -194,6 +199,8 @@ if ('serviceWorker' in navigator) {
 // Ask the browser to spare this site's storage when space runs out. Only in the
 // installed app: elsewhere some browsers put the question to the student.
 if (installed()) navigator.storage?.persist?.().catch(() => {});
+
+countVisit({ settings: $('meta[name="visits"]')?.dataset });
 
 // The page is drawn. Until this is called, boot.js waits to say that it isn't.
 export function started() {
