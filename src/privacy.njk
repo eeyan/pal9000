@@ -4,3 +4,131 @@ title: Privacy
 permalink: /privacy/
 ---
 <h1>Privacy</h1>
+{% if term.serverCopy %}
+<p>Your progress is saved online without your name. Only your own devices and your recovery key can open it. Your instructor cannot see your answers or your notes.</p>
+{% else %}
+<p>Your progress is saved only on your device. Your instructor cannot see your answers or your notes.</p>
+{% endif %}
+
+<h2 id="instructor">What does my instructor see?</h2>
+<ul>
+  <li><strong>Your completion record</strong>, when you submit it on {{ term.lms }}. It shows your name. For each week, it shows your best score, the date and time of that score, and a code. The code helps your instructor to notice if someone changed the text. The times help to notice if two students submit the same work.</li>
+{% if term.serverCopy %}
+  <li><strong>Class totals.</strong> The first time you finish a week, your answers are counted for the whole class, so that your instructor can see what was hard. The totals show how many students chose each answer, and how well those students did on the other questions. They do not show who the students are. The reports for your instructor show them only when at least 10 students have finished the week. Your instructor may show them in class.</li>
+{% endif %}
+  <li><strong>Your feedback</strong>, if you send any, without your name.</li>
+{% if term.serverCopy %}
+  <li><strong>Numbers about the site</strong>, for example how many students use it, and how often each page is opened.</li>
+{% else %}
+  <li><strong>Numbers about the site</strong>, for example how often each page is opened.</li>
+{% endif %}
+</ul>
+<p>Your instructor does not see which questions you missed, or how often you practice.</p>
+
+<h2 id="saved">What is saved, and where?</h2>
+<ul>
+  <li>Your answers in each week, review and practice test.</li>
+  <li>Your results, with the date and time.</li>
+  <li>Which questions come back for review, and the days on which you reviewed.</li>
+  <li>Your stars, your notes, and which completion records you marked as submitted.</li>
+{% if term.serverCopy %}
+  <li>Whether you have saved your recovery key.</li>
+{% endif %}
+</ul>
+{% if term.serverCopy %}
+<p>All of this is saved on your device and online, so that you can get it back if you lose the device.</p>
+<p>Your name is saved only on your device. It is printed on your completion record, and you submit that yourself.</p>
+{% else %}
+<p>All of this, and your name, is saved only on your device, in this browser.</p>
+{% endif %}
+<p>PAL 9000 never asks for your email address, your student ID or a password.</p>
+
+<h2 id="who">Who can open my progress?</h2>
+{% if term.serverCopy %}
+<p>Someone who has one of your connected devices or your recovery key. Nobody else has a key to it: not your instructor, who runs this site, and not the company that hosts it.</p>
+<p>The online copy is saved under a random number, and it is locked (encrypted). It opens only with a key from one of your devices or with your recovery key. This is also why nobody can open it for you if you lose all of them.</p>
+<p>When your device saves, the site opens the copy for a moment to add your new answers. It does not keep the key or the open copy.</p>
+<p>Some days are noted next to the copy and are not locked: when it was first saved, when it changed, when each of your devices last used it, and when you made a recovery key. Only the day is noted, not the time, and nothing there says who you are.</p>
+{% else %}
+<p>Anyone who can use this browser on your device. There is no copy online, so your instructor, who runs this site, cannot open it.</p>
+{% endif %}
+
+<h2 id="visits">Are my visits counted?</h2>
+<p>Yes, but not with your name. When you open a page, the site notes which page it was, the time, and the type of browser and device. It also notes the country, region and city that your internet address (IP address) belongs to. The address itself is not kept.</p>
+<p>These notes can show that several visits in one month came from the same browser. They cannot show whose browser it is. They are stored on a separate server that your instructor runs, and in its backup copies.</p>
+<p>{% if term.serverCopy %}Settings and the page for connecting a device are not counted.{% else %}Settings is not counted.{% endif %} Nothing is counted if your browser asks sites not to track you (Do Not Track or Global Privacy Control).</p>
+<p>There are no ads, and no page uses code from other companies.</p>
+
+<h2 id="cookies">Does this site use cookies?</h2>
+{% if term.serverCopy %}
+<p>One. It holds a random number. The site uses it only to find your progress, for example after your browser has cleared its storage.</p>
+<p>You get it when you answer your first question or connect a device, not when you only look around. It lasts up to 400 days after your last visit.</p>
+{% else %}
+<p>No. This site uses no cookies.</p>
+{% endif %}
+
+<h2 id="how-long">How long is it kept?</h2>
+{% if term.serverCopy %}
+{% if term.forgetAfter %}
+<p>Everything online is deleted after {{ term.forgetAfterLong }}: your progress, all copies of it, feedback and class totals. Only the counts of visits stay.</p>
+{% else %}
+<p>The date when everything online is deleted is not set yet. It will be here before the first week opens.</p>
+{% endif %}
+<p>Until then, the site also keeps earlier copies of your progress, so that you can undo a mistake. There is one for each day you practiced. They are locked too, and each is deleted after 30 days.</p>
+<p>Your instructor makes backup copies in case something breaks. Your progress is locked in them too, but feedback is not. They are deleted after the same date.</p>
+{% elif term.forgetAfter %}
+<p>Feedback is deleted after {{ term.forgetAfterLong }}, also from the backup copies of your instructor. The counts of visits stay.</p>
+{% endif %}
+<p>What is on your own device stays there until you or your browser deletes it.</p>
+
+<h2 id="delete">How do I download or delete my data?</h2>
+<p>Open <a href="/settings/#copy">Settings</a>:</p>
+<ul>
+  <li>“Download a copy” gives you a file with your progress and your name.</li>
+{% if term.serverCopy %}
+  <li>“Remove my progress from this device” deletes it here and keeps it online.</li>
+  <li>“Delete all my data” deletes it on this device and online, with all earlier copies. This happens at once, and you cannot undo it.</li>
+{% else %}
+  <li>“Delete all my data” deletes everything on this device. You cannot undo it.</li>
+{% endif %}
+</ul>
+<p>Some things stay after you delete your data:</p>
+<ul>
+{% if term.serverCopy %}
+  <li>An empty marker. It tells your other devices that your progress was deleted, and they ask you what to do with what is on them.</li>
+  <li>Feedback and class totals, because nobody can know which part is yours.</li>
+  <li>The backup copies of your instructor, with your progress locked in them, until the date above.</li>
+  <li>What you submitted on {{ term.lms }}, and what you saved yourself, such as a downloaded copy or your recovery key.</li>
+{% else %}
+  <li>Feedback, because nobody can know which messages are yours.</li>
+  <li>What you submitted on {{ term.lms }}, and what you saved yourself, such as a downloaded copy.</li>
+{% endif %}
+</ul>
+{% if term.serverCopy %}
+
+<h2 id="device-only">Can I keep everything on my device?</h2>
+<p>Yes. In <a href="/settings/#saving">Settings</a>, choose “Keep my progress on this device only”. Then the online copy, all earlier copies and the cookie are deleted. Your progress is not sent anywhere, and your answers are not counted for the class totals. But if you lose the device or clear its browser, your progress is gone.</p>
+{% endif %}
+
+<h2 id="feedback">What happens to my feedback?</h2>
+<p>Your instructor gets your message, the date, and the page or question it is about. If it is about a question, your answer to it is sent too.</p>
+<p>With the message, the site does not keep your name, your internet address or anything about your device. So your instructor cannot see who sent it, and cannot answer you.</p>
+<p>If the message cannot be sent at once, it waits on your device for up to 30 days. It is sent when you open PAL 9000 with a connection.</p>
+
+<h2 id="limits">What else should I know?</h2>
+<ul>
+  <li>Anyone who can use your unlocked device can see your progress. On a shared computer, <a href="/help/#shared">remove it when you finish</a>.</li>
+{% if term.serverCopy %}
+  <li>Anyone who has your recovery key can open your progress. If someone else may have seen it, get a new key in <a href="/settings/#key">Settings</a>. Then the old one stops working.</li>
+{% endif %}
+  <li>Your school or internet provider can see that you visit this site, but not what you do on it. On a computer from your employer, your employer may see more.</li>
+{% if term.serverCopy %}
+  <li>The company that hosts the site stores your progress, the feedback and the class totals. Your progress is locked there. Feedback and class totals are not. The company sees the internet address of every visitor, and it can keep technical logs of its own.</li>
+{% else %}
+  <li>The company that hosts the site stores the feedback. The company sees the internet address of every visitor, and it can keep technical logs of its own.</li>
+{% endif %}
+</ul>
+
+<h2 id="ask">Who can I ask?</h2>
+<p>Your instructor, on {{ term.lms }}. If you do not want to give your name, <a href="/feedback/">send feedback</a>. But then nobody can answer you.</p>
+<p>PAL 9000 is not an official site of {{ term.school }}.</p>

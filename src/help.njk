@@ -2,5 +2,114 @@
 layout: layout.njk
 title: Help
 permalink: /help/
+css: [words]
 ---
 <h1>Help</h1>
+<p>PAL 9000 has practice questions for {{ term.course }}: {{ term.courseTitle }}. PAL stands for Practice And Learn.</p>
+<nav aria-label="On this page">
+  <ul class="rows contents">
+    <li><a href="#how">How does it work?</a></li>
+    <li><a href="#saved">Is my work saved?</a></li>
+    <li><a href="#lost">What if I lose my phone or my progress?</a></li>
+    <li><a href="#devices">Can I use it on two devices?</a></li>
+    <li><a href="#home-screen">Can I put it on my home screen?</a></li>
+    <li><a href="#offline">Does it work without a connection?</a></li>
+    <li><a href="#shared">Can I use it on a shared computer?</a></li>
+    <li><a href="#submit">How do I submit?</a></li>
+    <li><a href="#wrong">What if a question seems wrong?</a></li>
+    <li><a href="#ask">Who can I ask?</a></li>
+  </ul>
+</nav>
+
+<h2 id="how">How does it work?</h2>
+<ol>
+  <li><strong>Answer the questions of each week.</strong> After each answer you see if it was correct, and why. At the end you get a second try at each question you missed.</li>
+  <li><strong>Complete the week.</strong> For that, at least {{ term.goal }}% of your answers must be correct on the first try. You can take a week again at any time. Your best score is kept.</li>
+  <li><strong>Review.</strong> A question you miss comes back after {{ term.reviewDays[0] }} day, then {{ term.reviewDays[1] }}, then {{ term.reviewDays[2] }}. A question you answer correctly the first time comes back once, after {{ term.reviewDays[2] }} days. Reviews move earlier when a test is close. The <a href="/review/">Review</a> page also has a study guide with every question you have answered.</li>
+  <li><strong>Take a practice test.</strong> It opens {% if term.sets | rejectattr('testDate') | length %}before{% else %}two weeks before{% endif %} each test, with questions from the weeks that the test covers.</li>
+  <li><strong>Submit your completion record</strong> on {{ term.lms }} before each test. <a href="#submit">How do I submit?</a></li>
+</ol>
+
+<h2 id="saved">Is my work saved?</h2>
+{% if term.serverCopy %}
+<p>Yes. Each answer is saved on your device at once, and online a few seconds later. You do not have to do anything, and you do not need an account.</p>
+<p>At the top of every page you can see if it worked:</p>
+<ul>
+  <li><strong>Saved:</strong> all your work is online. You can close the page.</li>
+  <li><strong>Offline</strong> or <strong>Not saved online yet:</strong> your new answers are only on this device for now. They are saved online when you open PAL 9000 with a connection.</li>
+</ul>
+<p>If you see something else there, tap it to read what it means.</p>
+{% else %}
+<p>Yes, on this device. Each answer is saved at once, in this browser. You do not need an account.</p>
+<p>Your work is not saved online. If you lose the device or clear the browser, it is gone. To be safe, open <a href="/settings/#copy">Settings</a> after each week and tap “Download a copy”.</p>
+{% endif %}
+
+<h2 id="lost">What if I lose my phone or my progress?</h2>
+{% if term.serverCopy %}
+<p>Your progress is also saved online. To bring it back, open <a href="/connect/">Connect this device</a> on the new phone, or in the browser where your progress is missing. Then use one of these:</p>
+<ul>
+  <li><strong>A code</strong> from a device that still shows your progress. Open Settings there and tap “Show code”.</li>
+  <li><strong>Your recovery key</strong>, if you saved it. If you saved it with Face ID, fingerprint or screen lock, tap “Use a passkey”.</li>
+</ul>
+<p>If you have neither, look for a copy that you downloaded, or a completion record that you submitted. You can restore both in <a href="/settings/#copy">Settings</a>. A completion record brings back only your finished weeks.</p>
+<p>Without any of these, nobody can get your progress back, not even your instructor. So save your recovery key before you need it.</p>
+<p class="actions"><a class="btn" href="/settings/#key">Save my recovery key</a></p>
+<p>Answers that were not saved online yet are lost with the device.</p>
+<p>Each browser is separate. So your progress is also missing in another browser, in a private window, or on a page that opens inside another app. Go back to the browser you used before, or connect the new one in the same way.</p>
+<p>Some browsers clear a site that you have not used for a while. Then your progress comes back by itself when you open PAL 9000 again.</p>
+{% else %}
+<p>Your progress is only on the device and in the browser where you practiced. If you lose the device or clear the browser, you need a copy that you downloaded before. Open <a href="/settings/#copy">Settings</a> to restore it.</p>
+<p>A completion record that you submitted helps too. It brings back your finished weeks.</p>
+{% endif %}
+
+<h2 id="devices">Can I use it on two devices?</h2>
+{% if term.serverCopy %}
+<p>Yes. Connect them once:</p>
+<ol>
+  <li>On the device with your progress, open <a href="/settings/#devices">Settings</a> and tap “Show code”.</li>
+  <li>On the other device, open <a href="/connect/">Connect this device</a> and enter the code. Or scan the square code with its camera.</li>
+</ol>
+<p>After that, both show the same progress. What you did on each of them before is added together. A code works once, for 15 minutes.</p>
+{% else %}
+<p>Yes, but each device keeps its own progress. To take yours to another device, open <a href="/settings/#copy">Settings</a> and tap “Download a copy”. Then restore that copy on the other device.</p>
+{% endif %}
+
+<h2 id="home-screen">Can I put it on my home screen?</h2>
+<p>Yes. Then it opens like an app.</p>
+<ul>
+  <li><strong>iPhone:</strong> tap Share, then Add to Home Screen. If you do not see Share, tap ••• first.</li>
+  <li><strong>Android:</strong> open the browser menu, then tap Add to Home screen.</li>
+</ul>
+{% if term.serverCopy %}
+<p>If the app does not show your progress, open Settings in your browser and tap “Show code”. Then open <a href="/connect/">Connect this device</a> in the app, and enter the code.</p>
+{% else %}
+<p>On iPhone the app starts empty. To take your progress there, download a copy in Settings and restore it in the app.</p>
+{% endif %}
+
+<h2 id="offline">Does it work without a connection?</h2>
+<p>Yes, for example on the subway. Open PAL 9000 once with a connection. After that, all open weeks work without one. New weeks appear the next time you open it with a connection.</p>
+
+<h2 id="shared">Can I use it on a shared computer?</h2>
+<p>Yes. When you finish:</p>
+<ul>
+  <li><strong>If you take turns with someone you trust:</strong> open <a href="/settings/#shared">Shared device</a> in Settings and tap “Someone else’s turn”. Your progress is set aside on the computer until you come back. The other person starts with their own.</li>
+{% if term.serverCopy %}
+  <li><strong>On a public computer, for example in the library:</strong> <a href="/settings/#key">save your recovery key</a> first. Then open <a href="/settings/#delete">Delete my data</a> in Settings and tap “Remove my progress from this device”. Your progress stays online, and the key opens it again.</li>
+{% else %}
+  <li><strong>On a public computer, for example in the library:</strong> <a href="/settings/#copy">download a copy</a> first. Then open <a href="/settings/#delete">Delete my data</a> in Settings and tap “Delete all my data”.</li>
+{% endif %}
+</ul>
+
+<h2 id="submit">How do I submit?</h2>
+<p>PAL 9000 does not submit anything for you. Before each test:</p>
+<ol>
+  <li>Open <a href="/progress/">Progress</a> and tap “Copy completion record”. The record is a short text with your name, your weeks and your scores. Please do not change it.</li>
+  <li>Paste it into the assignment on {{ term.lms }}, and submit it there.</li>
+  <li>Go back to Progress and tap “I have submitted this”.</li>
+</ol>
+
+<h2 id="wrong">What if a question seems wrong?</h2>
+<p>Tap “Report a problem” under the explanation. Your instructor gets the report without your name.</p>
+
+<h2 id="ask">Who can I ask?</h2>
+<p>Ask your instructor on {{ term.lms }}. You can also <a href="/feedback/">send feedback</a>. It does not show who you are, so nobody can answer it.</p>
