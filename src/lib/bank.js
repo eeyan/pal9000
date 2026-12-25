@@ -6,11 +6,17 @@ import * as yaml from 'js-yaml';
 const QUESTIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../content/questions');
 const LIVE_STATUSES = new Set(['accepted', 'edited']);
 
-// Single source of truth for which files are part of the bank — the curation
-// lint (tests/unit/bank.test.js) imports this so nothing can ship un-linted.
+// Which files are part of the bank. The lint reads the same ones, so nothing
+// can ship without having been checked.
 export const WEEK_FILE_RE = /^week-(\d+)\.yaml$/;
 
-export function loadBank(dir = QUESTIONS_DIR) {
+// → { weeks: [{ week, title, draft, questions }], totalQuestions }
+//
+// A week that isn't `published: true` stays out of the site: it can be prepared
+// ahead and opened when the instructor has approved it. `drafts` lets those
+// weeks in, for a preview. A question with a `check:` note is waiting for a fact
+// to be looked up and never ships.
+export function loadBank(dir = QUESTIONS_DIR, { drafts = false } = {}) {
   let files = [];
   try {
     files = readdirSync(dir).filter((f) => WEEK_FILE_RE.test(f)).sort();
@@ -29,15 +35,30 @@ export function loadBank(dir = QUESTIONS_DIR) {
       throw new Error(`${file}: duplicate week number ${doc.week}`);
     }
     seen.add(doc.week);
-    // `published: false` holds a curated week out of the build (it shows as a
-    // locked row) — generate and curate ahead of class, flip it on deploy night.
-    if (doc.published === false) return { week: doc.week, title: doc.title, questions: [] };
-    const questions = (doc.questions ?? []).filter((q) => LIVE_STATUSES.has(q.status));
-    return { week: doc.week, title: doc.title, questions };
-  }).filter((w) => w.questions.length > 0);
+    const draft = doc.published === false;
+    const questions = draft && !drafts ? [] : (doc.questions ?? []).filter((q) => LIVE_STATUSES.has(q.status) && !q.check);
+    return { week: doc.week, title: doc.title, draft, questions };
+  }).filter((w) => w.questions.length > 0).sort((a, b) => a.week - b.week);
 
   return {
     weeks,
     totalQuestions: weeks.reduce((n, w) => n + w.questions.length, 0),
+  };
+}
+
+const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+
+// What of a question goes to the browser: what a student sees, and nothing about
+// how it was made or which file it came from.
+export function forStudents(q) {
+  return {
+    id: q.id,
+    week: q.week,
+    stem: oneLine(q.stem),
+    options: q.options.map((o) => ({ key: o.key, text: oneLine(o.text) })),
+    answer: q.answer,
+    feedback: Object.fromEntries(Object.entries(q.feedback).map(([k, v]) => [k, oneLine(v)])),
+    ...(q.selfExplainPrompt && { reflect: oneLine(q.selfExplainPrompt) }),
+    ...(q.source?.label && { source: oneLine(q.source.label) }),
   };
 }

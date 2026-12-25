@@ -19,6 +19,9 @@ PLAN.md
 # Local Netlify folder
 .netlify
 
+# What `npm run dev` saves
+.dev/
+
 # local tool state
 .claude/*
 !.claude/skills/

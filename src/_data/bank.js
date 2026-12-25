@@ -1,5 +1,6 @@
 import { loadBank } from '../lib/bank.js';
+import { preview } from '../lib/preview.js';
 
 export default function () {
-  return loadBank();
+  return loadBank(undefined, { drafts: preview });
 }

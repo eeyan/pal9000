@@ -458,6 +458,8 @@ export function createApi({
       const row = await read(key);
       if (row && !(now - row.made < DAY) && !(lives(row.acct) && records.get(row.acct).key?.tag === key.slice(4))) await drop(key, 'codes');
     });
+    // What students wrote to the instructor, and the class totals (feedback.js, stats.js).
+    if (over) for (const prefix of ['feedback/', 'stats/']) await each(await store.list(prefix), (key) => store.delete(key));
     return removed;
   }
 

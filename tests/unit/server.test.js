@@ -515,9 +515,11 @@ describe('housekeeping', () => {
     const w = world({ forgetAfter: T0 + 30 * DAY });
     const d = await student(w, 1);
     await d.call('key');
+    for (const key of [`feedback/${TERM}/x`, `stats/${TERM}/week-1/0`]) await w.store.set(key, {}); // feedback.js, stats.js
     w.now += 29 * DAY;
     await w.api.tidy();
     expect((await d.sync()).status).toBe(200);
+    expect(kinds(w)).toEqual(expect.arrayContaining(['feedback', 'stats']));
     w.now += 2 * DAY;
     await w.api.tidy();
     expect(w.store.rows.size).toBe(0);
