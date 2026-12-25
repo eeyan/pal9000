@@ -11,17 +11,21 @@ export function fakeStorage() {
     full: false, //    it can be read, but takes nothing new
     drops: false, //   it says yes to a write and keeps nothing
     writes: 0, //      how often it has been changed
-    get length() { return map.size; },
-    key(i) { return [...map.keys()][i] ?? null; },
-    getItem(k) { if (this.blocked) throw new Error('SecurityError'); return map.has(k) ? map.get(k) : null; },
+    look() { if (this.blocked) throw new Error('SecurityError'); },
+    get length() { this.look(); return map.size; },
+    key(i) { this.look(); return [...map.keys()][i] ?? null; },
+    getItem(k) { this.look(); return map.has(k) ? map.get(k) : null; },
     setItem(k, v) {
-      if (this.blocked || this.full) throw new Error('QuotaExceededError');
+      this.look();
+      if (this.full) throw new Error('QuotaExceededError');
       if (this.drops) return;
       this.writes += 1;
       map.set(k, String(v));
     },
-    removeItem(k) { this.writes += 1; map.delete(k); },
+    removeItem(k) { this.look(); this.writes += 1; map.delete(k); },
     clear() { this.writes += 1; map.clear(); },
+    // As it was at another time: `was` is a copy of `map`.
+    restore(was) { this.clear(); for (const [k, v] of was) map.set(k, v); },
   };
 }
 
@@ -117,11 +121,12 @@ export function browser(w, { clockOff = 0, ...options } = {}) {
 // it through with net.step(): so answers arrive in any order, late, or after the page
 // has given up on them, and a request that the page gave up on may reach the server all
 // the same. The cookie is set when the answer arrives, also for a page that is gone by
-// then. Such a page (b.shut) runs no more code, whatever arrives for it.
+// then. Such a page (b.shut) runs no more code, whatever arrives for it. `net.sent` counts
+// the requests, and `b.cookieBy` is the number of the one that brought the cookie.
 //
 // `chance` is the test's source of randomness: () → [0, 1).
 export function network(w, chance = Math.random) {
-  const net = { held: [], flying: 0, browsers: [] };
+  const net = { held: [], flying: 0, browsers: [], sent: 0 };
   const drop = (e) => { const i = net.held.indexOf(e); if (i >= 0) net.held.splice(i, 1); };
 
   // Let one leg of a request through.
@@ -146,7 +151,7 @@ export function network(w, chance = Math.random) {
       if (!tab.gone) e.reject(new TypeError('Failed to fetch'));
       return;
     }
-    if (e.set && !e.noCookies && !b.storage.blocked) b.cookie = /Max-Age=0/.test(e.set) ? null : e.set.split(';')[0];
+    if (e.set && !e.noCookies && !b.storage.blocked) Object.assign(b, { cookie: /Max-Age=0/.test(e.set) ? null : e.set.split(';')[0], cookieBy: e.n });
     if (!tab.gone) e.resolve(e.answer);
   };
 
@@ -176,6 +181,16 @@ export function network(w, chance = Math.random) {
     await net.settle();
   };
 
+  // The browser is gone, with all its pages. What was on its way to the server may still
+  // get there.
+  net.crash = (b) => {
+    for (const e of net.held.filter((x) => x.b === b)) {
+      if (e.leg === 'back' || chance() < 0.5) drop(e);
+      else e.givenUp = true;
+    }
+    for (const tab of [...b.tabs]) b.shut(tab);
+  };
+
   net.browser = (name) => {
     const b = { name, storage: fakeStorage(), cookie: null, online: true, slow: false, loseAnswers: false, clockOff: 0, tabs: [] };
     const clock = () => w.now + b.clockOff;
@@ -194,7 +209,8 @@ export function network(w, chance = Math.random) {
           if (tab.gone) return new Promise(() => {});
           if (!b.online) return Promise.reject(new TypeError('Failed to fetch'));
           const noCookies = b.storage.blocked || credentials === 'omit';
-          const e = { b, tab, path, body: JSON.parse(JSON.stringify(body)), cookie: noCookies ? null : b.cookie, noCookies, sentAt: w.now, leg: 'there' };
+          net.sent += 1;
+          const e = { n: net.sent, b, tab, path, body: JSON.parse(JSON.stringify(body)), cookie: noCookies ? null : b.cookie, noCookies, sentAt: w.now, leg: 'there' };
           const answer = new Promise((resolve, reject) => { Object.assign(e, { resolve, reject }); });
           if (b.slow) {
             net.held.push(e);

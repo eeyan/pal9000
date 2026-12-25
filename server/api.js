@@ -24,7 +24,7 @@
 // the dev server and in the tests. With `withRecords: false` no progress is taken
 // in or given out. More in docs/ARCHITECTURE.md.
 
-import { emptyDoc, isEmpty, keepKey, merge, parseDoc, same } from '../src/assets/js/doc.js';
+import { contains, emptyDoc, isEmpty, keepKey, merge, parseDoc, same } from '../src/assets/js/doc.js';
 import { TERM } from '../src/assets/js/term.js';
 import { foldTyped, fromCode, fromToken, nameOf, newKey, open, randomCode, randomId, sameSecret, seal } from './crypto.js';
 
@@ -176,16 +176,14 @@ export function createApi({
   // because browsers clear each of them at times when they leave the other. The
   // cookie is set by the server and hidden from scripts, so it outlives Safari's
   // clean-ups of script storage and is copied into an app put on the home
-  // screen. The page keeps the same pass next to its progress and sends it along;
-  // that one counts first. After a device has changed hands the page says so
-  // (`fresh`), because the cookie may still be the last student's.
-  function passesOf(req, body) {
-    const cookie = new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`).exec(req.headers.get('cookie') ?? '')?.[1];
-    return [...new Set([body.pass, body.fresh === true ? null : cookie])].flatMap((pass) => {
-      const m = typeof pass === 'string' && /^([\w-]{16,40})\.([\w-]{20,80})$/.exec(pass);
-      return m ? [{ id: m[1], token: m[2] }] : [];
-    });
-  }
+  // screen. The page keeps the same pass next to its progress and sends it along.
+  // Then the cookie doesn't count. Nor after a device has changed hands, which the
+  // page says too (`fresh`): it may still be the last student's.
+  const cookieOf = (req) => new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`).exec(req.headers.get('cookie') ?? '')?.[1];
+  const parsePass = (pass) => {
+    const m = typeof pass === 'string' && /^([\w-]{16,40})\.([\w-]{20,80})$/.exec(pass);
+    return m ? { id: m[1], token: m[2] } : null;
+  };
 
   function cookieFor(pass, maxAge = PASS_DAYS * 86_400) {
     return `${cookieName}=${pass}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${insecureCookie ? '' : '; Secure'}`;
@@ -205,15 +203,21 @@ export function createApi({
 
   // → { acct, k, tag, token } for a device that is let in; { gone: true } if its
   // record was erased; { out: true } if another device disconnected this one; or
-  // null, for a stranger.
+  // null, for a stranger. (`unseen`: only the cookie says so.)
   async function whoIs(req, body) {
-    let no = null;
-    for (const pass of passesOf(req, body)) {
-      const who = await admit(pass);
-      if (who?.acct) return who;
-      no ??= who;
-    }
-    return no;
+    const own = parsePass(body.pass);
+    const pass = own ?? (body.fresh === true ? null : parsePass(cookieOf(req)));
+    const who = pass && await admit(pass);
+    return who && { ...who, unseen: !own };
+  }
+
+  // The cookie finds a record, for a page that has nothing. It decides nothing: on a
+  // shared device it can be somebody else's. So the page has to get the record first, and
+  // show it (sync), before anything is combined, deleted or opened to others.
+  async function asShown(req, body) {
+    const who = await whoIs(req, body);
+    if (who?.acct && who.unseen) throw new HttpError(409, 'look-first');
+    return who;
   }
 
   // A device whose record was combined into another arrives with its old pass:
@@ -246,7 +250,7 @@ export function createApi({
   }
 
   async function mustBeIn({ req, body }) {
-    const who = await whoIs(req, body);
+    const who = await asShown(req, body);
     turnAway(who);
     if (!who) throw new HttpError(401, 'no-record');
     return who;
@@ -263,11 +267,15 @@ export function createApi({
     return { acct, k, doc, token };
   }
 
-  function reply({ acct, doc, token }, now) {
+  // The cookie goes along if this browser hasn't got it, and once a day (`seen`: the day of
+  // the last visit), so that its 400 days run from the last one. Not every time: an answer
+  // can be so late that the device is in other hands by then, and it would bring back the
+  // cookie of the student before.
+  function reply({ acct, doc, token }, { req, now, seen }) {
     const record = { devices: Object.values(acct.sessions).filter((s) => now - s.seen < 45 * DAY).length, key: acct.key ? nameOf(acct.key.tag) : null };
     const pass = `${acct.id}.${token}`;
-    // Renewing the cookie each time keeps its 400 days running from the last visit.
-    return json(200, { ok: true, doc, record, pass, now }, cookieFor(pass));
+    const has = cookieOf(req) === pass && seen === startOf(now);
+    return json(200, { ok: true, doc, record, pass, now }, has ? null : cookieFor(pass));
   }
 
   function incomingDoc(body) {
@@ -283,24 +291,36 @@ export function createApi({
 
   // ---------- routes ----------
 
+  // `looked`: a page has something to save, and there was nothing for it when it looked before.
+  // So the cookie has come since. Either with the answer to its own first save, which it
+  // didn't live to see: then it still has all that is in the record. (Or the record has all
+  // that it still has, if the browser crashed and forgot the last minute.) Or the cookie
+  // came to a page of somebody else's that is still open.
+  async function isItsOwn({ acct, k }, incoming) {
+    const doc = acct && await docOf(acct, k);
+    return Boolean(doc && incoming) && (contains(incoming, doc) || contains(doc, incoming));
+  }
+
   // Save, and get back the merged result. This is also how a device with nothing
   // on it asks whether it has a record.
   async function sync({ req, body, ip, now }) {
     const incoming = incomingDoc(body);
-    const who = await whoIs(req, body);
+    const found = await whoIs(req, body);
+    const who = found?.unseen && body.looked === true && !(await isItsOwn(found, incoming)) ? null : found;
     turnAway(who);
     if (!who) {
       // Someone looking around has nothing to save and gets no cookie, and the
       // last student's is taken off a device that has changed hands.
-      if (!incoming) return json(200, { ok: true, doc: null, record: null, now }, body.fresh === true ? cookieFor('', 0) : null);
+      if (!incoming) return json(200, { ok: true, doc: null, record: null, now }, body.fresh === true && cookieOf(req) ? cookieFor('', 0) : null);
       limit('new', ip, 600, now);
-      return reply(await createRecord(incoming, now), now);
+      return reply(await createRecord(incoming, now), { req, now });
     }
+    const { seen } = who.acct.sessions[who.tag] ?? {};
     const { acct, doc } = await addDoc(who, incoming, now, (row) => {
       const s = row.sessions[who.tag];
       return !s || s.seen === startOf(now) ? row : { ...row, sessions: { ...row.sessions, [who.tag]: { ...s, seen: startOf(now) } } };
     });
-    return reply({ acct, doc, token: who.token }, now);
+    return reply({ acct, doc, token: who.token }, { req, now, seen });
   }
 
   // A short code for connecting another device in the next few minutes.
@@ -344,7 +364,7 @@ export function createApi({
   }
 
   // Connect this device with a pairing code or a recovery key. What is already on
-  // it comes along, unless the student says that it isn't theirs.
+  // it comes along. (If it isn't the same student's, the page has set it aside before.)
   async function join({ req, body, ip, now }) {
     limit('join', ip, 300, now);
     const code = typeof body.code === 'string' ? foldTyped(body.code) : '';
@@ -359,28 +379,24 @@ export function createApi({
     // Someone who has the recovery key at hand has kept it.
     const held = kind === 'key' ? keepKey(emptyDoc(term), nameOf(by.tag)) : null;
     const and = (doc) => (doc && held ? merge(doc, held) : doc ?? held);
-    const who = await whoIs(req, body);
+    const who = await asShown(req, body);
     const here = who?.acct ? who : null;
     let out;
     if (here?.acct.id === target.acct.id) {
       out = { ...(await addDoc(target, and(incoming), now)), token: here.token };
     } else {
-      const apart = body.join === 'separate';
-      if (here && !apart) await combine(here, target, now);
+      if (here) await combine(here, target, now);
       const { token, tag, session } = await newSession(target.acct.id, target.k, now);
-      out = {
-        ...(await addDoc(target, and(apart ? null : incoming), now, (x) => ({ ...x, sessions: withSession(x.sessions, tag, session) }))),
-        token,
-      };
+      out = { ...(await addDoc(target, and(incoming), now, (x) => ({ ...x, sessions: withSession(x.sessions, tag, session) }))), token };
     }
     if (kind === 'pair') await store.delete(`pair/${by.tag}`);
-    return reply(out, now);
+    return reply(out, { req, now });
   }
 
   // Disconnect this device, or every other one.
   async function leave({ req, body, now }) {
     const others = body.others === true;
-    const who = await whoIs(req, body);
+    const who = await asShown(req, body);
     if (who?.acct) {
       const staying = (sessions) => Object.fromEntries(Object.entries(sessions).filter(([tag]) => (tag === who.tag) === others));
       const acct = await swap(at(who.acct.id), (row) => {
@@ -391,7 +407,7 @@ export function createApi({
       for (const id of acct.was ?? []) {
         await swap(at(id), (row) => (row?.movedTo ? { ...row, sessions: staying(row.sessions) } : undefined));
       }
-      if (others) return reply({ acct, doc: await docOf(acct, who.k), token: who.token }, now);
+      if (others) return reply({ acct, doc: await docOf(acct, who.k), token: who.token }, { req, now });
     }
     return json(200, { ok: true }, cookieFor('', 0));
   }

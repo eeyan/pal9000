@@ -63,6 +63,22 @@ describe('saving', () => {
     expect(await kept(laptop)).toEqual(['1', '2']);
   });
 
+  it('the cookie comes when it is missing or somebody else\'s, and once a day, but not with every answer', async () => {
+    const w = world();
+    const [d, other] = [await student(w, 1), await student(w, 2)];
+    const comes = async () => { await d.sync(); return Boolean(d.setCookie); };
+    expect(await comes()).toBe(false); // an answer that is late would bring it back to a device in other hands
+    d.doc = finish(d.doc, 3);
+    expect(await comes()).toBe(false);
+    d.wipeCookie();
+    expect(await comes()).toBe(true);
+    d.cookie = other.cookie;
+    expect(await comes()).toBe(true);
+    expect(d.cookie).toBe(`__Host-pal=${d.pass}`);
+    w.now += DAY;
+    expect([await comes(), await comes()]).toEqual([true, false]);
+  });
+
   it('two devices saving at the same moment both survive', async () => {
     const w = world();
     const phone = await student(w, 1);
@@ -283,15 +299,82 @@ describe('connecting another device', () => {
     expect(phone.cookie.split('.')[0]).toBe(home.cookie.split('.')[0]);
   });
 
-  it('someone else\'s progress on the device can be left out, and stays theirs', async () => {
+  it('someone else\'s progress that was on the device stays theirs', async () => {
     const w = world();
     const [mine, shared] = [await student(w, 1), await student(w, 2)];
     const theirs = { cookie: shared.cookie, pass: shared.pass };
-    expect((await mine.invite(shared, { join: 'separate' })).status).toBe(200);
+    shared.wipeStorage(); // the page has set it aside
+    expect((await mine.invite(shared, { fresh: true })).status).toBe(200);
     expect(await kept(shared)).toEqual(['1']);
     expect(await kept(mine)).toEqual(['1']);
     Object.assign(shared, theirs);
     expect(await kept(shared)).toEqual(['2']);
+  });
+
+  // A browser that has cleared its storage may still have the cookie of the last student.
+  it('nothing is combined, deleted or shown because of a cookie alone, before the page has shown what it opens', async () => {
+    const w = world();
+    const [mine, theirs] = [await student(w, 1), await student(w, 2)];
+    const { key } = await mine.call('key');
+    const { code } = await mine.call('pair');
+    const laptop = w.device();
+    laptop.cookie = theirs.cookie;
+    const before = JSON.stringify([...w.store.rows]);
+    for (const [path, body] of [['join', { code }], ['join', { code: key }], ['pair'], ['key'], ['key', { replace: true }], ['copies'], ['leave'], ['leave', { others: true }], ['erase', { confirm: true }]]) {
+      expect(await laptop.call(path, body), path).toMatchObject({ status: 409, error: 'look-first' });
+    }
+    expect(JSON.stringify([...w.store.rows])).toBe(before);
+    expect(laptop.cookie).toBe(theirs.cookie);
+    // Then it looks, and the student says whose that is. The code is still good.
+    await laptop.sync();
+    expect(weeks(laptop)).toEqual(['2']);
+    expect((await laptop.join(code)).status).toBe(200);
+    expect(weeks(laptop)).toEqual(['1', '2']);
+  });
+
+  it('a page that knows whose it is never ends up with another student because of the cookie', async () => {
+    const w = world();
+    const [mine, laptop, theirs] = [await student(w, 1), w.device(), await student(w, 2)];
+    await mine.invite(laptop);
+    laptop.doc = finish(laptop.doc, 3);
+    laptop.cookie = theirs.cookie;
+    await mine.call('leave', { others: true });
+    expect(await laptop.sync()).toMatchObject({ status: 401, error: 'disconnected' });
+    expect(await kept(theirs)).toEqual(['2']);
+    // Nor if the server has lost the record.
+    w.store.rows.delete(`acct/${laptop.pass.split('.')[0]}`);
+    laptop.cookie = theirs.cookie;
+    expect((await laptop.sync()).status).toBe(200);
+    expect(await kept(theirs)).toEqual(['2']);
+    expect(await kept(laptop)).toEqual(['1', '3']);
+  });
+
+  it('nor does one that has looked before and found nothing, unless it brought the cookie itself', async () => {
+    const w = world();
+    const [theirs, deleted, d] = [await student(w, 1), await student(w, 4), w.device()];
+    await deleted.call('erase', { confirm: true });
+    const saves = () => d.send('sync', { doc: d.doc, looked: true });
+    d.doc = finish(d.doc, 2);
+    d.cookie = theirs.cookie; // from a page of somebody else's that is still open
+    expect((await saves()).status).toBe(200);
+    expect([weeks(d), await kept(theirs)]).toEqual([['2'], ['1']]);
+    // The answer to its own first save, which came too late for the page: the same record.
+    const { pass } = d;
+    d.pass = null;
+    d.doc = finish(d.doc, 3);
+    await saves();
+    expect([d.pass, await kept(d)]).toEqual([pass, ['2', '3']]);
+    // Likewise after a crash, when the browser has forgotten the last minute.
+    d.wipeStorage();
+    d.doc = finish(d.doc, 2);
+    await saves();
+    expect([d.pass, weeks(d)]).toEqual([pass, ['2', '3']]);
+    // What somebody else has deleted is nothing to ask this student about.
+    d.wipeStorage();
+    d.doc = finish(d.doc, 5);
+    d.cookie = `__Host-pal=${deleted.pass}`;
+    expect((await saves()).status).toBe(200);
+    expect(await kept(d)).toEqual(['5']);
   });
 
   it('connecting to the record a device is already on changes nothing', async () => {

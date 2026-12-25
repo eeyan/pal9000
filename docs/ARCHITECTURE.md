@@ -58,9 +58,16 @@ read is moved aside, never overwritten. If the browser stores nothing, `store.ke
 | `pal9000.outbox.…` | what still has to be sent without a name (below) |
 | `pal9000.theme`, `pal9000.install` | light or dark; the home-screen hint was closed |
 
-When a device changes hands, `gen` goes up. An answer from the server, or a tab, that belongs to the student before is
-recognized by it. The progress that was set aside can be removed only after the server has shown that it has all of it,
-and the question says so if perhaps nobody could open it there (`onlyHere`: no key kept, no other device connected).
+**Whose it is.** Each student who starts on a device gets a random number (`gen`). It is theirs again when they come back
+after someone else's turn. Two tabs have the same student's progress only if they have the number or the online record in
+common: a tab may be left from before the browser was cleared. Otherwise what is stored stays, and what the other tab has
+is set aside, never merged, and the pages say so (`unasked`). A page that was empty shows what it finds before anything is
+added to it. Of a student who takes their progress off the device only the number stays behind (`left`), so that no open tab
+brings it back. An answer from the server that a page asked for before the device changed hands (`turn`) was meant for
+someone else, and is dropped.
+
+Progress that was set aside can be removed only after the server has shown that it has all of it. The question says so if
+perhaps nobody could open it there (`onlyHere`: no key kept, no other device connected).
 
 ### On the server
 
@@ -109,6 +116,23 @@ From the most to the least automatic:
 | Something was deleted by mistake | One of the daily copies |
 | The server lost everything | The device's own copy, and the instructor's export (`npm run pal -- export`) |
 | None of that | A completion record that was submitted brings back the finished weeks |
+
+**The cookie finds a record, and decides nothing.** The page sends its pass along, and then the cookie isn't looked at.
+Only a page that has no pass is given what the cookie opens, by `sync` and nothing else. On a shared device that can be
+somebody else's. So everything that combines, deletes or opens a record to others answers `look-first` until the page has
+shown it, and `/connect/` asks whose it is. It asks again if more has turned up since. And a page that looked, and was told
+that there is nothing, says so when it first saves (`looked`). A cookie that has come since is its own only if the page has
+all that is in the record, or the record all that the page has.
+
+**Known gaps**, so that nobody has to find them again:
+
+- Answers from the last seconds before a phone dies or a browser crashes, or given offline until the browser is cleared, were
+  on that device only
+- A private window, or a browser that deletes everything when it is closed, comes back with the recovery key only
+- Answers given before the first look at the server got through go to the record that the cookie opens, as the notice on
+  the page says. If a shared computer lost its storage but not the cookie, that can be the last student's
+- In a browser that stores nothing, the cookie is all that says whose it is. Somebody who starts there while the last
+  student's page is still open can end up on that student's record
 
 ### What is sent without saying whose it is
 
@@ -261,7 +285,9 @@ built site and the real API. What to write in a scenario is at the top of `tests
 connection that can go wrong in every way there is.
 
 Losing work has tests of its own. `server-chaos.test.js` and `sync-chaos.test.js` play whole semesters with devices that
-lose storage, requests that fail halfway, students who share a laptop and hosts that forget. They fail if anything goes
-missing that a student was told is saved. `CHAOS=20 npx vitest run tests/unit/sync-chaos.test.js` plays twenty times as
-many: do that after any change to `doc.js`, `store.js`, `sync.js` or `api.js`. `devices.e2e.js`, `updates.e2e.js` and
-`losses.e2e.js` do the same with browsers.
+lose storage, browsers that crash, requests that fail halfway, students who share a laptop and hosts that forget. They fail
+if anything goes missing that a student was told is saved, or gets to another student. `CHAOS=20 npx vitest run
+tests/unit/sync-chaos.test.js` plays twenty times as many: do that after any change to `doc.js`, `store.js`, `sync.js` or
+`api.js`. After a change to how a device knows whose it is, play ten thousand (`CHAOS=400`, a quarter of an hour, or four
+times `CHAOS=100` at once, each with a `SEED` of its own): the last mix-ups that were found this way came once in that
+many. `devices.e2e.js`, `updates.e2e.js` and `losses.e2e.js` do the same with browsers.

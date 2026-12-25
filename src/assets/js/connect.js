@@ -61,9 +61,14 @@ async function connect(code, from) {
   else askWhose(code, from);
 }
 
-// → whether it worked
-async function join(code, from, setAside = false) {
-  const answer = await sync.connect(code);
+// `mine`: what is here, if the student has said that it is theirs. → whether it worked
+async function join(code, from, { mine = null, setAside = false } = {}) {
+  const answer = await sync.connect(code, { mine });
+  // On a bad connection, what this browser had online may turn up only now.
+  if (answer.error === 'look-first' && (store.pass || !isEmpty(store.doc))) {
+    await connect(code, from);
+    return false;
+  }
   if (answer.error) {
     const wrong = answer.error === 'wrong-code';
     fail(wrong ? WRONG[from] : why(answer), { inField: wrong && from !== 'passkey' });
@@ -84,13 +89,14 @@ async function join(code, from, setAside = false) {
 }
 
 function askWhose(code, from) {
+  const mine = store.doc;
   const title = h('h2', {}, 'This device already has some progress. Is it yours?');
   form.hidden = true;
   fill(question, h('div', { class: 'panel' }, title,
     p(`It has ${contents(store.doc)}${store.name && `, and the name ${store.name}`}.`),
     p('If it is yours, it is added to your other progress. If not, it is set aside on this device for its owner.'),
     actions(
-      press('btn', 'Yes, add it to mine', () => join(code, from)),
+      press('btn', 'Yes, add it to mine', () => join(code, from, { mine })),
       press('btn', 'No, it is someone else’s', () => joinAsAnother(code, from)),
       h('button', { type: 'button', class: 'btn', onclick: () => fail('') }, 'Cancel'))));
   goTo(title);
@@ -103,7 +109,7 @@ async function joinAsAnother(code, from) {
   afterSwitchGoTo('#');
   const aside = await sync.switchTo();
   if (aside.error) fail(why(aside));
-  else if (!await join(code, from, true)) await sync.switchTo(store.asides()[0]);
+  else if (!await join(code, from, { setAside: true })) await sync.switchTo(store.asides()[0]);
   setTimeout(() => afterSwitchGoTo(null), 0); // once app.js has gone where it was told to
 }
 

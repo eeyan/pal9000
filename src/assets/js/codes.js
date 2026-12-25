@@ -35,13 +35,15 @@ const WHY = {
   offline: 'There is no connection right now. Connect to the internet, then try again.',
   unreachable: 'The site is not answering right now. Try again in a few minutes.',
   'no-record': 'Nothing is saved online yet.',
-  disconnected: 'Another of your devices has disconnected this one.',
+  disconnected: 'This device is not connected to your saved progress any more.',
   erased: 'Your progress was deleted online, from another device.',
   'term-over': 'The semester is over, and the progress saved online has been deleted, as announced.',
   'other-term': 'This page is out of date. Reload it, then try again.',
   'not-saved': 'Your latest work is not saved online yet, so nothing was removed. Connect to the internet, then try again.',
   'not-kept': 'This browser could not store it, so nothing was changed.',
   'no-copy': 'This copy is no longer there.',
+  'not-removed': 'This browser does not let the site at its storage any more, so nothing was removed. Look for cookies and site data in the browser’s settings, then try again.',
+  'look-first': 'There is more progress for this browser than this page has shown. Reload the page, look at it, then try again.',
 };
 
 // For anything sync.js answers with an error. `retryAfter` is in seconds.

@@ -19,10 +19,9 @@ const ASIDE_PREFIX = `${OURS}.aside.${TERM.id}.`;
 const NAME_MAX = 60;
 // A device clock this far off gets corrected by the server's.
 const SKEW_MIN = 2 * 60_000;
+const LEFT_MAX = 20;
 
-// A short fingerprint of a document, to tell whether two copies are the same.
-export function fingerprint(doc) {
-  const s = JSON.stringify(merge(doc, emptyDoc(doc.term)));
+function hash(s) {
   let [a, b] = [0xdeadbeef, 0x41c6ce57];
   for (let i = 0; i < s.length; i += 1) {
     a = Math.imul(a ^ s.charCodeAt(i), 2654435761);
@@ -31,20 +30,26 @@ export function fingerprint(doc) {
   return `${s.length}.${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
 }
 
+// A short fingerprint of a document, to tell whether two copies are the same.
+export const fingerprint = (doc) => hash(JSON.stringify(merge(doc, emptyDoc(doc.term))));
+
 const text = (x) => (typeof x === 'string' ? x : null);
+const newGen = () => 1 + Math.floor(Math.random() * (Number.MAX_SAFE_INTEGER - 1));
 
 // Always the same text for the same state, so that two tabs never take turns
 // "correcting" each other's.
-const serialize = ({ gen, doc, name, pass, fresh, record, localOnly, synced, syncedAt, skew }) => JSON.stringify({
-  gen, doc, name, pass, fresh, record, localOnly, synced, syncedAt, skew,
+const serialize = ({ gen, left, doc, name, pass, fresh, record, localOnly, synced, syncedAt, skew }) => JSON.stringify({
+  gen, left, doc, name, pass, fresh, record, localOnly, synced, syncedAt, skew,
 });
 
 export function createStore({ storage, clock = Date.now }) {
   const listeners = new Set();
   let kept = true;
   let blind = false; // storage couldn't even be read
-  let adrift = false; // what is stored is someone else's, and there's no room to set this tab's work aside
+  let stored = false; // there has been something in it
+  let adrift = false; // what is stored is someone else's, and there's no room to set anything aside
   let ahead = false; // what is stored was written by a newer version of the site, in another tab
+  let turn = 0; // goes up when this page learns that the device has changed hands
 
   // What storage holds, or null. Something unreadable is moved out of the way,
   // never overwritten: it may be the only copy, and support can still open it. What a
@@ -62,9 +67,12 @@ export function createStore({ storage, clock = Date.now }) {
       const r = JSON.parse(raw);
       ahead = r.doc?.v > DOC_VERSION;
       if (ahead) return null;
+      const doc = parseDoc(r.doc, TERM.id);
+      stored ||= !isEmpty(doc);
       return {
         gen: Number(r.gen) || 0,
-        doc: parseDoc(r.doc, TERM.id),
+        left: Array.isArray(r.left) ? r.left.filter(text) : [],
+        doc,
         name: text(r.name)?.slice(0, NAME_MAX) ?? '',
         pass: text(r.pass),
         fresh: r.fresh === true,
@@ -90,14 +98,17 @@ export function createStore({ storage, clock = Date.now }) {
       const json = serialize(state);
       storage.setItem(DOC_KEY, json);
       kept = storage.getItem(DOC_KEY) === json;
+      stored ||= kept;
     } catch {
       kept = false;
     }
   }
 
-  // gen        goes up when this device changes hands, so that nothing of the
-  //            last student, in another tab or still on its way from the server,
-  //            ends up with the next one
+  // gen        whose this is: a random number for each student who starts here, and theirs
+  //            again when they are back after someone else's turn. Tabs that have it in common
+  //            share what is stored. (When a tab finds that cleared, it writes with a new one)
+  // left       the marks of those who took their progress off this device, so that no page
+  //            that is still open brings it back
   // pass       `<record id>.<token>`: opens the server's copy; also in a cookie
   // fresh      this device has changed hands and the cookie may still be the last
   //            student's: the server must not go by it
@@ -105,8 +116,8 @@ export function createStore({ storage, clock = Date.now }) {
   //            recovery key is called, if it has one
   // localOnly  the student has chosen to keep everything on this device
   // synced     fingerprint of what the server last confirmed, and when
-  const blank = (gen = 0) => ({
-    gen, doc: emptyDoc(TERM.id), name: '', pass: null, fresh: false, record: null, localOnly: false, synced: null, syncedAt: 0, skew: 0,
+  const blank = (gen = newGen()) => ({
+    gen, left: [], doc: emptyDoc(TERM.id), name: '', pass: null, fresh: false, record: null, localOnly: false, synced: null, syncedAt: 0, skew: 0,
   });
   let state = read() ?? blank();
 
@@ -123,6 +134,25 @@ export function createStore({ storage, clock = Date.now }) {
     }
   }
 
+  function takeOver(theirs) {
+    [state, kept, adrift] = [theirs, true, false];
+    turn += 1;
+    tell({ switched: true });
+  }
+
+  // Nobody has begun yet.
+  const isBlank = (x) => isEmpty(x.doc) && !x.pass && !x.name && !x.fresh && !x.localOnly;
+  // Two tabs have the same student's progress if both have one of these in common. They say
+  // nothing about who that is.
+  const markOf = (pass) => (pass ? [hash(pass.split('.')[0])] : []);
+  const marks = ({ gen, pass }) => [`${gen}`, ...markOf(pass)];
+  const sameStudents = (x, y) => marks(x).some((m) => marks(y).includes(m));
+
+  // Did the students who left this device take this along? What had been stored under the same
+  // number, yes. If only the record is the same, what the server had confirmed.
+  const wentAlong = ({ gen, pass, doc, synced }, left, wasStored) => (left.includes(`${gen}`) && wasStored)
+    || (markOf(pass).some((m) => left.includes(m)) && synced === fingerprint(doc));
+
   // Take in what another tab has written. → false if this one can't go on: the device
   // changed hands, or the site has moved on to a newer version.
   let disk = null; // what was there
@@ -133,34 +163,56 @@ export function createStore({ storage, clock = Date.now }) {
       if (!wasAhead) tell();
       return false;
     }
-    if (!disk || disk.gen < mine.gen) return true; // cleared under us, or from before a hand-over; the next write settles it
-    if (disk.gen > mine.gen && (mine.pass === null || recordOf(mine) !== recordOf(disk))) {
-      // Nothing is dropped, though: what this tab has and nobody else took is
-      // set aside first. If there's no room, the tab holds on to it.
-      const elsewhere = isEmpty(mine.doc) || [disk, ...api.asides()].some((x) => contains(x.doc, mine.doc));
-      adrift = !elsewhere && !putAside(mine);
-      kept = !adrift;
-      if (adrift) return true;
-      state = disk;
-      tell({ switched: true });
+    adrift = false;
+    if (isBlank(mine)) {
+      if (disk && disk.gen !== mine.gen) turn += 1;
+      state = disk ?? mine;
+      return true;
+    }
+    if (!disk || isBlank(disk)) {
+      // Nobody has begun, or it was cleared under us. The next write settles that, with a new
+      // number: another tab may have had something that this one hasn't.
+      if (!disk && !blind && stored) [state, stored] = [{ ...mine, gen: newGen() }, false];
+      return true;
+    }
+    if (!sameStudents(mine, disk)) {
+      // Whoever is stored has the device. This tab's work is not dropped, though: what nobody
+      // else took is set aside first, unless its student has taken it off this device
+      // themselves. If there's no room, this tab holds on to it.
+      const known = isEmpty(mine.doc) || wentAlong(mine, disk.left, wasKept) || [disk, ...api.asides()].some((x) => contains(x.doc, mine.doc));
+      adrift = !known && !putAside(mine, { unasked: true });
+      if (adrift) {
+        kept = false;
+        return true;
+      }
+      takeOver(disk);
       return false;
     }
     // Which knows better how things stand with the server? What is stored, unless
     // this tab has had news that it couldn't store.
     const base = wasKept || wasBlind || disk.syncedAt > mine.syncedAt ? disk : mine;
-    state = { ...base, gen: disk.gen, doc: merge(mine.doc, disk.doc) };
+    state = { ...base, gen: disk.gen, left: disk.left, doc: merge(mine.doc, disk.doc) };
     return true;
   }
 
-  const recordOf = (x) => x.pass?.split('.')[0] ?? null;
+  // The same, before a change. An empty page may find only now that there is something here,
+  // from another page, and perhaps somebody else's. That has to be on screen before anything
+  // is added to it.
+  function isUpToDate() {
+    const before = turn;
+    if (!catchUp()) return false;
+    if (turn === before || isBlank(state)) return true;
+    tell({ switched: true });
+    return false;
+  }
 
   // → false if it couldn't be kept.
-  function putAside({ doc, name, pass, localOnly, synced, record }) {
+  function putAside({ gen, doc, name, pass, localOnly, synced, record }, { unasked } = {}) {
     if (isEmpty(doc)) return true;
     try {
       let at = clock();
       while (storage.getItem(`${ASIDE_PREFIX}${at}`) !== null) at += 1;
-      const json = JSON.stringify({ doc, name, pass, localOnly, synced, record });
+      const json = JSON.stringify({ gen, doc, name, pass, localOnly, synced, record, unasked });
       storage.setItem(`${ASIDE_PREFIX}${at}`, json);
       return storage.getItem(`${ASIDE_PREFIX}${at}`) === json;
     } catch {
@@ -173,26 +225,38 @@ export function createStore({ storage, clock = Date.now }) {
   }
 
   function change(what) {
-    if (!catchUp()) return false;
+    if (!isUpToDate()) return false;
     state = { ...state, ...what };
     write();
     tell();
     return true;
   }
 
+  function begin({ gen = newGen(), doc = emptyDoc(TERM.id), name = '', pass = null, localOnly = false } = {}, left = []) {
+    ahead = false;
+    turn += 1;
+    state = { ...blank(gen), left, skew: state.skew, fresh: true, doc, name, pass, localOnly };
+    write();
+  }
+
   const api = {
     get doc() { return state.doc; },
     get name() { return state.name; },
     get gen() { return state.gen; },
+    get turn() { return turn; },
     get pass() { return state.pass; },
     get fresh() { return state.fresh; },
     get record() { return state.record; },
     get localOnly() { return state.localOnly; },
+    // Has the server been asked, and had nothing for this browser?
+    get looked() { return !state.pass && state.syncedAt > 0; },
     // Has the student put the recovery key somewhere? Until then, a lost phone or a
     // cleared browser would still take their progress with it, though it is online.
     get keyKept() { return Boolean(state.doc.keys[state.record?.key]); },
     // False when this browser isn't storing anything.
     get kept() { return kept; },
+    // True when this browser has stopped letting the site at what it stored here.
+    get shutOut() { return blind && stored; },
     // True when only a newer version of this page can go on.
     get outdated() { return ahead; },
     // Does this device hold anything the server hasn't confirmed?
@@ -209,7 +273,7 @@ export function createStore({ storage, clock = Date.now }) {
 
     // Change the document: fn(doc, now) → new doc.
     update(fn) {
-      if (!catchUp()) return state.doc;
+      if (!isUpToDate()) return state.doc;
       const next = fn(state.doc, api.now());
       if (next !== state.doc) {
         state = { ...state, doc: next };
@@ -224,10 +288,10 @@ export function createStore({ storage, clock = Date.now }) {
     },
 
     // The server's copy after a save, with whatever other devices contributed.
-    // `gen` is what it was when the request went out: an answer meant for the
+    // `turn` is what it was when the request went out: an answer meant for the
     // student before is dropped.
-    confirm(serverDoc, { pass, record = null, skew = state.skew, gen = state.gen } = {}) {
-      if (!catchUp() || gen !== state.gen) return false;
+    confirm(serverDoc, { pass, record = null, skew = state.skew, turn: asked = turn } = {}) {
+      if (!catchUp() || asked !== turn) return false;
       return change({
         doc: serverDoc ? merge(state.doc, serverDoc) : state.doc,
         record,
@@ -255,31 +319,37 @@ export function createStore({ storage, clock = Date.now }) {
     },
 
     // This device now belongs to someone else, or to no one yet.
-    handOver({ doc = emptyDoc(TERM.id), name = '', pass = null, localOnly = false } = {}) {
-      ahead = false;
-      state = { ...blank(Math.max(clock(), state.gen + 1)), skew: state.skew, fresh: true, doc, name, pass, localOnly };
-      write();
+    handOver(next) {
+      begin(next, state.left);
       tell({ switched: true });
     },
 
     // Take everything of this student's off this device, whatever part of the site
     // or earlier semester it is from. What others have set aside stays, but not what is
-    // left of them from an earlier semester: no page can show it any more.
+    // left of them from an earlier semester: no page can show it any more. (Is the device
+    // someone else's by now, and this page only holds on to its own? Then that is all.)
     forgetAll() {
+      if (!catchUp() && !ahead) return;
+      if (adrift) { takeOver(disk); return; }
+      // The entry is written over, not removed and then written: another tab that looked in
+      // between would take it for cleared, and bring everything back.
+      begin({}, [...state.left, ...marks(state)].slice(-LEFT_MAX));
+      const isFull = !kept;
       try {
         const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
-        for (const key of keys) if (key?.startsWith(OURS) && key !== DOC_KEY && !key.startsWith(ASIDE_PREFIX)) storage.removeItem(key);
-      } catch { /* blocked: then there is nothing */ }
-      api.handOver();
+        for (const key of keys) if (key?.startsWith(OURS) && !key.startsWith(ASIDE_PREFIX) && (isFull || key !== DOC_KEY)) storage.removeItem(key);
+      } catch { /* blocked: then there is nothing (or see `shutOut`) */ }
+      if (isFull) write();
+      tell({ switched: true });
     },
 
     // Before a hand-over, on a device that is shared: what is here, with the
     // pass to its record, so that its owner can pick up where they were.
     // → false if it couldn't be kept.
     setAside() { return catchUp() && putAside(state); },
-    // → [{ id, at, doc, name, pass, localOnly, saved, onlyHere }], the latest first.
-    // (`saved`: the server had all of it. `onlyHere`: its owner had no other device
-    // connected and no recovery key put somewhere.)
+    // → [{ id, at, gen, doc, name, pass, localOnly, saved, onlyHere, unasked }], the latest
+    // first. (`saved`: the server had all of it. `onlyHere`: its owner had no other device
+    // connected and no recovery key put somewhere. `unasked`: nobody chose to set it aside.)
     asides() {
       const out = [];
       try {
@@ -290,14 +360,24 @@ export function createStore({ storage, clock = Date.now }) {
             const raw = JSON.parse(storage.getItem(id));
             const doc = parseDoc(raw.doc, TERM.id);
             out.push({
-              id, at: Number(id.slice(ASIDE_PREFIX.length)), doc, name: text(raw.name) ?? '', pass: text(raw.pass),
+              id, at: Number(id.slice(ASIDE_PREFIX.length)), gen: Number(raw.gen) || undefined, doc, name: text(raw.name) ?? '', pass: text(raw.pass),
               localOnly: raw.localOnly === true, saved: raw.synced === fingerprint(doc),
-              onlyHere: !doc.keys[raw.record?.key] && !(raw.record?.devices > 1),
+              onlyHere: !doc.keys[raw.record?.key] && !(raw.record?.devices > 1), unasked: raw.unasked === true,
             });
           } catch { /* not one of ours */ }
         }
       } catch { /* blocked */ }
       return out.sort((a, b) => b.at - a.at);
+    },
+    // Something was set aside without anyone asking for it, and nobody has looked at it yet.
+    get unasked() { return api.asides().some((a) => a.unasked); },
+    sawAsides() {
+      const news = api.asides().filter((a) => a.unasked);
+      if (!news.length) return;
+      try {
+        for (const { id } of news) storage.setItem(id, JSON.stringify({ ...JSON.parse(storage.getItem(id)), unasked: false }));
+      } catch { return; } // they are told again
+      tell();
     },
     dropAside(id) {
       try {

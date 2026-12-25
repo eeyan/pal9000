@@ -209,6 +209,24 @@ export default [
     },
   },
   {
+    name: 'the browser clears everything, the cookie too, while a page is open, and the server does not answer: the next page gets it all back from that one',
+    local: true,
+    async run(t) {
+      const [line, page] = [await t.line(), await t.laptop()];
+      await onDevice(page, started({ left: 3 }));
+      await open(page, `${line.url}/progress/`);
+      await saved(page);
+      const had = await answers(page);
+      await page.context().clearCookies();
+      await page.evaluate(() => localStorage.clear());
+      line.trouble = (path) => (path.startsWith('/api/') ? 'drop' : null);
+      const next = await page.context().newPage();
+      await open(next, `${line.url}/week-1/`);
+      await next.getByText(`Question ${of - 2} of ${of}`).waitFor();
+      assert.deepEqual(await answers(next), had);
+    },
+  },
+  {
     name: 'a browser that takes everything and keeps nothing: the page says so, and the answers come back from the server',
     async run(t) {
       const page = await t.phone();

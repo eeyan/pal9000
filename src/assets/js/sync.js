@@ -53,7 +53,7 @@ export async function post(path, body, { keepalive = false, timeout = 15_000, cr
 //   'device'        kept on this device only: the student's choice, or the site's
 //   'over'          the semester's records have been deleted, as announced
 // and three that wait for the student, with everything kept on this device:
-//   'disconnected'  another of their devices disconnected this one
+//   'disconnected'  this device was disconnected, perhaps by another one of theirs
 //   'erased'        the record was deleted, from another device
 //   'outdated'      this page belongs to an earlier semester or version; reload
 const WAITING = { 'other-term': 'outdated', 'term-over': 'over', disconnected: 'disconnected', erased: 'erased' };
@@ -67,7 +67,7 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   let firstChange = 0;
   let failures = 0;
   let closed = false;
-  let last = null; //      { doc, gen, pass }: what the server was last seen to have
+  let last = null; //      { doc, turn, pass }: what the server was last seen to have
 
   function set(next) {
     if (Object.keys(next).every((k) => state[k] === next[k])) return;
@@ -93,10 +93,10 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
 
   // Requests take turns, so that the answer to one is never mistaken for the
   // state of things after another.
-  let turn = Promise.resolve();
+  let before = Promise.resolve();
   function inTurn(fn) {
-    const mine = turn.then(fn);
-    turn = mine.catch(() => {});
+    const mine = before.then(fn);
+    before = mine.catch(() => {});
     return mine;
   }
 
@@ -117,15 +117,17 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     return { ...res, ...(Number.isFinite(res.now) && took >= 0 && took < QUICK_MS && { skew: res.now - clock() }) };
   }
 
-  // Take the server's answer to anything that returns a document.
-  function absorb(res, sent, gen) {
+  // Take the server's answer to anything that returns a document. → false if it was meant
+  // for the student before.
+  function absorb(res, sent, turn) {
     const doc = res.doc ? parseDoc(res.doc, TERM.id) : null;
     if (sent && !(doc && contains(doc, sent))) throw Object.assign(new Error('the server\'s copy is missing something'), { answered: true });
-    if (!store.confirm(doc, { pass: res.pass, record: res.record, skew: res.skew, gen })) return;
-    last = doc && { doc, gen: store.gen, pass: store.pass };
+    if (!store.confirm(doc, { pass: res.pass, record: res.record, skew: res.skew, turn })) return false;
+    last = doc && { doc, turn: store.turn, pass: store.pass };
     failures = 0;
     halted = null;
     settled();
+    return true;
   }
 
   function settled() {
@@ -138,20 +140,24 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // is missing goes with the next save.
   const news = () => {
     if (!store.dirty) return null;
-    return last?.gen === store.gen && last.pass === store.pass ? since(store.doc, last.doc) : outgoing();
+    return last?.turn === store.turn && last.pass === store.pass ? since(store.doc, last.doc) : outgoing();
   };
 
   // `closing`: the page is being put away.
   async function once(closing) {
     store.refresh(); // another tab may have connected this device to something else
     if (halted || closed) return;
-    const [sent, gen] = [news(), store.gen];
+    const [sent, { turn }] = [news(), store];
     if (sent) set({ status: 'saving' });
+    // The cookie finds the record of a page that has no pass. But if there was none when it
+    // looked, one that is there now may be somebody else's, and the server is told. (Not where
+    // nothing is stored: there the cookie is all that two tabs of one student have in common.)
+    const looked = sent && store.looked && store.kept;
     try {
-      const res = await call('sync', { doc: sent }, { keepalive: closing });
+      const res = await call('sync', { doc: sent, ...(looked && { looked }) }, { keepalive: closing });
       if (res.ok) {
-        absorb(res, sent, gen);
-      } else if (WAITING[res.error] && gen === store.gen) {
+        if (!absorb(res, sent, turn)) later(SECOND_LOOK_MS); // things have changed here since: look again
+      } else if (WAITING[res.error] && turn === store.turn) {
         halt(WAITING[res.error], res.error);
       } else {
         throw Object.assign(new Error(res.error ?? `HTTP ${res.status}`), { answered: true });
@@ -172,9 +178,12 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   }
 
   // Everything but saving. → the answer, with `error` instead of an exception.
+  // ('look-first': there is something of this student's, or of somebody else's, that the page
+  // has not shown yet. Nothing was done.)
   async function ask(path, body = {}, options = {}) {
     try {
       const res = await call(path, body, options);
+      if (res.error === 'look-first') await once(false);
       return res.ok ? res : { ...res, error: res.error ?? 'failed' };
     } catch (err) {
       return { error: err instanceof NotTheApi ? 'unreachable' : 'offline' };
@@ -220,27 +229,27 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // The recovery key: the same one every time, unless replaced.
   const recoveryKey = ({ replace = false } = {}) => inTurn(async () => {
     if (!store.pass && !halted) await once(false);
-    const gen = store.gen;
+    const { turn } = store;
     const res = await ask('key', { replace });
     // No answer doesn't mean that there is no new key. The next look at the server tells.
     if (res.error) run();
-    else if (gen === store.gen) store.hasKey(res.name);
+    else if (turn === store.turn) store.hasKey(res.name);
     return res;
   });
 
-  // Connect this device with a code from another one, or a recovery key. What is
-  // on it goes along: the page has asked whether it is the same student's.
-  const connect = (code) => inTurn(async () => {
-    const [sent, gen] = [outgoing(), store.gen];
+  // Connect this device with a code from another one, or a recovery key. What is on it
+  // goes along, so the page asks first whether it is the same student's. `mine` is the
+  // document that it asked about: if there is more here by now, it has to ask again.
+  const connect = (code, { mine = null } = {}) => inTurn(async () => {
+    const [sent, { turn }] = [outgoing(), store];
+    if (sent && !(mine && contains(mine, sent))) return { error: 'look-first' };
     const res = await ask('join', { code, doc: sent });
-    if (!res.error) {
-      try {
-        absorb(res, sent, gen);
-      } catch {
-        return { error: 'failed' };
-      }
+    if (res.error) return res;
+    try {
+      return absorb(res, sent, turn) ? res : { error: 'failed' };
+    } catch {
+      return { error: 'failed' };
     }
-    return res;
   });
 
   // Someone else's turn on a shared device. What is here is set aside with its
@@ -290,19 +299,40 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     return { ok: true };
   });
 
+  // What the student has in mind when they decide to take it off this device: not what another
+  // tab adds before that is done, and nothing of the next student's, should the device be
+  // theirs by then.
+  const what = () => ({ turn: store.turn, doc: store.doc });
+  function objection({ turn, doc }) {
+    store.refresh();
+    if (store.shutOut) return { error: 'not-removed' };
+    return store.turn === turn && contains(doc, store.doc) ? null : { error: 'look-first' };
+  }
+  function takeOff(it) {
+    const no = objection(it);
+    if (!no) store.forgetAll();
+    return no ?? { ok: true };
+  }
+
   // Take the student's progress off this device; it stays online.
-  const leave = () => inTurn(async () => {
-    if (!await allSaved()) return { error: 'not-saved' };
-    const res = await ask('leave');
-    if (!res.error) store.forgetAll();
-    return res;
-  });
+  function leave() {
+    const { turn } = store;
+    return inTurn(async () => {
+      store.refresh();
+      if (!await allSaved()) return { error: 'not-saved' };
+      const saved = what();
+      const no = objection({ ...saved, turn });
+      if (no) return no;
+      const res = await ask('leave');
+      return res.error ? res : takeOff(saved);
+    });
+  }
 
   // Disconnect every other device.
   const leaveOthers = () => inTurn(async () => {
-    const gen = store.gen;
+    const { turn } = store;
     const res = await ask('leave', { others: true });
-    if (!res.error) absorb(res, null, gen);
+    if (!res.error) absorb(res, null, turn);
     return res;
   });
 
@@ -313,22 +343,29 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     store.disconnect();
     return run();
   }
-  const forget = () => inTurn(async () => {
-    const before = whose();
-    store.forgetAll();
-    await ask('leave', before);
-    return { ok: true };
-  });
+  function forget() {
+    const it = what();
+    return inTurn(async () => {
+      const who = whose();
+      const done = takeOff(it);
+      if (!done.error) await ask('leave', who);
+      return done;
+    });
+  }
 
   // Delete the record. What is on this device goes too, unless `keepHere`.
-  const erase = ({ keepHere = false } = {}) => inTurn(async () => {
-    // (Kept on this device only? Then there is nothing online.)
-    const res = halted?.status === 'device' ? {} : await ask('erase', { confirm: true });
-    // Nothing there to delete is as good as deleted.
-    if (res.error && !['no-record', 'erased', 'term-over'].includes(res.error)) return res;
-    if (!keepHere) store.forgetAll();
-    return { ok: true };
-  });
+  function erase({ keepHere = false } = {}) {
+    const it = what();
+    return inTurn(async () => {
+      const no = objection(it);
+      if (no) return no;
+      // (Kept on this device only? Then there is nothing online.)
+      const res = halted?.status === 'device' ? {} : await ask('erase', { confirm: true });
+      // Nothing there to delete is as good as deleted.
+      if (res.error && !['no-record', 'erased', 'term-over'].includes(res.error)) return res;
+      return keepHere ? { ok: true } : takeOff(it);
+    });
+  }
 
   // Keep everything on this device only, and delete the server's copy; or the
   // other way around.

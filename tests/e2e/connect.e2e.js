@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { progressOf } from '../../src/assets/js/doc.js';
-import { answer, drawn, progress, saved } from './kit.js';
+import { answer, drawn, open, progress, saved } from './kit.js';
 import { DAY, finishWeek, onDevice, someone } from './semester.js';
 
 const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
@@ -227,6 +227,34 @@ export default [
       await drawn(shared);
       assert.deepEqual(await weeksOf(shared), [5]);
       assert.deepEqual(await weeksOf(laptop), [1, 2, 3]);
+    },
+  },
+  {
+    name: 'a cleared browser that still has the cookie of somebody else, on a bad connection: nobody\'s work gets into the other\'s',
+    local: true,
+    async run(t) {
+      const jordan = await has(t, t.laptop, [5]);
+      const phone = await has(t, t.phone, [1, 2]);
+      const shared = await t.laptop({ storageState: { cookies: await jordan.context().cookies(), origins: [] } });
+      const line = await t.line();
+      line.trouble = (path) => (path === '/api/sync' ? 'drop' : null);
+      await open(shared, `${line.url}/connect/`);
+      await enter(shared, await codeFrom(phone));
+      await see(shared, 'There is more progress for this browser than this page has shown.');
+      assert.equal(await progress(shared), null);
+
+      line.trouble = () => null;
+      await press(shared, 'Connect');
+      await see(shared, 'This device already has some progress. Is it yours?');
+      await see(shared, /It has 1 finished week/);
+      await press(shared, 'No, it is someone else’s');
+      await see(shared, 'This device is connected');
+      for (const [page, weeks] of [[shared, [1, 2]], [phone, [1, 2]], [jordan, [5]]]) {
+        await page.reload();
+        await drawn(page);
+        await saved(page);
+        assert.deepEqual(await weeksOf(page), weeks);
+      }
     },
   },
   {

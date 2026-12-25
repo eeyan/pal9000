@@ -83,6 +83,39 @@ export default [
     },
   },
   {
+    name: 'the browser is cleared while a page is open, and someone else starts in another one: nothing is mixed, and the page says where the first one\'s progress is',
+    local: true,
+    async run(t) {
+      const phone = await has(t, t.phone, [5]);
+      const old = await t.laptop();
+      // It sleeps in the background, and hears nothing of what happens in other tabs.
+      await old.addInitScript(() => addEventListener('storage', (event) => event.stopImmediatePropagation()));
+      await onDevice(old, student([1, 2]));
+      await t.open(old, '/settings/');
+      await saved(old);
+      await call(old, 'Mei-Ling Vasquez');
+      await old.context().clearCookies();
+      await old.evaluate(() => localStorage.clear());
+      const next = await old.context().newPage();
+      await connect(t, next, phone);
+      await see(next, 'This device is connected');
+
+      await old.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // somebody looks at it again
+      await see(old, 'Some progress on this device was set aside, because it may be someone else’s.');
+      assert.deepEqual(await weeksOf(old), [5]);
+      await old.getByRole('link', { name: 'Look at it in Settings' }).click();
+      await old.locator('[data-notice="aside"]').waitFor({ state: 'detached' });
+      await press(old, 'Continue as Mei-Ling Vasquez');
+      await old.waitForURL(`${t.site.url}/`);
+      await drawn(old);
+      await saved(old);
+      assert.deepEqual([await weeksOf(old), await old.locator('[data-notice="aside"]').count()], [[1, 2], 0]);
+      await phone.reload();
+      await saved(phone);
+      assert.deepEqual(await weeksOf(phone), [5]);
+    },
+  },
+  {
     name: 'a device that another one disconnected keeps its work, says so, and can go on alone or be connected again',
     local: true,
     async run(t) {
@@ -98,7 +131,7 @@ export default [
 
       await t.open(laptop, '/week-3/');
       await answer(laptop, true);
-      await see(laptop, 'Another of your devices disconnected this one.');
+      await see(laptop, 'This device was disconnected from your saved progress.');
       await t.open(laptop, '/settings/#saving');
       await see(laptop, 'Your work here is not saved online any more.');
       assert.deepEqual(await weeksOf(laptop), [1, 2]);
@@ -269,13 +302,17 @@ export default [
     },
   },
   {
-    name: 'progress removed from a computer at the library is not there any more, and the recovery key opens it again',
+    name: 'progress removed from a computer at the library is not there any more, whatever else is open, and the recovery key opens it again',
     async run(t) {
       const page = await t.laptop();
       await noClipboard(page);
       await onDevice(page, student([1, 2]));
       await t.open(page, '/settings/');
       await saved(page);
+      await call(page, 'Mei-Ling Vasquez');
+      const other = await page.context().newPage();
+      await t.open(other, '/progress/');
+      await other.evaluate(() => { window.before = true; });
       await press(page, 'Remove my progress from this device');
       await see(page, 'make sure that you have your recovery key');
       await page.getByRole('link', { name: 'Go to my recovery key' }).click();
@@ -287,6 +324,9 @@ export default [
       await see(page, 'Your progress has been removed from this device. It is still online.');
       await drawn(page);
       assert.deepEqual([await weeksOf(page), (await page.context().cookies()).length], [[], 0]);
+      // The other tab has noticed it, and starts empty as well.
+      await other.waitForFunction(() => !window.before && document.documentElement.dataset.ready === '');
+      assert.equal(await other.evaluate(() => /Mei-Ling|w01-/.test(document.body.textContent + JSON.stringify({ ...localStorage }))), false);
       await t.open(page, '/connect/');
       await page.getByLabel('Code or recovery key').fill(message);
       await press(page, 'Connect');

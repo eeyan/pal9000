@@ -8,15 +8,18 @@
 // as a file and add it again, or an earlier copy from the server. Jordan has a phone,
 // and a tablet that is connected only later, when both have work of their own. Sam
 // has a phone. They share a laptop, taking turns, leave each other's pages open on it,
-// and remove what the other one set aside there. They look at their recovery key,
-// replace it, and write it down, or don't.
+// and remove what the other one set aside there. They take their progress off a device
+// and connect it again. They look at their recovery key, replace it, and write it down,
+// or don't. When a page asks whether something is theirs, they look, and say so.
 //
 // What happens to them: tabs open and close; connections drop, or get so slow that
 // requests and their answers arrive late, in any order, or after the page has given
-// up or is gone; the browser clears storage or the cookie, with pages open or not;
-// storage refuses to store, or says yes and keeps nothing; clocks are wrong, each
-// device's in its own way, and change; a page that finds the device in someone
-// else's hands loads again; the server's nightly clean-up runs in between.
+// up or is gone; the browser clears storage, the cookie or both, with pages open or not,
+// and somebody starts in a new tab before those have noticed, on the laptop perhaps the
+// other one; it crashes, and has forgotten the last minute of what it stored; storage
+// refuses to store, or says yes and keeps nothing; clocks are wrong, each device's in its
+// own way, and change; a page that finds the device in someone else's hands loads again;
+// the server's nightly clean-up runs in between.
 //
 // CHAOS=20 npx vitest run tests/unit/sync-chaos.test.js runs twenty times as
 // many, and SEED=n repeats one. A failure comes with the diary of that semester.
@@ -25,50 +28,53 @@
 //   1. Whatever a page ever showed as "Saved" is there. Every lamp counts, whether
 //      or not that browser stores anything. (On a device that isn't connected to the
 //      student's others yet, it counts if the device is still connected to its own
-//      record at the end.)
+//      record at the end, or if that has become part of the student's.)
 //   2. So is everything else,
 //   3. and nothing of the other student's is.
 //   4. Where a page says that the recovery key has been kept, one that the student
 //      has written down opens their record.
 // And on the way: what is removed from the laptop after it was set aside with a pass
-// is on that record by then, and the laptop has not become connected to it.
+// is on that record by then, and the laptop has not become connected to it. What a
+// student takes off a device is online by then, and nothing of it is left there, whatever
+// other pages are open.
 //
 // Permitted, for 2 only: work that no page had called saved, on a device that lost
-// it before a save got through. That is: storage was cleared; the page was closed in a
-// browser that stored nothing; or it was set aside without a pass, or with the pass to
-// a record that only the laptop knew, and then removed there. And a student who
-// replaced the key, never wrote the new one down and has no device connected any more
-// has locked themselves out: that semester is not looked at further.
+// it before a save got through. That is: storage was cleared, or the browser crashed;
+// the page was closed in a browser that stored nothing; or it was set aside without a
+// pass, or was on a record that only this device knew, and then removed there. And a
+// student who replaced the key, never wrote the new one down and has no device connected
+// any more has locked themselves out: that semester is not looked at further.
+//
+// Left out, because it is not solved: in a browser that stores nothing, the cookie is all that
+// says whose it is. If someone started there while the last student's page is still open,
+// that page could bring its cookie back, and their first answers would go by it.
 //
 // "There" is: the result of every finished week; every answer in a week that is
 // under way, or else the result of the attempt it became part of; every word of every
 // note; and every missed question, on the review list once the list is brought back.
 //
-// (Checked by sabotage, like server-chaos.test.js, on 2026-12-24. Each of these makes
-// it fail. In brackets: the first seed from 1 that did.
-//   store.js   writing without merging what another tab wrote (21); dropping what a
-//              tab holds when it finds that the device has changed hands (76);
-//              forgetting the pass (1); taking the server's answer in place of what
-//              is here (4), or one that was meant for the student before (121);
-//              calling the key kept when any key ever was (1)
-//   sync.js    going by the cookie after a hand-over (1); setting nothing aside at
-//              one (6); a lamp that stays on "Saved" when something new is answered
-//              (2); removing what was set aside without saving it first, or though
-//              the server said no (174), or with cookies (12)
-//   doc.js     reading only one of two sittings of a week (5); keeping one device's
-//              answers in a sitting (13), or the latest attempt only (3); a copy that
-//              replaces what is here (7); clearing the review list by deleting (37);
-//              a note text that gives way whatever was typed in it since (136); new
-//              work that is sent without the sittings (6: never "Saved")
-//   api.js     storing what arrives in place of the record (1)
-// A default run has 25 seeds, so it finds the rarer ones only now and then: run
-// CHAOS=20 after changing any of that. Not found here in 300 seeds, but by sync.test.js
-// or doc.test.js: "Saved" without comparing with the server's answer; dropping what
-// was set aside before it is stored in its new place; a new sitting that puts every
-// other one behind; a result that leaves out what the other sittings had.)
+// (Checked by sabotage, like server-chaos.test.js, on 2026-12-24. Each of these makes it
+// fail within 600 semesters (CHAOS=24), most of them within 30:
+//   store.js   writing without merging what another tab wrote; dropping what a tab holds
+//              when it finds that the device has changed hands; taking two students for
+//              one; forgetting who has taken their progress along, or the pass; taking the
+//              server's answer in place of what is here, or one that was meant for the
+//              student before; calling the key kept when any key ever was
+//   sync.js    going by the cookie after a hand-over; setting nothing aside at one; a lamp
+//              that stays on "Saved" when something new is answered; removing what was set
+//              aside without saving it first, or though the server said no, or with
+//              cookies; saying "removed" though the browser didn't let it
+//   doc.js     reading only one of two sittings of a week; keeping one device's answers in
+//              a sitting, or the latest attempt only; a copy that replaces what is here;
+//              clearing the review list by deleting; a note text that gives way whatever
+//              was typed in it since; new work that is sent without the sittings
+//   api.js     storing what arrives in place of the record
+// What goes wrong only once in thousands of semesters, or can't be seen in one, has tests
+// of its own in sync.test.js, server.test.js and doc.test.js.)
 import { describe, it, expect } from 'vitest';
+import { memoryStore } from '../../server/store-memory.js';
 import {
-  addAttempt, adopt, clearReview, clearedIds, fileSitting, keepKey, noteIds, noteOf, noteParts, parseDoc, pickInSitting, recordAnswer, setNote, sitting,
+  addAttempt, adopt, clearReview, clearedIds, fileSitting, isEmpty, keepKey, noteIds, noteOf, noteParts, parseDoc, pickInSitting, recordAnswer, setNote, sitting,
   startSitting, unclearReview,
 } from '../../src/assets/js/doc.js';
 import { createStore } from '../../src/assets/js/store.js';
@@ -82,7 +88,7 @@ const WEEKS = { Jordan: { short: [1, 2, 3], long: 12, other: 4 }, Sam: { short: 
 const qid = (week, n) => `w${String(week).padStart(2, '0')}-q${n}`;
 const LONG = Object.fromEntries(Object.values(WEEKS).map(({ long }) => [`week-${long}`, Array.from({ length: 60 }, (_, i) => qid(long, i + 10))]));
 const weekOf = (item) => Number(/^(\d+)@/.exec(item)?.[1] ?? /w(\d\d)-q/.exec(item)[1]);
-const record = (pass) => pass?.split('.')[0] ?? null;
+const idOf = (pass) => pass?.split('.')[0] ?? null;
 
 // What a document holds, one name for each thing:
 //   3@1801234567890          the result of week 3, finished then
@@ -110,11 +116,24 @@ async function semester(seed, diary) {
   const r = rng(seed);
   const pick = (xs) => xs[Math.floor(r() * xs.length)];
   const note = (line) => diary.push(line);
-  const w = world();
+  // Two records can be combined: then the one goes on in the other.
+  const store = memoryStore();
+  const { set } = store;
+  const into = new Map();
+  store.set = async (key, value, how) => {
+    const done = await set(key, value, how);
+    if (done && value.movedTo) into.set(value.id, value.movedTo);
+    return done;
+  };
+  const goesOn = (id) => { let now = id; while (into.has(now)) now = into.get(now); return now; };
+  const record = (pass) => goesOn(idOf(pass));
+  const w = world({ store });
   const net = network(w, r);
   const students = Object.entries(WEEKS).map(([name, weeks]) => ({
     name,
     weeks,
+    pass: null, //          to their record, from the first day
+    get record() { return record(this.pass); },
     saved: new Set(), //    a page said so
     finished: new Set(), // everything they ever did…
     doomed: new Set(), //   …minus this
@@ -130,7 +149,7 @@ async function semester(seed, diary) {
   const results = (a) => [...(ownerOf(a)?.covered.get(startOf(a)) ?? [])];
   const there = (have, a) => have.has(a) || results(a).some((result) => have.has(result));
   const browsers = [['the laptop', jordan], ['Jordan\'s phone', jordan], ['Sam\'s phone', sam], ['Jordan\'s tablet', jordan]]
-    .map(([name, who]) => Object.assign(net.browser(name), { who, live: [], stored: new Set(), read: -1, soft: new Map() }));
+    .map(([name, who]) => Object.assign(net.browser(name), { who, live: [], stored: new Set(), read: -1, soft: new Map(), past: [] }));
   const [shared, , , tablet] = browsers;
   tablet.apart = true;
 
@@ -150,12 +169,14 @@ async function semester(seed, diary) {
 
   // ---------- keeping track ----------
 
+  // What a browser has stored, also while it lets no page at it.
   const onDisk = (b) => {
     const { blocked } = b.storage;
     b.storage.blocked = false;
     const store = createStore({ storage: b.storage, clock: () => w.now + b.clockOff });
+    const disk = { doc: store.doc, pass: store.pass, gen: store.gen, asides: store.asides() };
     b.storage.blocked = blocked;
-    return { doc: store.doc, pass: store.pass, asides: store.asides() };
+    return disk;
   };
   // Whose turn it is on a device is whoever's progress it shows.
   const at = (tab) => students.find((s) => work(tab.store.doc).some((a) => s.finished.has(a)));
@@ -186,6 +207,9 @@ async function semester(seed, diary) {
     const tab = Object.assign(b.open(), { mine: {}, fields: {}, switched: false });
     tab.store.subscribe(({ switched }) => { if (switched) tab.switched = true; });
     b.live.push(tab);
+    // A page that finds nothing tries whether anything would stay. The others hear that,
+    // unless they are asleep.
+    if (isEmpty(tab.store.doc) && r() < 0.5) ring(b, tab);
     tab.sync.start({ patience: 0 });
     await net.pass(0);
     return tab;
@@ -198,6 +222,24 @@ async function semester(seed, diary) {
     b.shut(tab);
     b.live.splice(b.live.indexOf(tab), 1);
     lose([tab.store.doc], b.stored);
+  };
+  // A browser writes down what it stores some time later, the cookie at another time. After
+  // a crash both are as they were at some moment of the last minute.
+  const remember = () => {
+    for (const b of browsers) {
+      b.past.push({ at: w.now, map: new Map(b.storage.map), cookie: b.cookie });
+      while (b.past.length > 1 && b.past[1].at < w.now - 60_000) b.past.shift();
+    }
+  };
+  const crash = (b) => {
+    const has = () => { const disk = onDisk(b); return [disk.doc, ...disk.asides.map((x) => x.doc)]; };
+    const had = [...has(), ...b.live.map((tab) => tab.store.doc)];
+    net.crash(b);
+    b.live = [];
+    b.storage.restore(pick(b.past).map);
+    b.cookie = pick(b.past).cookie;
+    b.stored = new Set(has().flatMap(work));
+    lose(had, b.stored);
   };
   // app.js: a page that learns that the device has changed hands loads again.
   const reloads = async () => {
@@ -284,44 +326,57 @@ async function semester(seed, diary) {
     who.hand.push(shown.key);
     tab.store.update((d) => keepKey(d, shown.name));
   };
-  // Connect with a key that the student has, the newest first.
+  // Connect with a key that the student has, the newest first. ("Is it yours?" Yes.)
   const withKey = async (tab, who) => {
     let res = { error: 'no key' };
     for (const key of [...who.hand].reverse()) {
-      res = await act(() => tab.sync.connect(key));
+      res = await act(() => tab.sync.connect(key, { mine: tab.store.doc }));
       if (res.error !== 'wrong-code') break;
     }
     return res;
   };
 
+  // They wanted to take their progress off a device, and only the answer to that got lost.
+  const isCutOff = (tab) => tab.sync.state.status === 'disconnected';
+  const cutOff = (b) => b.live.some(isCutOff);
+
   // A browser that has lost track of whose it is: the student connects it with
   // their recovery key. If it shows progress that isn't theirs, they say so when
-  // the page asks, and that is set aside first.
+  // the page asks, and that is set aside first. The page asks again if something
+  // turns up only then.
   const reconnect = async (b) => {
     const { who } = b;
     await act(() => b.live[0].sync.run());
-    if (work(b.live[0].store.doc).some((a) => ownerOf(a) && ownerOf(a) !== who)) {
-      await act(() => b.live[0].sync.switchTo());
-      await reloads();
+    let res;
+    for (let n = 0; n === 0 || (n < 3 && res.error === 'look-first'); n += 1) {
+      if (work(b.live[0].store.doc).some((a) => ownerOf(a) && ownerOf(a) !== who)) {
+        const { error } = await act(() => b.live[0].sync.switchTo());
+        if (error) { note(`${who.name} finds someone else's progress on ${b.name}: ${error}`); return; }
+        ring(b, b.live[0]);
+        await reloads();
+      }
+      res = await withKey(b.live[0], who);
+      note(`${who.name} types the key on ${b.name}: ${res.error ?? 'ok'}`);
     }
-    const res = await withKey(b.live[0], who);
-    note(`${who.name} types the key on ${b.name}: ${res.error ?? 'ok'}`);
     if (!res.error) Object.assign(b, { who, lostTrack: false, apart: false });
     ring(b, b.live[0]);
   };
 
   // Whoever is at the laptop removes something that was set aside there, theirs or not.
   // If it has a pass, all of it is on that record afterwards, and neither the laptop's
-  // cookie nor its page has become that record's. (The cookie may have been, from the
-  // turn before; then an answer that is under way may set it right meanwhile.) Without
-  // a pass it was on this device only, and is gone.
+  // cookie nor its page has become that record's by that. (The cookie may have been, from
+  // the turn before. Or a late answer to something sent in that turn brings it back, until
+  // the next save.) Without a pass it was on this device only, and is gone.
   const remove = async (b, tab) => {
     const aside = pick(tab.store.asides());
-    const isTheirs = () => [b.cookie?.split('=')[1], tab.store.pass].map((pass) => record(pass) === record(aside.pass));
-    const was = isTheirs();
+    const theirs = [idOf(aside.pass), record(aside.pass)];
+    const isTheirs = (pass) => theirs.includes(idOf(pass));
+    const has = [tab.store.pass, onDisk(b).pass, tab.store.fresh ? null : b.cookie?.split('=')[1]];
+    const [was, before] = [has.some((pass) => pass && record(pass) === record(aside.pass)), net.sent];
     const res = await act(() => tab.sync.dropAside(aside));
     note(`${b.who.name} removes what ${aside.name || 'someone'} set aside on ${b.name}: ${res.error ?? 'ok'}`);
-    if (aside.pass) expect(isTheirs().map((is, i) => is && !was[i]), `seed ${seed}: ${b.name}'s cookie or page is connected to what was removed`).toEqual([false, false]);
+    const now = [isTheirs(b.cookie?.split('=')[1]) && b.cookieBy > before, isTheirs(tab.store.pass)];
+    if (aside.pass && !was) expect(now, `seed ${seed}: ${b.name}'s cookie or page is connected to what was removed`).toEqual([false, false]);
     if (res.error) {
       expect(tab.store.asides().some((x) => x.id === aside.id), `seed ${seed}: it couldn't be removed (${res.error}), and is still set aside`).toBe(true);
       return;
@@ -341,6 +396,48 @@ async function semester(seed, diary) {
     lose([aside.doc]); // (a record that only this laptop was connected to: nobody finds it again)
   };
 
+  // They take their progress off a device, as Help says for a public computer. Then all of
+  // it is online, and nothing of it is left there, whatever other pages are open. (A page
+  // that has something storage never took still sets that aside. So does one that nobody
+  // could know to be theirs: it was begun apart and never connected.)
+  const leaves = async (b, tab) => {
+    const who = at(tab) ?? b.who;
+    const { pass } = tab.store;
+    const disk = onDisk(b);
+    const had = [disk.doc, tab.store.doc];
+    const isKnown = ({ store }) => (store.kept && store.gen === disk.gen) || (pass && idOf(store.pass) === idOf(pass) && !store.dirty);
+    const known = tab.store.kept && b.live.every((x) => at(x) !== who || isKnown(x));
+    const res = await act(() => tab.sync.leave());
+    note(`${who.name} takes their progress off ${b.name}: ${res.error ?? 'ok'}`);
+    ring(b, tab);
+    await reloads();
+    if (res.error) return;
+    const were = new Set(disk.asides.map((x) => x.id));
+    const now = onDisk(b);
+    const left = [now.doc, ...now.asides.filter((x) => !were.has(x.id)).map((x) => x.doc)].flatMap(work).filter((a) => ownerOf(a) === who);
+    if (known) expect(left, `seed ${seed}: ${who.name} took their progress off ${b.name}`).toEqual([]);
+    if (record(pass) === who.record) for (const a of had.flatMap(work)) ownerOf(a)?.saved.add(a);
+    lose(had); // (a record that only this device was connected to: nobody finds it again)
+    Object.assign(b, { who: b === shared ? pick([jordan, sam]) : b.who, lostTrack: true });
+  };
+
+  // The browser loses everything, the cookie too, while pages are open. Then somebody starts
+  // in a new tab: on the laptop perhaps the other student. (Not if it stores nothing: see
+  // "left out" in the comment on top.)
+  const startsAnew = async (b) => {
+    const disk = onDisk(b);
+    lose([disk.doc], new Set(b.live.flatMap((tab) => work(tab.store.doc))));
+    lose(disk.asides.map((x) => x.doc));
+    b.storage.clear();
+    const { blocked, full, drops } = b.storage;
+    const next = b === shared && !blocked && !full && !drops ? pick([jordan, sam]) : b.who;
+    Object.assign(b, { cookie: null, stored: new Set(), who: next, lostTrack: true });
+    b.live.unshift(await open(b));
+    b.live.pop();
+    note(`${b.name} loses everything while pages are open, and ${b.who.name} starts in a new one`);
+    if (r() < 0.5) does(b, b.live[0]);
+  };
+
   // ---------- the first day of class, on a good connection ----------
   // Everyone answers something and writes down the recovery key. The laptop is
   // connected to Jordan's phone, then handed to Sam. The tablet stays as it is.
@@ -356,10 +453,11 @@ async function semester(seed, diary) {
   await reloads();
   await act(async () => shared.live[0].sync.connect((await sams.sync.pair()).code));
   await act(() => tablet.live[0].sync.run());
-  for (const [s, tab] of [[jordan, phone], [sam, sams]]) s.record = record(tab.store.pass);
+  for (const [s, tab] of [[jordan, phone], [sam, sams]]) s.pass = tab.store.pass;
   expect(phone.store.keyKept && sams.store.keyKept && jordan.record !== sam.record && record(tablet.live[0].store.pass) !== jordan.record, `seed ${seed}: the first day`).toBeTruthy();
 
   // ---------- the semester ----------
+  remember();
   for (let step = 0; step < 40; step += 1) {
     const b = pick(browsers);
     const roll = r();
@@ -372,7 +470,7 @@ async function semester(seed, diary) {
       // Two devices with work of their own, connected with a code. ("Is it yours?" Yes.)
       const res = await act(async () => {
         const { code, error } = await browsers[1].live[0].sync.pair();
-        return code ? b.live[0].sync.connect(code) : { error };
+        return code ? b.live[0].sync.connect(code, { mine: b.live[0].store.doc }) : { error };
       });
       note(`Jordan connects ${b.name} with a code from the phone: ${res.error ?? 'ok'}`);
       if (!res.error && record(b.live[0].store.pass) === jordan.record) b.apart = false;
@@ -448,23 +546,31 @@ async function semester(seed, diary) {
     } else if (roll < 0.77) {
       b.loseAnswers = !b.loseAnswers;
       note(`${b.name} ${b.loseAnswers ? 'stops' : 'starts'} hearing answers`);
-    } else if (roll < 0.81) {
+    } else if (roll < 0.80) {
       note(`a tab closes on ${b.name}`);
       await close(b, pick(b.live));
+    } else if (roll < 0.81) {
+      note(`the browser on ${b.name} crashes`);
+      crash(b);
     } else if (roll < 0.84) {
       // The browser clears the site's storage, with or without pages open.
-      const withPages = r() < 0.5;
-      if (!withPages) while (b.live.length) await close(b, b.live[0]);
-      const disk = onDisk(b);
-      note(`${b.name} is wiped by the browser${withPages ? ' with its pages open' : ''}`);
-      lose([disk.doc], new Set(b.live.flatMap((tab) => work(tab.store.doc))));
-      lose(disk.asides.map((x) => x.doc));
-      b.storage.clear();
-      b.stored = new Set();
-      // Whoever's turn it was before, the cookie is what remains, and may be
-      // missing or the other student's when the last hand-over was offline. A
-      // student who finds the page empty, or someone else's, uses their key.
-      if (!b.live.length) b.lostTrack = true;
+      const how = r();
+      if (how < 0.25) {
+        await startsAnew(b);
+      } else {
+        const withPages = how < 0.5;
+        if (!withPages) while (b.live.length) await close(b, b.live[0]);
+        const disk = onDisk(b);
+        note(`${b.name} is wiped by the browser${withPages ? ' with its pages open' : ''}`);
+        lose([disk.doc], new Set(b.live.flatMap((tab) => work(tab.store.doc))));
+        lose(disk.asides.map((x) => x.doc));
+        b.storage.clear();
+        b.stored = new Set();
+        // Whoever's turn it was before, the cookie is what remains, and may be
+        // missing or the other student's when the last hand-over was offline. A
+        // student who finds the page empty, or someone else's, uses their key.
+        if (!b.live.length) b.lostTrack = true;
+      }
     } else if (roll < 0.86) {
       note(`${b.name} loses its cookie`);
       b.cookie = null;
@@ -485,6 +591,8 @@ async function semester(seed, diary) {
       tab.sync.flush();
       if (r() < 0.5) await net.settle();
       tab.sync.wake();
+    } else if (r() < 0.3) {
+      await leaves(b, pick(b.live));
     } else if (b === shared) {
       // The other one's turn, from whatever page is in front. The others stay open.
       const tab = pick(b.live);
@@ -502,7 +610,7 @@ async function semester(seed, diary) {
     }
     await net.settle();
     await reloads();
-    for (const x of browsers) if (!x.live.length && !onDisk(x).pass) x.lostTrack = true;
+    for (const x of browsers) if (cutOff(x) || (!x.live.length && !onDisk(x).pass)) x.lostTrack = true;
     // A new start on this browser: connect with the recovery key, as the page
     // suggests, before doing anything else.
     if (b.lostTrack && b.live.length && b.online && !b.loseAnswers) {
@@ -513,6 +621,7 @@ async function semester(seed, diary) {
     await net.settle();
     await reloads();
     look();
+    remember();
   }
 
   // ---------- the last day ----------
@@ -524,20 +633,26 @@ async function semester(seed, diary) {
   look();
   for (const b of browsers) {
     Object.assign(b.storage, { blocked: false, full: false, drops: false });
-    // What this device had called saved to a record of its own counts if it is still connected to that.
     const own = record(onDisk(b).pass) ?? (b.storage.map.size ? null : record(b.cookie?.split('=')[1]));
-    for (const a of b.soft.get(own) ?? []) ownerOf(a).saved.add(a);
     await open(b);
     for (const tab of [...b.live]) { tab.sync.wake(); await net.settle(); await act(() => tab.sync.run()); }
+    ring(b);
+    await net.pass(20_000); // what one page has told another is saved some seconds later
     await reloads();
-    expect(b.live.at(-1).sync.state.status, `seed ${seed}: ${b.name}`).toMatch(/^(saved|none)$/);
+    b.lostTrack ||= cutOff(b);
+    // What this device had called saved to a record of its own counts if it is still
+    // connected to that, or if that has become part of the student's.
+    const counts = (id, a) => id === ownerOf(a).record || (id === own && !cutOff(b));
+    for (const [id, list] of b.soft) for (const a of list) if (counts(goesOn(id), a)) ownerOf(a).saved.add(a);
+    if (!cutOff(b)) expect(b.live.at(-1).sync.state.status, `seed ${seed}: ${b.name}`).toMatch(/^(saved|none)$/);
   }
 
   // The recovery key. Where a page says that the student has kept it, one that they
   // have opens their record: tried on a brand-new phone. (What the pages say is noted
   // first. A key that opens the record counts as kept from then on.)
   const pages = () => browsers.flatMap((b) => b.live);
-  const says = students.map((s) => pages().some((tab) => record(tab.store.pass) === s.record && tab.store.keyKept));
+  const isIn = (tab, s) => record(tab.store.pass) === s.record && !isCutOff(tab);
+  const says = students.map((s) => pages().some((tab) => isIn(tab, s) && tab.store.keyKept));
   for (const [i, s] of students.entries()) {
     s.phone = net.browser('a new phone').open();
     const opens = async () => !(await withKey(s.phone, s)).error && record(s.phone.store.pass) === s.record;
@@ -545,7 +660,7 @@ async function semester(seed, diary) {
     expect(s.in || !says[i], `seed ${seed}: a page says that ${s.name} has kept the recovery key, and none of those they have opens their record`).toBe(true);
     // Without one, they look at it once more on a device that is still connected, and
     // write it down this time.
-    const tab = !s.in && pages().find((t) => record(t.store.pass) === s.record);
+    const tab = !s.in && pages().find((t) => isIn(t, s));
     const shown = tab ? await act(() => tab.sync.recoveryKey()) : { error: 'no device' };
     if (!shown.error) keep(tab, s, shown);
     s.in ||= !shown.error && await opens();
@@ -573,7 +688,7 @@ async function semester(seed, diary) {
         await act(() => b.live.at(-1).sync.switchTo(aside));
         await reloads();
         b.who = owner;
-        if (record(b.live.at(-1).store.pass) !== owner.record) await withKey(b.live.at(-1), owner);
+        if (record(b.live.at(-1).store.pass) !== owner.record || cutOff(b)) await withKey(b.live.at(-1), owner);
       }
       if (!owner) continue;
       await act(() => b.live.at(-1).sync.run());

@@ -63,7 +63,7 @@ const SAVING = {
     ? ['Your progress is on this device only.', 'If you lose the device or clear the browser, it is gone. To be safe, download a copy now and then.']
     : ['Nothing is saved.', 'This browser does not let the site store anything. Use another browser.']),
   over: () => ['Your progress is on this device only.', 'The semester is over, and the progress saved online has been deleted, as announced.'],
-  disconnected: () => ['Your work here is not saved online any more.', 'Another of your devices disconnected this one. What is on this device is still here.'],
+  disconnected: () => ['Your work here is not saved online any more.', 'This device was disconnected, perhaps by another one of yours. What is on it is still here.'],
   erased: () => ['Your progress was deleted online, from another device.', 'What is on this device is still here.'],
   outdated: () => ['This page is out of date.'],
 };
@@ -270,6 +270,7 @@ function drawShared() {
     act: leaving('/', () => sync.switchTo()),
   }));
   const asides = store.asides();
+  if (location.hash === '#shared') store.sawAsides();
   part(box('asides'), [asides.map((a) => a.id), has()], () => asides.length > 0 && [
     h('h3', {}, 'Set aside on this device'),
     h('ul', { class: 'rows' }, asides.map(asideRow)),
@@ -393,7 +394,7 @@ function erasing({ about, open }) {
     yes: 'Delete everything',
     more: () => press('btn', 'Download a copy first', async () => tell(await downloadCopy())),
     act: cutOff()
-      ? leaving('/settings/?done=removed', async () => { store.forgetAll(); return {}; })
+      ? leaving('/settings/?done=removed', sync.forget)
       : leaving('/settings/?done=deleted', sync.erase),
   });
 }
@@ -423,11 +424,16 @@ if (location.search) history.replaceState(null, '', location.pathname + location
 fill(box('name'), nameForm({ store }));
 fill(box('appearance'), appearance());
 fill(box('restore'), restoring());
+// (Also by a link in a notice, with this page open already.)
+function drawAndGo() {
+  draw();
+  const section = location.hash && document.getElementById(location.hash.slice(1))?.closest('section');
+  if (section) goTo($('h2', section));
+}
 if (!has()) await ready;
-draw();
-const section = location.hash && document.getElementById(location.hash.slice(1))?.closest('section');
-if (section) goTo($('h2', section));
+drawAndGo();
 store.subscribe(draw);
 sync.subscribe(draw);
+addEventListener('hashchange', drawAndGo);
 keepOpenWhile(() => !document.hidden || Boolean($('main .panel') || $('#restore-text').value) || $('#name').contains(document.activeElement));
 started();

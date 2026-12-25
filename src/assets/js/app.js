@@ -50,7 +50,9 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', () => { sync.flush(); outbox.sendAll(); });
 addEventListener('pageshow', (event) => { if (event.persisted) sync.wake(); });
 addEventListener('online', () => { sync.wake(); outbox.sendAll(); });
-addEventListener('storage', (event) => { if (event.key === DOC_KEY || event.key === null) store.refresh(); });
+// (Also when a new page has just looked whether this browser stores anything. It does that
+// when it finds nothing: then storage was cleared, and what this page has is needed.)
+addEventListener('storage', ({ key }) => { if (key === null || key.startsWith(DOC_KEY)) store.refresh(); });
 
 // This device now belongs to someone else, perhaps by a choice made in another
 // tab. Nothing of the last student may stay on screen.
@@ -147,11 +149,12 @@ function drawNotices() {
     offline: [waiting && 'You are offline. Your answers are kept on this device and will be saved online when you reconnect. ', unknown],
     unreachable: [waiting && 'Saving online is not working right now. Your answers are kept on this device, and the site keeps trying. ', unknown],
     outdated: ['This page is out of date. ', h('button', { type: 'button', class: 'link', onclick: () => location.reload() }, 'Reload it to continue')],
-    disconnected: ['Another of your devices disconnected this one. Your work here is not being saved online. ', link('/settings/#saving', 'Choose what to do')],
+    disconnected: ['This device was disconnected from your saved progress. Your work here is not being saved online. ', link('/settings/#saving', 'Choose what to do')],
     erased: ['Your progress was deleted online, from another device. What is on this one is still here. ', link('/settings/#saving', 'Choose what to do')],
     over: work && 'The semester is over, and the progress saved online has been deleted, as announced. What is on this device is still here.',
   }[status]);
   notice('storage', !store.kept && storageNotice(status, work));
+  notice('aside', store.unasked && ['Some progress on this device was set aside, because it may be someone else’s. ', link('/settings/#shared', 'Look at it in Settings')]);
 }
 
 function storageNotice(status, work) {
