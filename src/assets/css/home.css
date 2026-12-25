@@ -19,7 +19,7 @@
 .weeks { list-style: none; margin: 0; padding: 0; }
 .weeks li { margin: 0; }
 .week {
-  display: grid; grid-template: "n state" auto "title title" auto / 1fr auto; column-gap: var(--s4);
+  display: grid; grid-template: "n state" auto "title title" auto / minmax(0, 1fr) auto; column-gap: var(--s4);
   padding: var(--s3) 0; border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none;
 }
 .week-n { grid-area: n; font-size: var(--ui); color: var(--quiet); }
