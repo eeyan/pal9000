@@ -124,6 +124,13 @@ function mergeStart(a, b) {
   };
 }
 
+// What `doc` has and `base` doesn't, as a document of its own: merged with base, or
+// with anything that has grown from it, it makes the same as `doc` would.
+export function since(doc, base) {
+  const news = (map, old) => Object.fromEntries(Object.entries(map).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(old[k])));
+  return Object.fromEntries(Object.entries(doc).map(([part, x]) => [part, ['v', 'term', 'cleared'].includes(part) ? x : news(x, base[part])]));
+}
+
 export function merge(a, b) {
   if (a.term !== b.term) throw new Error(`cannot merge ${a.term} with ${b.term}`);
   const cleared = {

@@ -46,7 +46,8 @@ document.addEventListener('visibilitychange', () => {
   else sync.wake();
   outbox.sendAll();
 });
-addEventListener('pagehide', () => sync.flush());
+// (Both events: on the way to another site, Chrome drops what is sent on the first.)
+addEventListener('pagehide', () => { sync.flush(); outbox.sendAll(); });
 addEventListener('pageshow', (event) => { if (event.persisted) sync.wake(); });
 addEventListener('online', () => { sync.wake(); outbox.sendAll(); });
 addEventListener('storage', (event) => { if (event.key === DOC_KEY || event.key === null) store.refresh(); });

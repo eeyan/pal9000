@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  GRADUATED, NOTE_MAX, addAttempt, addTest, adopt, bestAttempt, clearAll, clearReview, dueAt, dueIds, emptyDoc,
-  endSitting, fileSitting, isEmpty, merge, missedIds, moveOnInSitting, nextDueAt, parseDoc, pickInSitting, progressOf, queuedIds, recordAnswer, recordGuess,
-  reviewDays, same, setHanded, setNote, setStar, sitting, starredIds, startSitting,
-  studyDay,
+  addAttempt, addTest, adopt, bestAttempt, clearAll, clearReview, dueAt, dueIds, emptyDoc, endSitting, fileSitting,
+  GRADUATED, isEmpty, merge, missedIds, moveOnInSitting, nextDueAt, NOTE_MAX, parseDoc, pickInSitting, progressOf,
+  queuedIds, recordAnswer, recordGuess, reviewDays, same, setHanded, setNote, setStar, since, sitting, starredIds,
+  startSitting, studyDay,
 } from '../../src/assets/js/doc.js';
 
 process.env.TZ = 'America/New_York';
@@ -104,6 +104,15 @@ describe('merge: the laws that make sync safe', () => {
     expect(json(merge(a, b))).toBe(json(merge(b, a)));
     expect(json(merge(merge(a, b), c))).toBe(json(merge(a, merge(b, c))));
     expect(json(merge(merge(a, b), b))).toBe(json(merge(a, b)));
+  });
+
+  // What a page sends when it is put away (sync.js).
+  forAll('what is new since a copy does the same as the whole document, wherever that copy has gone since', (r) => {
+    const base = randomDoc(r);
+    const doc = merge(base, randomDoc(r));
+    const grown = merge(base, randomDoc(r));
+    expect(json(merge(grown, since(doc, base)))).toBe(json(merge(grown, doc)));
+    expect(isEmpty(since(doc, doc))).toBe(true);
   });
 
   forAll('a finished week is never lost and never gets worse, unless the student cleared it', (r) => {

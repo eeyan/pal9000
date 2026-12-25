@@ -237,6 +237,34 @@ describe('saving to the server', () => {
     expect(weeks(await wiped(b))).toEqual(['1']);
   });
 
+  // Browsers let only a small request outlive its page, and a semester grows large.
+  it('a page put away sends only what is new, and the server ends up with everything', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1, 2, 3);
+    let sent;
+    const { call } = b.wire;
+    b.wire.call = (path, body) => { sent = body.doc; return call(path, body); };
+    tab.store.update(finish(4));
+    tab.sync.flush();
+    await tab.settle();
+    expect(Object.keys(sent.done)).toEqual(['4']);
+    expect(status(tab)).toBe('saved');
+    expect(weeks(await wiped(b))).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('should the server have lost its copy by then, it gets the whole one after all', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1, 2);
+    w.store.rows.clear();
+    tab.store.update(finish(3));
+    tab.sync.flush();
+    await tab.settle();
+    expect(status(tab)).not.toBe('saved');
+    await tab.wait(20_000);
+    expect(status(tab)).toBe('saved');
+    expect(weeks(await wiped(b))).toEqual(['1', '2', '3']);
+  });
+
   it('a page that comes up empty asks a second time before it believes that', async () => {
     const w = world();
     const { b } = await student(w, 1);

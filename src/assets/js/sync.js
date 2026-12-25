@@ -10,7 +10,7 @@
 // this device sent.
 
 import { SERVER_COPY, TERM } from './term.js';
-import { isEmpty, merge, parseDoc, same } from './doc.js';
+import { isEmpty, merge, parseDoc, same, since } from './doc.js';
 
 const QUIET_MS = 4_000; //      wait this long after a change for the next one
 const LONGEST_WAIT_MS = 15_000; // but no longer than this
@@ -66,6 +66,7 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   let firstChange = 0;
   let failures = 0;
   let closed = false;
+  let last = null; //      { doc, gen, pass }: what the server was last seen to have
 
   function set(next) {
     if (Object.keys(next).every((k) => state[k] === next[k])) return;
@@ -108,6 +109,7 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     const doc = res.doc ? parseDoc(res.doc, TERM.id) : null;
     if (sent && (!doc || !same(merge(sent, doc), doc))) throw new Error('the server\'s copy is missing something');
     if (!store.confirm(doc, { pass: res.pass, record: res.record, skew: Number.isFinite(res.now) ? res.now - clock() : 0, gen })) return;
+    if (doc) last = { doc, gen: store.gen, pass: store.pass };
     failures = 0;
     halted = null;
     settled();
@@ -120,13 +122,17 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // What tells the server which record this is.
   const whose = () => ({ pass: store.pass, ...(store.fresh && { fresh: true }) });
 
-  async function once(keepalive) {
+  // `closing`: the page is being put away. A browser lets only a small request
+  // outlive its page, so that one takes no more than what is new. Should the server
+  // have less than it seemed to, what is left goes with the next save.
+  async function once(closing) {
     store.refresh(); // another tab may have connected this device to something else
     if (halted || closed) return;
-    const [sent, gen] = [outgoing(), store.gen];
+    const [whole, gen] = [outgoing(), store.gen];
+    const sent = closing && whole && last?.gen === gen && last.pass === store.pass ? since(whole, last.doc) : whole;
     if (sent && store.dirty) set({ status: 'saving' });
     try {
-      const res = await send('sync', { ...whose(), doc: sent }, { keepalive });
+      const res = await send('sync', { ...whose(), doc: sent }, { keepalive: closing });
       if (res.ok) {
         absorb(res, sent, gen);
       } else if (WAITING[res.error] && gen === store.gen) {
