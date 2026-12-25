@@ -8,7 +8,7 @@ import { $, fill, goTo, h } from './dom.js';
 import { byWeek, draw, TEST_LENGTH, weakest, weeksFor } from './draw.js';
 import { lookBackAt } from './question.js';
 import { createQuiz } from './quiz.js';
-import { sheet } from './sheet.js';
+import { report, sheet } from './sheet.js';
 import { position, tally } from './sitting.js';
 import { PRACTICE_TEST_DAYS, practiceTestDay, practiceTestOpen } from './status.js';
 import { currentSet, longDate, SETS, testKey, weekRange, zoned } from './term.js';
@@ -21,7 +21,7 @@ await ready;
 const set = named() ?? currentSet(store.now());
 const key = testKey(set);
 const root = $('#test');
-const above = h('div');
+const above = h('div', { class: 'asks' });
 root.before(above);
 $('h1').textContent = `Practice test for ${set.test}`;
 
@@ -135,8 +135,7 @@ function result(box, s, { arriving }) {
   const first = weakest(rows);
   const title = h('h2', { class: 'finish-title' }, 'Your result');
   fill(box, h('section', { class: 'finish' },
-    h('div', { class: arriving ? 'report' : 'report just-done' },
-      title,
+    report(arriving, title,
       h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct'),
       sheet(s, questions),
       arriving ? h('p', { class: 'saved-line' }, `Finished: ${moment(s.filed, store.now())}`) : savedLine()),

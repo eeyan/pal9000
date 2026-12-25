@@ -7,14 +7,14 @@
 
 /* The whole header opens and closes the test. */
 .test-head {
-  position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: var(--s4); align-items: baseline;
+  position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s4); align-items: baseline;
   padding: 0.85rem 2.75rem 0.85rem var(--s4); background: var(--raised); border: 1px solid var(--rule); border-radius: var(--radius);
   font: 400 var(--label)/1.7 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--quiet);
 }
 .test-head:hover { border-color: var(--accent); }
 .test-head h2 { margin: 0; font: 600 var(--small)/1.6 var(--mono); color: var(--accent); }
 .test-head p { margin: 0; }
-.test-line { grid-column: 1 / -1; }
+.test-line { flex: 1 0 100%; }
 .test-head h2 button {
   display: block; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; color: inherit;
   background: none; border: 0; cursor: pointer;
@@ -48,7 +48,7 @@
 /* The record as a printout of the console: a strip with its name, and the lines below.
    Each week starts at the edge, and what doesn't fit on its line is set in (where the
    browser knows how). Its letters stay as they are: this is what gets copied. */
-.terminal { border: 1px solid var(--control); border-radius: var(--radius); background: var(--page); }
+.terminal { margin-top: var(--s5); border: 1px solid var(--control); border-radius: var(--radius); background: var(--page); }
 .terminal h4 {
   margin: 0; padding: 0.6rem var(--s3); font: 400 var(--label)/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--quiet);
   background: var(--raised); border-bottom: 1px solid var(--rule); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;

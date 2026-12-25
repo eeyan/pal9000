@@ -11,7 +11,7 @@ import { addressOf, inWords, listOf, readFilter } from './guide.js';
 import { printout } from './printout.js';
 import { lookBackAt } from './question.js';
 import { createQuiz } from './quiz.js';
-import { sheet } from './sheet.js';
+import { report, sheet } from './sheet.js';
 import { position, tally } from './sitting.js';
 import { practiceTestOpen } from './status.js';
 import { currentSet, testKey } from './term.js';
@@ -124,8 +124,7 @@ function finish(box, key, s, { arriving }) {
   const due = dueNow().length;
   const title = h('h2', { class: 'finish-title' }, key === 'review' ? 'Review complete' : 'Practice complete');
   fill(box, h('section', { class: 'finish' },
-    h('div', { class: arriving ? 'report' : 'report just-done' },
-      title,
+    report(arriving, title,
       h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
       sheet(s, questions),
       savedLine()),

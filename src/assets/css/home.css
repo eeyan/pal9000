@@ -2,6 +2,7 @@
 
 .next { margin-bottom: var(--s7); }
 .next h1 { margin-bottom: var(--s3); }
+.hello { display: block; }
 #next-text { color: var(--quiet); }
 .known #next-text { color: var(--text); }
 .next .actions { margin: 0 0 var(--s2); }

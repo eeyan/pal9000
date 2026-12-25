@@ -29,7 +29,7 @@
   --amber: #ffb000; /*  amber itself: buttons and lamps */
   --amber-hover: #ffc44d;
   --on-amber: #131007;
-  --right: #157a46;
+  --right: #147543;
   --right-tint: #e3efe2;
   --wrong: #b42328;
   --wrong-tint: #f6e4df;
@@ -44,7 +44,7 @@
   --shine: 0 0 14px rgb(255 176 0 / 0.6);
   --shine-more: 0 0 26px rgb(255 176 0 / 0.95);
   --shine-red: 0 0 14px rgb(242 85 90 / 0.6);
-  --shine-right: 0 0 8px rgb(21 122 70 / 0.4);
+  --shine-right: 0 0 8px rgb(20 117 67 / 0.4);
   --shine-wrong: 0 0 8px rgb(180 35 40 / 0.3);
   --shine-score: none;
 
@@ -56,7 +56,7 @@
   --ui: 1rem; /*         16px */
   --body: 1.0625rem; /*  17px: reading */
   --large: 1.25rem; /*   20px */
-  --title: clamp(1.375rem, 1.1rem + 1.6vw, 1.875rem); /* 22 to 30px */
+  --title: clamp(1.25rem, 0.95rem + 1.75vw, 1.875rem); /* 22px on a phone, 30 on a laptop */
 
   --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
   --radius: 6px;
@@ -183,6 +183,11 @@ a.lamp:hover { color: var(--accent); }
 @media (min-width: 45rem) {
   .ident { column-gap: var(--s6); }
   .wide { display: inline; }
+}
+/* On a phone "Saving…" has to fit in next to the name, or the tabs would jump each time. */
+@media (max-width: 27rem) {
+  .site-head, .ident { column-gap: 0.7rem; }
+  .mark { gap: 0.6rem; font-size: 1rem; letter-spacing: 0.1em; }
 }
 
 /* ---------- notices, panels, footer ---------- */

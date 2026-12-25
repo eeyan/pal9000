@@ -131,15 +131,15 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 .finish { padding-top: var(--s4); }
 .report {
-  margin-bottom: var(--s5); padding: var(--s5) var(--s4) var(--s4); scroll-margin-top: var(--s4);
+  margin-bottom: var(--s5); padding: var(--s5) var(--s4) var(--s4);
   background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
 }
-.finish-title { margin: 0 0 var(--s3); font: 400 var(--title)/1.35 var(--voice); letter-spacing: 0.03em; scroll-margin-top: calc(var(--s5) + var(--s4)); }
+.finish-title { margin: 0 0 var(--s3); font: 400 var(--title)/1.35 var(--voice); letter-spacing: 0.03em; scroll-margin-top: var(--s5); } /* the whole box is in view */
 .score { margin: 0; color: var(--quiet); }
 .score strong { display: block; font: 400 2.5rem/1.35 var(--voice); color: var(--accent); text-shadow: var(--shine-score); }
 .finish .sheet { margin: var(--s5) 0; }
 .saved-line { margin: 0; font-size: var(--ui); color: var(--quiet); }
-.finish .actions { margin: var(--s5) 0; }
+.finish > .actions { margin: var(--s5) 0; }
 
 /* The lamps come on one after the other, when the last question has just been answered. */
 @media (prefers-reduced-motion: no-preference) {

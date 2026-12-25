@@ -35,3 +35,7 @@ export function sheet(s, questions) {
     return h('li', {}, lamp);
   }));
 }
+
+// The top of every result: what was done, the score, the lamps, and whether it is saved.
+// `arriving`: the student has come back to it, so nothing needs to light up.
+export const report = (arriving, ...content) => h('div', { class: arriving ? 'report' : 'report just-done' }, content);

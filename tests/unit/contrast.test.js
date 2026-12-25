@@ -32,18 +32,19 @@ const TEXT = 4.5; // WCAG 1.4.3
 const EDGE = 3; //   WCAG 1.4.11: the edge of a control, the ring around what has the focus
 
 const PAIRS = [
-  ...['page', 'surface'].flatMap((bg) => [
-    ['text', bg, TEXT], ['quiet', bg, TEXT], ['link', bg, TEXT], ['right', bg, TEXT], ['wrong', bg, TEXT],
-    ['control', bg, EDGE], ['ink', bg, EDGE],
+  ...['page', 'surface', 'raised'].flatMap((bg) => [
+    ['text', bg, TEXT], ['quiet', bg, TEXT], ['accent', bg, TEXT], ['right', bg, TEXT], ['wrong', bg, TEXT], ['control', bg, EDGE],
   ]),
-  ['on-ink', 'ink', TEXT],
-  ['on-ink', 'ink-hover', TEXT],
-  ['page', 'right', TEXT], // the letter in the bubble of a correct answer
-  ['text', 'right-tint', TEXT],
-  ['right', 'right-tint', TEXT],
-  ['text', 'wrong-tint', TEXT],
-  ['wrong', 'wrong-tint', TEXT],
-  ['note', 'note-tint', TEXT],
+  // The light at the top of a page.
+  ['text', 'glow', TEXT], ['quiet', 'glow', TEXT], ['accent', 'glow', TEXT],
+  // Notices, "Think it through", and a question before something is done.
+  ['note', 'note-tint', TEXT], ['text', 'note-tint', TEXT], ['quiet', 'note-tint', TEXT], ['accent', 'note-tint', TEXT], ['control', 'note-tint', EDGE],
+  // An answer that was right or wrong. A question before something that can't be undone is red too.
+  ['text', 'right-tint', TEXT], ['right', 'right-tint', TEXT],
+  ['text', 'wrong-tint', TEXT], ['wrong', 'wrong-tint', TEXT], ['control', 'wrong-tint', EDGE],
+  ['page', 'right', TEXT], // the letter on the key of the right answer, and the number on its lamp
+  ['on-amber', 'amber', TEXT],
+  ['on-amber', 'amber-hover', TEXT],
 ];
 
 describe.each(Object.entries(themes))('%s theme', (_, theme) => {

@@ -6,7 +6,7 @@ import { $, fill, goTo, h } from './dom.js';
 import { keyCard } from './key-card.js';
 import { lookBackAt } from './question.js';
 import { createQuiz } from './quiz.js';
-import { sheet } from './sheet.js';
+import { report, sheet } from './sheet.js';
 import { tally } from './sitting.js';
 import { countWeek } from './stats.js';
 import { isComplete, setStatus, weekStatus } from './status.js';
@@ -54,8 +54,7 @@ function results(box, { right, total, missed = [], s = null, arriving = false })
   const better = best && best.score / best.total > right / total;
   const title = h('h2', { class: 'finish-title' }, complete ? `Week ${week} complete` : `Week ${week} is not complete yet`);
   fill(box, h('section', { class: 'finish' },
-    h('div', { class: arriving ? 'report' : 'report just-done' },
-      title,
+    report(arriving, title,
       h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
       s && sheet(s, questions),
       savedLine()),
