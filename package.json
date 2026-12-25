@@ -20,7 +20,8 @@
     "review": "node scripts/review.js",
     "curate": "node scripts/curate.js",
     "promote": "node scripts/promote.js",
-    "eval-log": "node scripts/eval-log.js"
+    "eval-log": "node scripts/eval-log.js",
+    "new-term": "node scripts/new-term.js"
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.1.8",

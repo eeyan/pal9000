@@ -2,12 +2,17 @@ import { copyFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadBank } from './src/lib/bank.js';
 import { preview } from './src/lib/preview.js';
+import { problemsWith } from './src/lib/semester.js';
 import { importsOf, stampOf, weekData, writeBank, writeServiceWorker } from './src/lib/site-build.js';
+import * as settings from './src/assets/js/term.js';
 
 const ROOT = import.meta.dirname;
 const SCRIPTS = join(ROOT, 'src/assets/js');
 
 export default function (config) {
+  const wrong = problemsWith(settings, loadBank().weeks.map((w) => w.week));
+  if (wrong.length) throw new Error(`Not built, because of src/assets/js/term.js:\n- ${wrong.join('\n- ')}`);
+
   const building = (process.env.ELEVENTY_RUN_MODE ?? 'build') === 'build';
   const stamp = stampOf(ROOT, preview ? 'preview' : '');
   const assets = `assets/${stamp}`;
