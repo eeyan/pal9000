@@ -180,6 +180,10 @@ this, what students saved in the old semester is deleted from the server.
 gh pr merge --squash --delete-branch --subject "Fall 2027 is online, with no week open yet [deploy]"
 ```
 
+Everything is on `main` already? `git commit --allow-empty -m "Fall 2027 is online, with no week open yet [deploy]" && git push`
+
+It can stay like that for weeks: it says "No week is open yet" and "Date to be announced", and has no question in it.
+
 Some minutes later, `npm run pal -- health` says FA2027, and `npm run pal -- check` that all changes were kept. If it
 still has the old semester, go on as in [Every week](#every-week), step 3.
 
