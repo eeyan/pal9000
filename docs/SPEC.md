@@ -23,6 +23,7 @@ counted: some finished every week and never submitted the log.
 - The goals, the two question types and their schema, and the authoring conventions.
 - Only questions a person has accepted. No chat tutor, no free-form AI.
 - No streaks, leaderboards or other game mechanics.
+- The look of a console with a friendly HAL in it. (A plain exam paper was tried in December 2026, and given up as dull.)
 - No accounts: no names, email addresses or sign-in. The site can't tell who anyone is.
 - Nothing on the site about points or grades. What the practice is worth is said on the LMS alone.
 - Two completion records per semester, one before each test. Their codes make tampering visible; they prove nothing.
@@ -35,7 +36,6 @@ counted: some finished every week and never submitted the log.
 | No backend, no server-side data | Each student's progress has a locked copy on the server, which can't open it and doesn't know whose it is. The reason is above; the design is in `ARCHITECTURE.md` |
 | Backups are the student's job | Saving is automatic. A recovery key, a passkey or a file are there for the day everything else fails |
 | Weekly sets, checkpoints, systems, review queue | Weeks, Test 1, Progress, Review: the words students used |
-| "Friendly HAL" cockpit look | A plain exam paper with an answer sheet; the eye is the one thing left of HAL |
 | No telemetry about answers | Anonymous totals per question ("6 of 10 got this right"), shown only from ten answers up |
 | About 30 candidates a week, two thirds of them rejected | 20 at most. A second reader corrects them before the instructor decides. The steps are in the `question-pipeline` skill |
 

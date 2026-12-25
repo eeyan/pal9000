@@ -1,14 +1,32 @@
 import assert from 'node:assert/strict';
-import { answer, drawn, goOn, progress, saved, wipe } from './kit.js';
+import { answer, drawn, goOn, progress, RIGHT, saved, wipe } from './kit.js';
 
 const text = (page, selector) => page.locator(selector).first().textContent();
 
+// Every week opens on the evening of March 1, and now it is the morning of that day.
+const MARCH_1 = Date.parse('2027-03-01T08:00-05:00');
+const opening = (path, body) => (!path.endsWith('/js/term.js') ? body
+  : body.toString().replace(/export const OPENS = \{[^}]*\}/, `export const OPENS = { ${Array.from({ length: 15 }, (_, i) => `${i + 1}: '2027-03-01T18:00'`)} }`));
+
 export default [
+  {
+    name: 'before the first week opens, the Practice page says so, and offers nothing to press',
+    serve: { rewrite: opening, clock: () => MARCH_1 },
+    async run(t) {
+      const page = await t.phone({ timezoneId: 'America/New_York' });
+      await page.clock.install({ time: MARCH_1 });
+      await t.open(page, '/');
+      assert.equal(await text(page, 'h1'), 'Good morning. No week is open yet.');
+      assert.equal(await text(page, '.week-state'), 'Opens March 1');
+      assert.equal(await page.locator('main a.btn, a.week[href]').count(), 0);
+    },
+  },
   {
     name: 'a week from the first question to the result, with a second try at what was missed',
     async run(t) {
       const page = await t.phone();
       await t.open(page, '/');
+      assert.match(await text(page, 'h1'), /^Good (morning|afternoon|evening)\. Ready to practice\?$/);
       await page.getByRole('link', { name: 'Start week 1' }).click();
       await drawn(page);
       const of = await page.locator('.sheet.small .dot').count();
@@ -33,7 +51,7 @@ export default [
       await page.close();
       await t.open(again, '/week-1/');
       assert.match(await text(again, '.quiz-n'), /^Question 4 of/);
-      assert.equal(await text(again, '.verdict'), 'Correct');
+      assert.equal(await text(again, '.verdict'), RIGHT);
       await goOn(again);
       assert.match(await text(again, '.quiz-n'), /^Question 5 of/);
     },

@@ -1,4 +1,5 @@
-// The answer sheet: a lamp for each question, which comes on when it is answered.
+// The row of lamps, one for each question, that come on as they are answered. And the top
+// of a result, where they stand.
 
 import { h } from './dom.js';
 import { tally } from './sitting.js';

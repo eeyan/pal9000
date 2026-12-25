@@ -1,7 +1,7 @@
 # PAL 9000
 
 Practice questions for CIS 9000: IT Strategy, a graduate course at Baruch College. PAL stands for Practice And Learn.
-The site is at [pal9000.netlify.app](https://pal9000.netlify.app).
+The site is at [pal9000.app](https://pal9000.app).
 
 Each week has about a dozen questions, most of them about a case. After each answer, students see why it is right or
 wrong. A question they miss comes back after 1, 3 and 7 days. Two weeks before a test there is a practice test, and

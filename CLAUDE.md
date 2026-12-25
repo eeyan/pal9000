@@ -32,8 +32,12 @@ A change that weakens one of these is wrong, however convenient:
 # Rules
 
 - **Copy.** Plain, short, for students who may not be native speakers. Never on the site: grades, points or extra credit
-  (what the practice is worth is said on Brightspace alone), the names of the hosting, counting or email services, HAL jokes.
+  (what the practice is worth is said on Brightspace alone), the names of the hosting, counting or email services.
   The words are Practice, Week 3, Review, Practice test, Progress, completion record, recovery key
+- **PAL's voice**, a friendly HAL ("Affirmative.", "I'm sorry. That's not it."), is for headlines, verdicts and labels.
+  What to do stands next to it in plain words. Lost work, privacy and submitting are never a joke
+- **The look** is opinionated on purpose: a console with one amber eye. The top of `base.css` says what each color and
+  each kind of letter is for. Show Ian pictures before changing it
 - **`src/assets/js/term.js`** has everything that changes per semester. No date, week number or semester anywhere else
 - **Questions.** An `id` stays with its question for ever, and options don't move while a week is open: totals are kept by
   letter. Never edit a candidate's status by hand: `curate` writes it, and `eval-log` adds the batch to `docs/EVAL-LOG.md`

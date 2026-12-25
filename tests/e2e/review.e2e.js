@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { noteIds, noteOf, setNote, sitting } from '../../src/assets/js/doc.js';
-import { answer, drawn, goOn, progress, saved } from './kit.js';
+import { answer, drawn, goOn, progress, saved, WRONG } from './kit.js';
 import { DAY, finishWeek, idsOf, onDevice, questions, someone } from './semester.js';
 
 const text = (page, selector) => page.locator(selector).first().textContent();
@@ -76,7 +76,7 @@ export default [
       const connected = { cookies: await again.context().cookies(), origins: [] };
       for (const other of [again, await t.laptop({ storageState: connected })]) {
         await t.open(other, '/review/');
-        assert.deepEqual([await text(other, '.quiz-n'), await text(other, '.ask'), await text(other, '.verdict')], ['Question 3 of 8', asked, 'Not correct']);
+        assert.deepEqual([await text(other, '.quiz-n'), await text(other, '.ask'), await text(other, '.verdict')], ['Question 3 of 8', asked, WRONG]);
       }
       await goOn(again);
       assert.equal(await text(again, '.quiz-n'), 'Question 4 of 8');

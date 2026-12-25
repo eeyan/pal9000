@@ -4,6 +4,7 @@
 .status { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: start; margin-bottom: var(--s4); }
 .status .eye { width: 2.5rem; height: 2.5rem; margin-top: var(--s1); }
 .status p:last-child, .status > div > :last-child { margin-bottom: 0; }
+@container page (max-width: 13em) { .status { grid-template-columns: minmax(0, 1fr); } }
 
 .told { font-weight: 600; }
 .module .problem { margin-bottom: var(--s4); }

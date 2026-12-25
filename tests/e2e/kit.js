@@ -67,8 +67,12 @@ export async function goOn(page) {
   await page.locator('.dock .btn').click();
 }
 
+// What PAL says to an answer.
+export const RIGHT = 'Affirmative.';
+export const WRONG = 'I’m sorry. That’s not it.';
+
 // Until the header says that everything is on the server.
-export const saved = (page) => page.waitForFunction(() => [...document.querySelectorAll('[data-lamp-text]')].some((n) => n.textContent === 'Saved'), null, { timeout: 20_000 });
+export const saved = (page) => page.waitForFunction(() => [...document.querySelectorAll('[data-lamp-text]')].some((n) => /^Saved\b/.test(n.textContent)), null, { timeout: 20_000 });
 
 // What the page holds of the student's progress.
 export const progress = (page) => page.evaluate(() => {

@@ -253,7 +253,7 @@ git commit -m "Week 4 is open [deploy]" content/questions/week-04.yaml && git pu
 **3. See that it is there**, some minutes later:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://pal9000.netlify.app/week-4/
+curl -s -o /dev/null -w '%{http_code}\n' https://pal9000.app/week-4/
 ```
 
 `200` is yes, `404` is not yet. If it is still `404` after ten minutes:

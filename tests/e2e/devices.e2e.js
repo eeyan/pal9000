@@ -2,7 +2,7 @@
 // hear of each other. Whatever comes in afterwards: every answer counts, and nothing
 // moves under the eyes of someone who is reading or has chosen an answer.
 import assert from 'node:assert/strict';
-import { answer, drawn, goOn, progress, saved } from './kit.js';
+import { answer, drawn, goOn, progress, RIGHT, saved, WRONG } from './kit.js';
 import { answerAll, DAY, finishWeek, idsOf, onDevice, questions, someone } from './semester.js';
 
 const MINUTE = 60_000;
@@ -128,7 +128,7 @@ export default [
       await reconnect(laptop, phone);
       assert.deepEqual(await now(), before);
       await answer(phone, true, { next: false });
-      assert.deepEqual([await text(phone, '.verdict'), await shownAnswers(phone)], ['Correct', before[1]]);
+      assert.deepEqual([await text(phone, '.verdict'), await shownAnswers(phone)], [RIGHT, before[1]]);
     },
   },
   {
@@ -142,7 +142,7 @@ export default [
       await answer(laptop);
       await answer(laptop);
       await reconnect(laptop, phone);
-      assert.deepEqual([await at(phone), await text(phone, '.verdict')], [`Question 3 of ${of}`, 'Not correct']);
+      assert.deepEqual([await at(phone), await text(phone, '.verdict')], [`Question 3 of ${of}`, WRONG]);
       await goOn(phone);
       assert.deepEqual([await at(phone), await text(phone, '.quiz-note')], [`Question 5 of ${of}`, 'Your earlier answers have been added.']);
     },
@@ -190,7 +190,7 @@ export default [
       await answer(one, false);
       await answer(one);
       // The question that was on screen here has been answered: now it says how that went.
-      assert.deepEqual([await at(two), await text(two, '.verdict')], [`Question 1 of ${of}`, 'Not correct']);
+      assert.deepEqual([await at(two), await text(two, '.verdict')], [`Question 1 of ${of}`, WRONG]);
       await goOn(two);
       assert.equal(await at(two), `Question 3 of ${of}`);
       await one.locator('.option input').nth(1).check({ force: true });

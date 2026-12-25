@@ -45,6 +45,11 @@
 .quiz-bar > a:hover { color: var(--accent); }
 .quiz-n { margin: 0 0 0 auto; color: var(--accent); }
 .quiz-bar .lamp { min-width: 5ch; text-align: right; }
+/* All of it has to fit on one line of a phone, or the question would jump at each "Saving…". */
+@media (max-width: 27rem) {
+  .quiz-bar { column-gap: 0.65rem; }
+  .quiz-bar > a, .quiz-n, .quiz-bar .lamp { letter-spacing: 0.07em; }
+}
 .quiz-note { color: var(--quiet); }
 
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }

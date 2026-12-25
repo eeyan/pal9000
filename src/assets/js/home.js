@@ -41,7 +41,8 @@ function drawNext() {
   const [title, text, action] = parts[step.kind]();
   // Someone new gets the page's own introduction, with the same button.
   const known = !isEmpty(store.doc);
-  fill($('#next h1'), h('span', { class: 'hello' }, hello(now)), ` ${known ? title : 'Ready to practice?'}`);
+  const welcome = weeks.some((w) => isOpen(w.week, now)) ? 'Ready to practice?' : 'No week is open yet.';
+  fill($('#next h1'), h('span', { class: 'hello' }, hello(now)), ` ${known ? title : welcome}`);
   $('#next').classList.toggle('known', known);
   if (!known) { fill($('#next-action'), action); return; }
   fill($('#next-text'), text);
