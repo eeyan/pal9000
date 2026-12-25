@@ -130,6 +130,8 @@ function drawSaving() {
 
 // ---------- the recovery key ----------
 
+let onScreen = null; // the name of the key that was shown last
+
 function drawKey() {
   if (!SERVER_COPY) return;
   $('#key').hidden = !online();
@@ -137,19 +139,21 @@ function drawKey() {
   part(box('key-state'), [recorded(), kept], () => (recorded()
     ? !kept && p('You have not saved your key yet.')
     : p('You get your key after your first answer.')));
-  part(box('key'), [recorded()], () => recorded() && theKey.closed());
+  // (A key that another one has replaced since does not stay on the screen.)
+  part(box('key'), [recorded(), onScreen && onScreen === store.record?.key], () => recorded() && theKey.closed());
   const made = recorded() && Boolean(store.record?.key);
   part(box('new-key'), [made], () => made && newKey());
 }
 
 const theKey = {
   closed: () => tries('btn', 'Show my recovery key', async () => {
-    const { node, problem } = await openKey();
-    if (problem) return problem;
-    theKey.open('Your recovery key', node);
+    const key = await openKey();
+    if (key.problem) return key.problem;
+    theKey.open('Your recovery key', key);
     return null;
   }),
-  open(title, node) {
+  open(title, { name, node }) {
+    onScreen = name;
     drawKey(); // a new key has not been saved anywhere
     const heading = h('h3', {}, title);
     fill(box('key'), h('div', { class: 'panel' }, heading, node, actions(button('btn', 'Hide', () => {
@@ -172,7 +176,7 @@ function newKey() {
       key = await openKey({ replace: true });
       return key.problem;
     },
-    done: () => theKey.open('Your new recovery key', key.node),
+    done: () => theKey.open('Your new recovery key', key),
   });
 }
 

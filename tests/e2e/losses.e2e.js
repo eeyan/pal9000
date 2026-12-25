@@ -168,6 +168,7 @@ export default [
       await newKey(page);
       await page.getByText('do not count on your old key').waitFor();
       await page.getByText('You have not saved your key yet.').waitFor({ timeout: 2_000 });
+      assert.equal(await button(page, 'Copy').isVisible(), false);
       line.trouble = () => null;
       await open(page, `${line.url}/settings/`);
       await keepKey(page);

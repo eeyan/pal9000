@@ -295,6 +295,31 @@ export default [
     },
   },
   {
+    name: 'a recovery key on paper: it counts as kept once the student says so, opens the progress on another phone, and is asked for again when it is replaced',
+    async run(t) {
+      const page = await has(t, t.phone, [1]);
+      const paper = async () => (await page.locator('#key .code span[aria-hidden]').textContent()).toLowerCase().replaceAll('-', ' ');
+      await press(page, 'Show my recovery key');
+      const first = await paper();
+      await press(page, 'I wrote it down');
+      await see(page, 'Keep the paper where you can find it without this device.');
+      await gone(page, 'You have not saved your key yet.');
+
+      const other = await t.phone();
+      await t.open(other, '/connect/');
+      await other.getByLabel('Code or recovery key').fill(first);
+      await press(other, 'Connect');
+      await see(other, 'This device is connected');
+      assert.deepEqual(await weeksOf(other), [1]);
+
+      await press(page, 'Get a new key');
+      await press(page, 'Get a new key');
+      await see(page, 'Your new recovery key');
+      await see(page, 'You have not saved your key yet.');
+      assert.notEqual(await paper(), first);
+    },
+  },
+  {
     name: 'the recovery key is asked for after a finished week, again after the next if it is not the moment, and never again once it is kept',
     async run(t) {
       const phone = await t.phone();

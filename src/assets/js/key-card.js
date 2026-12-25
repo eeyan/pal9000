@@ -1,6 +1,6 @@
 // The recovery key on the screen, and the ways to keep it: as a passkey, sent to
-// oneself, or copied. At the end of a finished week it asks for that, until the key has
-// been kept somewhere. Settings shows it whenever it's wanted.
+// oneself, copied, or on paper. At the end of a finished week it asks for that, until the
+// key has been kept somewhere. Settings shows it whenever it's wanted.
 
 import { store, sync } from './app.js';
 import { embeddedHere } from './browser.js';
@@ -23,7 +23,7 @@ const SAVED = {
 const UNSURE = ['offline', 'unreachable', 'failed'];
 const OLD_KEY = 'Until then, do not count on your old key. It may have stopped working.';
 
-// → { node } or, if the key can't be had right now, { problem } in words. onKept() is
+// → { name, node } or, if the key can't be had right now, { problem } in words. onKept() is
 // called when the student has kept it.
 export async function openKey({ replace = false, onKept = () => {} } = {}) {
   const [answer, passkeys] = await Promise.all([sync.recoveryKey({ replace }), canSavePasskey()]);
@@ -58,10 +58,12 @@ export async function openKey({ replace = false, onKept = () => {} } = {}) {
     }
   }
   return {
+    name,
     node: h('div', {}, code.node, actions(
       passkeys && press('btn', 'Save with Face ID, fingerprint or screen lock', passkey),
       navigator.canShare?.(message) && press('btn', 'Send it to myself', send),
-      press('btn', 'Copy', copy)), result),
+      press('btn', 'Copy', copy),
+      press('btn', 'I wrote it down', () => kept('Good. Keep the paper where you can find it without this device.'))), result),
   };
 }
 

@@ -15,8 +15,7 @@ import { contains, DOC_VERSION, emptyDoc, isEmpty, merge, parseDoc } from './doc
 
 const OURS = 'pal9000'; // what every key of this site starts with
 export const DOC_KEY = `${OURS}.doc.${TERM.id}`;
-const ASIDES = `${OURS}.aside.`;
-const ASIDE_PREFIX = `${ASIDES}${TERM.id}.`;
+const ASIDE_PREFIX = `${OURS}.aside.${TERM.id}.`;
 const NAME_MAX = 60;
 // A device clock this far off gets corrected by the server's.
 const SKEW_MIN = 2 * 60_000;
@@ -264,11 +263,12 @@ export function createStore({ storage, clock = Date.now }) {
     },
 
     // Take everything of this student's off this device, whatever part of the site
-    // or earlier semester it is from. What others have set aside stays.
+    // or earlier semester it is from. What others have set aside stays, but not what is
+    // left of them from an earlier semester: no page can show it any more.
     forgetAll() {
       try {
         const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
-        for (const key of keys) if (key?.startsWith(OURS) && key !== DOC_KEY && !key.startsWith(ASIDES)) storage.removeItem(key);
+        for (const key of keys) if (key?.startsWith(OURS) && key !== DOC_KEY && !key.startsWith(ASIDE_PREFIX)) storage.removeItem(key);
       } catch { /* blocked: then there is nothing */ }
       api.handOver();
     },

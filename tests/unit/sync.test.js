@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { addAttempt, isEmpty, keepKey, progressOf, recordAnswer } from '../../src/assets/js/doc.js';
 import { DOC_KEY } from '../../src/assets/js/store.js';
 import { browser } from './client-kit.js';
-import { T0, world } from './server-kit.js';
+import { T0, TERM, world } from './server-kit.js';
 
 const DAY = 86_400_000;
 const finish = (week, score = 9) => (doc, now) => addAttempt(doc, week, { at: now, score, total: 10 });
@@ -788,8 +788,11 @@ describe('a shared device', () => {
       tab.store.setName('Sam Ortiz');
       b.storage.setItem('pal9000.name.v1', 'Sam Ortiz');
       b.storage.setItem(`${DOC_KEY}.damaged`, '{"name":"Sam Ortiz"');
+      b.storage.setItem('pal9000.aside.FA2020.1600000000000', '{"name":"Sam Lee"}');
+      b.storage.setItem(`pal9000.aside.${TERM}.${T0}`, '{"name":"Ana Ruiz"}');
       await tab.sync[how]();
       expect([...b.storage.map.values()].join(), how).not.toContain('Sam');
+      expect([...b.storage.map.values()].join(), how).toContain('Ana'); // it is still her semester
       expect(isEmpty(b.open().store.doc), how).toBe(true);
     }
   });
