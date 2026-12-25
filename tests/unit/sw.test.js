@@ -190,6 +190,7 @@ describe('with a connection', () => {
   it('never touches progress on its way to and from the server, or anything that isn\'t this site\'s', async () => {
     const w = await browser().publish('one').update();
     expect(await w.get('/api/sync', { mode: 'cors' })).toBeNull();
+    expect(await w.get('/.netlify/scripts/cdp', { mode: 'no-cors' })).toBeNull();
     expect(await w.get('/week-1/', { method: 'POST' })).toBeNull();
     expect(await w.get('/script.js', { origin: 'https://stats.example', mode: 'no-cors' })).toBeNull();
   });

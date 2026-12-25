@@ -9,7 +9,8 @@
 // one is always the right one.
 //
 // Nothing under /api/ is ever touched here. A stored answer would look like
-// progress that was saved, or like the latest progress when it isn't.
+// progress that was saved, or like the latest progress when it isn't. Nor is what
+// the host keeps on the same address for itself.
 
 const BUILD = null; // { stamp, all, files, fonts }, filled in by the build
 
@@ -125,6 +126,6 @@ async function file(request) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || /^\/(api|\.netlify)\//.test(url.pathname)) return;
   event.respondWith(request.mode === 'navigate' ? page(event) : file(request));
 });

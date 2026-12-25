@@ -251,8 +251,8 @@ the scripts it was built with. (In the fall a new page once ran old scripts, and
 
 The service worker (`src/sw.js`) stores a whole build when a student first visits, or nothing of it. Pages come from the
 network if it answers within 3.5 seconds, else from the store. After one such wait, stored pages open at once until an
-answer gets through again. It never touches `/api/`. When a new build has been stored, open pages reload at a moment when
-nobody is in the middle of something.
+answer gets through again. It never touches `/api/`, nor what the host keeps under `/.netlify/`. When a new build has been
+stored, open pages reload at a moment when nobody is in the middle of something.
 
 All pages, scripts and styles of a build come to it as one file, `site.json` (`src/lib/site-build.js`). A class behind one
 campus address looks like one very busy visitor to the host, and the host shuts such an address out for some minutes:
