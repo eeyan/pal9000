@@ -1,7 +1,25 @@
-// "Is this the same person?" for a name typed into a log against the name the
-// LMS has for whoever handed it in.
+// Is this the same person? For the name on a completion record, the name the course
+// site has for whoever submitted it, and the name in the gradebook. Capitals,
+// accents and punctuation never matter.
 
-const words = (s) => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+// Letters that Unicode doesn't take apart into a letter and an accent.
+const PLAIN = { đ: 'd', ð: 'd', ł: 'l', ø: 'o', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th' };
+
+const words = (name) => String(name ?? '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
+  .replace(/[đðłøıßæœþ]/g, (c) => PLAIN[c]).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+// The same words, in any order. "Mei-Ling" and "Meiling" are the same too.
+export function sameName(a, b) {
+  const [x, y] = [words(a), words(b)];
+  return x.length > 0 && (x.join('') === y.join('') || x.toSorted().join(' ') === y.toSorted().join(' '));
+}
+
+// One has every word of the other, at least two, and more: a middle name, or a
+// second surname.
+export function longerName(a, b) {
+  const [short, long] = [words(a), words(b)].sort((x, y) => x.length - y.length);
+  return short.length > 1 && short.every((w) => long.includes(w));
+}
 
 function editDistance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -15,20 +33,19 @@ function editDistance(a, b) {
   return row[b.length];
 }
 
-function sameWord(a, b) {
-  if (a === b) return true;
-  const n = Math.min(a.length, b.length);
-  return n >= 4 && editDistance(a, b) <= (n >= 8 ? 2 : 1);
+// "Rivera" and "Rivira", or "Ben" and "Benjamin".
+function closeWord(a, b) {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  const typos = short.length >= 8 ? 2 : short.length >= 4 ? 1 : 0;
+  return editDistance(a, b) <= typos || (short.length >= 3 && long.length >= short.length + 2 && long.startsWith(short));
 }
 
-// Same words in any order, ignoring case, accents and punctuation. One side may
-// carry extra words (a middle name, a second surname) or use an initial, and a
-// longer word may be off by a typo.
+// The names a person might type for themselves: one of the two may leave words out,
+// shorten them or use initials, and longer words may have a typing mistake.
 export function samePerson(a, b) {
-  const [x, y] = [[...new Set(words(a))], [...new Set(words(b))]];
-  if (!x.length || !y.length) return false;
-  const [small, big] = x.length <= y.length ? [x, y] : [y, x];
-  const initial = (w, v) => (w.length === 1 && v.startsWith(w)) || (v.length === 1 && w.startsWith(v));
-  return small.some((w) => big.some((v) => w.length > 1 && sameWord(w, v)))
-    && small.every((w) => big.some((v) => sameWord(w, v) || initial(w, v)));
+  if (sameName(a, b)) return true;
+  const [few, many] = [words(a), words(b)].map((w) => [...new Set(w)]).sort((x, y) => x.length - y.length);
+  const initial = (w, v) => (w.length === 1 || v.length === 1) && w[0] === v[0];
+  return few.some((w) => w.length > 1 && many.some((v) => closeWord(w, v)))
+    && few.every((w) => many.some((v) => closeWord(w, v) || initial(w, v)));
 }

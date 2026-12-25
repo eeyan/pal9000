@@ -1,98 +1,151 @@
-// Read hand-in files for scripts/verify.js.
+// Reads what students submitted, for scripts/verify.js: the zip that the course site
+// makes of an assignment's submissions, a folder it was unzipped into, or a text file
+// with records in it.
 //
-// A plain text file is one or many pasted logs with nobody attached to them.
-// A .zip is the LMS's bulk download of an assignment's submissions: every
-// entry is named for the student who submitted it, so each log found inside
-// is tied to that student — the name to enter points against, whatever the
-// log's own NAME line says.
+// Every submission is a folder named for the student, or, in some downloads, files
+// that start with that name:
 //
-// Entry names look like
-//   "12345-67890 - Jordan Rivera - Dec 15, 2026 545 PM/TextSubmission-….html"
-// (as a folder per submission, or flattened with " - " before the file name).
-// Text-box submissions arrive as HTML; anything else is an attachment.
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
+//   20417-88210 - Jordan Rivera - Mar 9, 2027 545 PM/TextSubmission-1.html
+//
+// The first number is the student's id in the course site. Two students can have the
+// same name, never the same id.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join, relative, sep } from 'node:path';
+import { crc32, inflateRawSync } from 'node:zlib';
 import * as cheerio from 'cheerio';
+import { Problem } from './pal-api.js';
 
-const ENTRY_RE = /^\d+-\d+ - (.+?) - [A-Z][a-z]{2,8}\.? \d{1,2}, \d{4} \d{1,2}:?\d{2} ?[AP]M(?: - (.+))?$/;
-const TEXT_EXT_RE = /\.(html?|txt)$/i;
+const FOLDER_RE = /^(\d+)-(\d+)\s-\s(.+?)\s-\s([A-Z][a-z]{2,8}\.?\s\d{1,2},\s\d{4}\s\d{1,2}:?\d{2}\s?[AP]M)(?:\s-\s(.+))?$/;
+const TEXT_RE = /\.(html?|txt)$/i;
 
-// "id-id - Student Name - date[ - file]" → { student, file }; null if the
-// entry isn't named that way (the zip's own index.html, stray files).
-export function parseEntryName(name) {
-  const m = ENTRY_RE.exec(name);
-  return m ? { student: m[1].trim(), file: m[2] ?? null } : null;
+// Names and words that a student chose, fit to print: on one line, without anything
+// that could steer a terminal.
+export const plain = (text) => text.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+
+// → { submissions, others }
+//   submissions  [{ id, student, date, text, files }], `files` being the names of
+//                what isn't text. id and student are null for a text file that says
+//                nothing about who submitted it
+//   others       what the zip or folder has besides, by name
+export function readSubmissions(path) {
+  const found = new Map();
+  const others = [];
+  for (const { parts, read } of filesOf(path)) {
+    const leaf = parts.at(-1);
+    const isText = TEXT_RE.test(leaf);
+    const folder = parts.map((part) => FOLDER_RE.exec(part)).find(Boolean);
+    if (!folder) {
+      if (isText && parts.length === 1) found.set(path, { id: null, student: null, date: null, text: read(), files: [] });
+      else if (!/^index\.html?$/i.test(leaf)) others.push(plain(leaf)); // the course site's own list
+      continue;
+    }
+    const [name, id, number, student, date, rest] = folder;
+    const key = `${id}-${number} ${date}`;
+    // "Mar 9, 2027 545 PM", since a folder's name can't have a colon in it.
+    const when = date.replace(/\s(\d{1,2}):?(\d{2})\s?([AP]M)$/, ', $1:$2 $3');
+    if (!found.has(key)) found.set(key, { id, student: plain(student), date: when, text: '', files: [] });
+    const submission = found.get(key);
+    if (isText) submission.text += `${read()}\n`;
+    else submission.files.push(plain(name === leaf && rest ? rest : leaf));
+  }
+  if (!found.size) {
+    throw new Problem(`${path} has no submissions in it. Their folders are named like "20417-88210 - Jordan Rivera - Mar 9, 2027 545 PM".`);
+  }
+  return { submissions: [...found.values()], others };
 }
 
-// HTML → text with the line breaks a pasted log needs (one record per line).
-export function htmlToText(html) {
+// → [{ parts, read }] for a zip, a folder or one file. `parts` are the names on the
+// way to a file, starting with `path`'s own, and read() gives its text.
+function filesOf(path) {
+  const file = (parts, bytes) => ({ parts, read: () => (/\.html?$/i.test(parts.at(-1)) ? htmlToText(decode(bytes())) : decode(bytes())) });
+  const stat = statSync(path, { throwIfNoEntry: false });
+  if (!stat) throw new Problem(`There is no file ${path}.`);
+  if (stat.isDirectory()) {
+    return readdirSync(path, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile() && !f.name.startsWith('.'))
+      .map((f) => join(f.parentPath, f.name))
+      .map((full) => file([basename(path), ...relative(path, full).split(sep)], () => readFileSync(full)));
+  }
+  if (/\.zip$/i.test(path)) return unzip(path).map(({ name, bytes }) => file([basename(path), ...name.split('/')], bytes));
+  if (TEXT_RE.test(path)) return [file([basename(path)], () => readFileSync(path))];
+  throw new Problem(`${path} is neither a zip, nor a folder, nor a text file (.txt or .html).`);
+}
+
+// The files in a zip as [{ name, bytes }], where bytes() unpacks one. Read here,
+// because the Mac's own unzip stops at the first name with an accent in it.
+function unzip(path) {
+  const zip = readFileSync(path);
+  const damaged = new Problem(`${path} is not a complete zip file. Download it again, or unzip it and give the folder instead.`);
+  const files = [];
+  try {
+    const end = zip.lastIndexOf('PK\x05\x06', undefined, 'latin1');
+    if (end < 0) throw damaged;
+    let at = zip.readUInt32LE(end + 16);
+    for (let n = zip.readUInt16LE(end + 10); n > 0; n -= 1) {
+      if (zip.readUInt32LE(at) !== 0x02014b50) throw damaged;
+      const [flags, method] = [zip.readUInt16LE(at + 8), zip.readUInt16LE(at + 10)];
+      const crc = zip.readUInt32LE(at + 16);
+      const [nameLength, extraLength, commentLength] = [28, 30, 32].map((i) => zip.readUInt16LE(at + i));
+      const name = decode(zip.subarray(at + 46, at + 46 + nameLength), fromDos);
+      const extra = zip.subarray(at + 46 + nameLength, at + 46 + nameLength + extraLength);
+      const [size, packed, start] = bigNumbers(extra, [zip.readUInt32LE(at + 24), zip.readUInt32LE(at + 20), zip.readUInt32LE(at + 42)]);
+      if (!name.endsWith('/') && !/^__MACOSX\/|(^|\/)\./.test(name)) files.push({ name, bytes: () => unpack({ name, flags, method, crc, size, packed, start }) });
+      at += 46 + nameLength + extraLength + commentLength;
+    }
+  } catch {
+    throw damaged;
+  }
+  return files;
+
+  function unpack({ name, flags, method, crc, size, packed, start }) {
+    if (flags & 1) throw new Problem(`${path} is locked with a password. Unzip it and give the folder instead.`);
+    try {
+      const data = start + 30 + zip.readUInt16LE(start + 26) + zip.readUInt16LE(start + 28);
+      const raw = zip.subarray(data, data + packed);
+      const bytes = method === 0 ? raw : inflateRawSync(raw, { maxOutputLength: Math.max(size, 1) });
+      if (crc32(bytes) === crc) return bytes;
+    } catch { /* the same as a wrong checksum */ }
+    throw new Problem(`${name} in ${path} can't be unpacked. Download the zip again, or unzip it and give the folder instead.`);
+  }
+}
+
+// Numbers too big for their place in a zip's directory, or not known when it was
+// started, are in the entry's extra data: only those, in the same order.
+function bigNumbers(extra, numbers) {
+  for (let at = 0; at + 4 <= extra.length; at += 4 + extra.readUInt16LE(at + 2)) {
+    if (extra.readUInt16LE(at) !== 1) continue;
+    let next = at + 4;
+    return numbers.map((n) => {
+      if (n !== 0xffffffff) return n;
+      next += 8;
+      return Number(extra.readBigUInt64LE(next - 8));
+    });
+  }
+  return numbers;
+}
+
+// Text is in UTF-8 nearly always, or else in what Windows used before it. For names
+// in a zip that is what DOS used.
+export function decode(bytes, older = (b) => new TextDecoder('windows-1252').decode(b)) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return older(bytes);
+  }
+}
+
+const DOS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
+const fromDos = (bytes) => Array.from(bytes, (b) => (b < 128 ? String.fromCharCode(b) : DOS[b - 128])).join('');
+
+// HTML as text, with a line break wherever a browser would start a new line. Pictures
+// leave a mark, since a screenshot may be all there is.
+function htmlToText(html) {
   const $ = cheerio.load(html);
   $('script, style, head').remove();
   $('br').replaceWith('\n');
-  $('p, div, li, tr, pre, h1, h2, h3, h4, h5, h6').each((_, el) => { $(el).append('\n'); });
-  return $.root().text().replace(/ /g, ' ');
-}
-
-function walk(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    return statSync(p).isDirectory() ? walk(p) : [p];
-  });
-}
-
-// → [{ student: string|null, text: string, attachments: string[] }]
-// One item per submission (zip) or one for the whole file (plain text).
-export function readSubmissions(path) {
-  if (!/\.zip$/i.test(path)) return [{ student: null, text: readFileSync(path, 'utf8'), attachments: [] }];
-
-  // Every entry is listed, but only the text ones are extracted: attachments
-  // are reported by name, and their file names (screenshots especially) can
-  // carry bytes the file system refuses.
-  const entries = execFileSync('unzip', ['-Z1', path], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    .split('\n').filter((e) => e && !e.endsWith('/'));
-  const bySubmission = new Map(); // entry name → item
-  const itemFor = (parts) => {
-    // The student is in whichever path part carries the "id-id - name - date" shape.
-    const key = parts.find((p) => parseEntryName(p));
-    if (!key) return null;
-    const hit = parseEntryName(key);
-    if (!bySubmission.has(key)) bySubmission.set(key, { student: hit.student, text: '', attachments: [] });
-    return { item: bySubmission.get(key), leaf: hit.file ?? parts[parts.length - 1] };
-  };
-  for (const entry of entries) {
-    const found = itemFor(entry.split('/'));
-    if (found && !TEXT_EXT_RE.test(found.leaf)) found.item.attachments.push(found.leaf);
-  }
-
-  const dir = mkdtempSync(join(tmpdir(), 'pal-subs-'));
-  try {
-    try {
-      execFileSync('unzip', ['-qq', '-o', '-C', path, '*.html', '*.htm', '*.txt', '-d', dir], { stdio: 'pipe' });
-    } catch (err) {
-      // 11 = nothing matched (a zip of attachments only). Anything else is real.
-      if (err.status !== 11) throw new Error(`unzip failed on ${path}: ${String(err.stderr).trim().split('\n')[0]}`);
-    }
-    for (const file of walk(dir)) {
-      const found = itemFor(relative(dir, file).split(sep));
-      if (!found) continue;
-      const raw = readFileSync(file, 'utf8');
-      found.item.text += `\n${/\.html?$/i.test(found.leaf) ? htmlToText(raw) : raw}\n`;
-    }
-    return [...bySubmission.values()];
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-// Loose "is this the same person" for a typed NAME against the LMS's name:
-// same words in any order, ignoring case, accents and punctuation, and
-// allowing one side to carry extra words (middle name, second surname).
-export function sameStudent(a, b) {
-  const words = (s) => new Set(String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
-  const [x, y] = [words(a), words(b)];
-  if (x.size === 0 || y.size === 0) return false;
-  const [small, big] = x.size <= y.size ? [x, y] : [y, x];
-  return [...small].every((w) => big.has(w));
+  $('img').replaceWith(' [picture] ');
+  $('td, th').append(' ');
+  $('p, div, li, tr, pre, h1, h2, h3, h4, h5, h6').append('\n');
+  return $.root().text();
 }
