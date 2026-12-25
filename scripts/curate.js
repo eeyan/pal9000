@@ -6,15 +6,16 @@
 // Reads:  content/questions/week-NN.candidates.yaml + the decisions JSON
 //         { week, decisions: { "wNN-cNN": { status, reason?, note? } } }
 // Writes: the same candidates file — status becomes accepted | edited |
-//         "rejected: <reason>" ("rejected: unspecified" when no reason was given), and `note` carries the curator's guidance for a
-//         better version (kept on the question so an edit pass can act on it).
+//         "rejected: <reason>" ("rejected: unspecified" when no reason was given),
+//         and `note` carries the curator's guidance for a better version (kept on
+//         the question so an edit pass can act on it).
 //         Questions with no decision stay `candidate`.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as yaml from 'js-yaml';
+import { REJECT_REASONS } from '../src/lib/candidates.js';
 
-const REJECT_REASONS = ['hallucination', 'leakage', 'trivia', 'ambiguous', 'duplicate'];
 const NO_REASON = 'unspecified';
 
 function die(msg) {
@@ -51,7 +52,7 @@ for (const [id, d] of Object.entries(decisions)) {
   const q = byId.get(id);
   if (!q) { unknown.push(id); continue; }
   if (d.status === 'rejected') {
-    // The reason is optional on the review page; a reject without one is still a reject.
+    // The review page always gives a reason. A second reviewer's file may not.
     const reason = d.reason == null || d.reason === '' ? NO_REASON : d.reason;
     if (reason !== NO_REASON && !REJECT_REASONS.includes(reason)) die(`${id}: unknown reject reason "${reason}" (use one of ${REJECT_REASONS.join('|')}, or leave it out).`);
     q.status = `rejected: ${reason}`;
@@ -77,8 +78,9 @@ if (remaining.length) {
   console.log(`Re-run node scripts/review.js ${week} to pick up where you left off.`);
 } else {
   const editedTotal = (doc.questions ?? []).filter((q) => q.status === 'edited').length;
+  const how = existsSync(join('content/questions', `week-${ww}.yaml`)) ? '--add' : '--title "…"';
   console.log('Every question is decided. Next:');
   if (editedTotal) console.log(`  1. Act on the notes of the ${editedTotal} "edited" question(s) in the candidates file.`);
-  console.log(`  ${editedTotal ? 2 : 1}. Move accepted/edited questions into content/questions/week-${ww}.yaml with sequential ids (w${ww}-q01…).`);
+  console.log(`  ${editedTotal ? 2 : 1}. node scripts/promote.js ${week} ${how}     (--ids to choose which ones, and their order)`);
   console.log(`  ${editedTotal ? 3 : 2}. node scripts/eval-log.js ${week}`);
 }

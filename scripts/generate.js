@@ -1,39 +1,35 @@
-// Groundwork generation CLI — over-generates candidate questions grounded in a
-// week's course materials, for human curation into content/questions/week-NN.yaml.
+// Writes a week's candidate questions from its course materials, for the
+// instructor to choose from.
 //
-// Usage:   node scripts/generate.js <week-number> [target-count] [--force]
-// Input:   content/sources/week-NN/  (.md/.txt read as text; .pdf sent natively;
-//          .vtt/.srt class transcripts (Zoom cloud recording → "audio transcript")
-//          are flattened to text and tagged as discussion sources — name them
-//          with the class date, e.g. class-2026-09-01.vtt, so citations carry it;
-//          .pptx not supported — export the deck to PDF first)
-// Output:  content/questions/week-NN.candidates.yaml (status: candidate on every
-//          question — curate by setting accepted / edited / rejected: <reason>,
-//          then run `node scripts/eval-log.js <week>` to log the batch)
+// Usage:   node scripts/generate.js <week-number> [how-many] [--force]     (20 if you don't say)
+// Input:   content/sources/week-NN/  .md and .txt are read as text, .pdf is sent as it is.
+//          .vtt and .srt are class transcripts (Zoom cloud recording → "audio
+//          transcript"): put the class date in the name, as in class-2026-09-01.vtt.
+//          .pptx doesn't work, so export the deck to PDF first.
+// Output:  content/questions/week-NN.candidates.yaml, with status: candidate on
+//          every question. What to do with it is printed at the end.
 //
-// Runs locally only (needs ANTHROPIC_API_KEY or an `ant auth login` profile).
-// Never wired into CI — see docs/SPEC.md.
+// Runs on the instructor's machine only (needs ANTHROPIC_API_KEY or an
+// `ant auth login` profile), never in CI. See docs/SPEC.md.
 //
-// Alternative path: generate in an interactive Claude Code session instead of
-// via the API (subscription-billed, no key). The session must write the same
-// candidates file shape this script does (see the `doc` object at the bottom)
-// so curation and scripts/eval-log.js work unchanged; set `model` to the
-// session model and keep `promptVersion` honest about which prompt was used.
+// The questions can also be written in a Claude Code session, which needs no key:
+// it follows SYSTEM below, and TRANSCRIPT_RULES when there is a transcript, and
+// scripts/build-candidates.js turns what it wrote into the same file.
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import * as yaml from 'js-yaml';
 import { TRANSCRIPT_FILE_RE, transcriptToText, dateFromFilename } from '../src/lib/transcript.js';
-import { buildCandidatesDoc, batchStats, formatStats } from '../src/lib/candidates.js';
+import { buildCandidatesDoc, describeBatch } from '../src/lib/candidates.js';
 
-const PROMPT_VERSION = 'gen-v4'; // v2 (2026-09-08): option parallelism + direct stems, from Week 1 curation findings
-// v3 (2026-09-11): name the source, spell out acronyms, real-claim distractors, proportional coverage — from Week 2 curation findings
-// v4 (2026-09-20): correct option mid-length (not shortest either), no stem-to-key echo, bare-term option sets, grounded feedback, honest cross-source framing, one item per keyed concept — from Week 3 curation findings
+// Goes up whenever SYSTEM or TRANSCRIPT_RULES changes: docs/EVAL-LOG.md compares
+// the versions by how many of their questions the instructor kept.
+const PROMPT_VERSION = 'gen-v5';
 // Not pinned: the model is a per-batch choice, recorded in the candidates file
 // and in EVAL-LOG next to promptVersion. Override with PAL_MODEL=<id>.
 const MODEL = process.env.PAL_MODEL ?? 'claude-fable-5-1';
-const MAX_TARGET = 40;
+const MAX_COUNT = 40;
 // Request-size guards: the API caps requests at 32 MB; leave headroom for
 // base64 overhead and prompt text. Token estimate is rough (chars/4 for text,
 // bytes/4 for PDFs post-base64) against the 1M context window.
@@ -48,12 +44,12 @@ function die(msg) {
 const args = process.argv.slice(2).filter((a) => a !== '--force');
 const force = process.argv.includes('--force');
 const week = Number(args[0]);
-const target = Number(args[1] ?? 10);
+const count = Number(args[1] ?? 20);
 if (!Number.isInteger(week) || week < 1) {
-  die('Usage: node scripts/generate.js <week-number> [target-count] [--force]');
+  die('Usage: node scripts/generate.js <week-number> [how-many] [--force]');
 }
-if (!Number.isInteger(target) || target < 1 || target > MAX_TARGET) {
-  die(`target-count must be an integer between 1 and ${MAX_TARGET} (got "${args[1]}").`);
+if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
+  die(`The number of questions must be between 1 and ${MAX_COUNT} (got "${args[1]}").`);
 }
 
 if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
@@ -67,7 +63,7 @@ const sourceDir = join('content/sources', `week-${ww}`);
 const outPath = join('content/questions', `week-${ww}.candidates.yaml`);
 
 if (existsSync(outPath) && !force) {
-  die(`${outPath} already exists — it may hold in-progress curation.\nRe-run with --force to overwrite, or finish curating and move accepted questions to week-${ww}.yaml first.`);
+  die(`${outPath} already exists and may hold decisions that aren't in the bank yet.\nPromote them first, or run this again with --force to overwrite the file.`);
 }
 if (!existsSync(sourceDir)) {
   die(`No source material at ${sourceDir}/ — drop this week's slides (as PDF), readings, and notes there first.`);
@@ -75,7 +71,7 @@ if (!existsSync(sourceDir)) {
 
 const sourceBlocks = [];
 const sourceNames = [];
-const transcriptNames = [];
+let hasTranscript = false;
 let payloadBytes = 0;
 let estTokens = 0;
 for (const file of readdirSync(sourceDir).sort()) {
@@ -91,7 +87,7 @@ for (const file of readdirSync(sourceDir).sort()) {
     const date = dateFromFilename(file);
     sourceBlocks.push({ type: 'text', text: `<source doc="${file}" kind="class-transcript"${date ? ` date="${date}"` : ''}>\n${text}\n</source>` });
     sourceNames.push(file);
-    transcriptNames.push(file);
+    hasTranscript = true;
     payloadBytes += text.length;
     estTokens += Math.ceil(text.length / 4);
   } else if (/\.pdf$/i.test(file)) {
@@ -118,63 +114,62 @@ if (estTokens > MAX_EST_TOKENS) {
   die(`Sources estimate ~${Math.round(estTokens / 1000)}k tokens — too close to the context window. Split the week into smaller runs.`);
 }
 
-const overGenerate = target * 3;
+const SYSTEM = `You write practice questions for CIS 9000 (IT Strategy), an MBA course at Baruch College. The students are working adults who practice on their phones, many of them in a second language. Their tests ask them to use the course's ideas on cases. The instructor reads every question you write and keeps only those that are worth a student's time.
 
-const SYSTEM = `You generate practice questions for PAL 9000, the study tool for CIS 9000 (IT Strategy, MBA-level, Baruch College). Students are part-time working adults; the exam is concept + case based.
+What to ask
+- Use only the materials provided, never outside knowledge, and leave out any document marked optional. Every question cites the document and the place it rests on. If you can't cite it, don't write it. Use your own words and never copy a sentence.
+- The answer is an idea, a decision or a diagnosis that a student can use on a case they have never seen. It is never a name, a date, a figure to remember, a code, a format, a place in a list, or who said something. The instructor rejects more questions for this than for all other reasons together.
+- One question for each idea. A second one on the same idea needs another source and asks something else.
+- Cover every source in proportion to its weight in the week, including the last part of a long deck.
+- Connect two sources where it comes naturally, such as a textbook framework used on the week's case. Cite both, and put the framework's own terms in the answers. If the framework doesn't really fit the case, keep the two apart.
+- About 70% are scenario-mcq (a short situation that calls for a decision or a diagnosis) and 30% definitional.
 
-Ground every question ONLY in the provided course materials — never in outside knowledge. Every question must cite the specific document and location (slide numbers, section heading, or page) it is grounded in. If you cannot cite it, do not write it. Never copy sentences from the materials verbatim — always paraphrase into original scenario prose.
+The question (stem)
+- Tell the situation first, then end with one direct question of at most 20 words. The page sets that last sentence in bold, so it has to make sense without the rest: say who or what it is about.
+- Ask "What should the COO change?" or "Which component is failing?", never "Which statement is true?" or "Which reasoning applies?".
+- Name the source in the situation: the book and its chapter, the article and its author, or the news event. Credit each claim to the person who makes it in the source.
+- About a named company or person, tell only what the source tells. An invented situation has a firm without a name, or starts with "Suppose".
+- If a term has several meanings, say whose meaning you are testing ("digital transformation as Chapter 1 defines it").
+- Give every fact a student needs to rule out each wrong answer, including the facts of a news story, and leave out the rest.
+- Don't define, paraphrase or hint at the right answer. None of its telling words may be in the question, unless a wrong answer has the word too.
+- Write plainly: common words, sentences under 25 words, no idioms. Spell out an abbreviation once: "enterprise resource planning (ERP)".
 
-Question quality rules (violations get rejected in curation — they count against your accept rate):
-- Scenario stems are context-rich mini-situations with a decision, mirroring case-based exam reasoning. Never "Which of the following is true?".
-- Never leak the answer into the stem (no acronym expansions in a stem asking for the acronym's meaning, no restating the correct option).
-- Each distractor encodes a real, nameable misconception; its feedback entry names that misconception. No filler distractors.
-- Correct-answer feedback teaches the underlying principle in 2-3 sentences.
-- Self-explanation prompts chain the tested concept to a second course concept.
-- Concept-level, not trivia. Vendor-neutral generic names unless the material itself teaches a named case.
-- Mix: roughly 70% scenario-mcq, 30% definitional.
+The four answers (options)
+- All four have the same grammatical form and about the same length. The right one is not the longest, the shortest, the only careful one or the only one that gives a reason.
+- Exactly one can be defended. Check the arithmetic. If the source gives several true reasons, ask for the one that this situation singles out.
+- Each wrong answer is a real claim or term with its own place in the materials. It tempts someone who half understood the idea, and it is wrong because of the idea, not because of a small detail.
+- No wrong answer is the opposite of the right one, is ruled out by the question itself, or says "none" or "nothing".
+- The right answer claims no more than the source does.
+- If the answers are the terms of a framework, give the terms alone. A definition next to each one would give the answer away.
 
-Option parallelism (the Week 1 batch failed this in 28 of 30 questions — students learn to pick the longest option):
-- All four options share one grammatical form and are close in length (within about 25% of each other). The correct option must be neither the longest nor the shortest of the four — aim for the middle (Week 3 overcorrected: shortest in 14 of 30, which is just a different tell). It must not be the only option carrying a "because…" or "since…" clause, and must not be the only one without one. Put the reasoning in the feedback, not in the correct option.
-- Distractors get the same fullness of wording as the correct option.
+The feedback
+- For the right answer, explain the principle in two or three sentences.
+- For a wrong answer, say which misunderstanding leads to it and why it doesn't fit here. "The source doesn't say this" is not an explanation.
+- Every number, name and order of events comes from the source, with the source's own caution ("more than $1,200", not "$1,200"). Never give a cause that the source doesn't give.
 
-Stems ask a direct question:
-- The stem ends in a question whose answer is a decision or a diagnosis: "Which component is undermining the system?", "What should the COO change?", "Which term describes this?". Never "Which reasoning best matches/applies…" and never an option set of yes/no verdicts with reasons attached — those were rejected as ambiguous.
-- One situation, one decision. If a stem needs two projects and a reversal, split it.
+The reflection question (selfExplainPrompt)
+- One or two sentences that connect the idea to a second concept of the course. Name that concept and the reading it comes from.
 
-Name what you are testing (the Week 2 batch lost 8 of 30 to this in curation):
-- Say which source the question draws on, in the stem: the book title and chapter ("Chapter 1 of The Adventures of an IT Leader"), the article and author ("Carr's 'IT Doesn't Matter'", "Andreessen's 'Why Software Is Eating the World'"), or the news event by name. Never "the chapter", "the essay", "a report", "the reading".
-- Spell out every acronym the first time it appears in a stem or option set ("enterprise resource planning (ERP)", "customer relationship management (CRM)"). Never build an option set out of bare acronyms.
-- When the source teaches a named case, use the names (Borders and Amazon, American Hospital Supply); do not anonymize them into "a bookstore chain".
-- Distractors are real claims or terms from the source that do not fit the scenario, not negations or inversions of the correct claim. If knowing the direction of the author's thesis is enough to answer, rewrite the distractors. Test: if a distractor's feedback would read "the source says the opposite", it is a reversal — replace it with something the source does say that fails to answer this question. Never invent events for a named case (an acquisition offer, an expansion, an outsourcing deal the source never mentions).
+Later terms use these questions again
+- No week numbers, class dates or slide numbers, no "in class", "recently" or "this week", and nothing about the instructor or the students.
+- Never refer to an answer, or to the choices in a case, by letter or by position. The page mixes the answers.
+- dated is null, unless the question depends on a current event, on this term's syllabus or on one edition of something that changes. Then it says on what, in one short sentence.
 
-Do not let the wording answer the question (Week 3 needed fixes on 9 of 30 for this, all invisible to lint):
-- No stem-to-key echo. The distinctive word of the correct option, or an obvious cue for it, must not appear in the stem: a stem about warehouses and shipped discs keyed to "logistics", "new carriers" keyed to "new entrants", "what the firm actually pays" keyed to "the sum actually disbursed". Describe the situation in neutral terms and let the concept do the work.
-- When the options are the terms or cells of a framework, give the bare terms ("A reward strategy"), never each term followed by its definition — self-defining options let the scenario be matched to the definition without knowing the framework. Never build an option set where the answer is the largest number shown.
-- The stem's closing question must be answerable, grammatically, by every option.
-- One defensible answer. If the source gives several true reasons for a decision, ask about the one the scenario isolates. Check that the symptom in the scenario points to the keyed concept and not to a neighboring one, and that the scenario's own arithmetic supports the key (rising volume at flat margins is rising profit, not zero appropriation).
+Where it comes from
+- sourceLoc is the exact place (pages, slide numbers or a heading), for the instructor. With two sources, give both places.
+- sourceLabel is what students see, written as on a reading list: 'The Adventures of an IT Leader, chapter 6', 'Ross and Weill, "Six IT Decisions Your IT People Shouldn't Make" (Harvard Business Review, 2002)' or 'Class slides for textbook chapter 7 (Piccoli and Pigni)'. No file names. Put a semicolon between two sources.`;
 
-Feedback is held to the same grounding as the stem (Week 3: eight feedback lines said things the sources do not):
-- Every number, name, day and sequence of events in feedback must be in the source. Keep the source's hedges ("more than $1,200", not "$1,200").
-- Never assert a causal link the source does not make ("precisely because…") — two items appearing in the same exhibit is not a reason.
-- Each distractor's feedback answers that distractor's claim, not its mirror image, and does not describe what "the slides say" unless the slide says it.
-
-One item per keyed concept: two questions with the same key and the same distractor set are duplicates even when one is a scenario and one is a case. A second item on a concept must come at it from a different source and ask a different question.
-
-Cover the material in proportion (Week 2 put five items on one article and one on the second half of the slide deck): spread candidates across every source roughly by its weight in the week, and across the whole slide deck including its later sections, before adding a second item on any one idea.
-
-Connect sources when it is natural (the curator's favorite Week 1 item did this): apply a textbook framework to the week's reading or news item, or map a reading's advice onto a textbook concept. Cite both locations in sourceLoc. A cross-source item must use the second source's concept in its key or options — never write "Using Chapter N" in a stem whose options contain no Chapter N concept. Never force it: if a framework's dimensions do not honestly apply to the case (a flat-fee subscription has no obvious "repurchase frequency"), leave the case and the framework in separate questions.`;
-
-// Class recordings are a different kind of source: what was actually said,
-// including improvised examples and student questions. Worth mining, with
-// guardrails — no logistics, no people.
+// A question that rests only on what was said in class can't be checked by the
+// next class, or by anyone who wasn't there.
 const TRANSCRIPT_RULES = `
 
-Sources marked kind="class-transcript" are automatic transcripts of the class session (the date attribute is the class date). For these:
-- Treat them as the record of what was actually discussed — improvised examples, analogies, and student questions are the most valuable material, because the exam draws on them.
-- Ignore logistics, small talk, technical difficulties, and anything about grading or the course itself.
-- Never name, quote, or describe any student. Refer to contributions only as "a student asked/suggested"; never reproduce a student's words.
-- Transcripts contain recognition errors — when a term is garbled, prefer the spelling used in the slides or readings, and skip a passage you cannot confidently interpret.
-- For a question grounded mainly in a transcript, set sourceDoc to the transcript file and sourceLoc to "class discussion <date>" (use the transcript's date attribute; add the topic in a few words). About a third of the batch may come from the transcript; the rest from the slides and readings.`;
+Sources marked kind="class-transcript" are automatic transcripts of class sessions. The date attribute is the date of the class.
+- They show what the class spent its time on: write more of the questions about those ideas.
+- The right answer still rests on a slide or a reading, and sourceDoc is that document. Leave out what was only said in class.
+- An example from class may become the situation. Tell it without saying that it came from class, and add "example from class <date>" to sourceLoc.
+- Never name, quote or describe a student, and never use a story that a student told.
+- Ignore logistics, grading and small talk.
+- Automatic transcripts have mistakes. Spell terms as the slides and readings do, and skip what you can't make out.`;
 
 const SCHEMA = {
   type: 'object',
@@ -186,7 +181,7 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['type', 'stem', 'options', 'answer', 'feedbackCorrect', 'distractorFeedback', 'selfExplainPrompt', 'sourceDoc', 'sourceLoc'],
+        required: ['type', 'stem', 'options', 'answer', 'feedbackCorrect', 'distractorFeedback', 'selfExplainPrompt', 'sourceDoc', 'sourceLoc', 'sourceLabel', 'dated'],
         properties: {
           type: { type: 'string', enum: ['scenario-mcq', 'definitional'] },
           stem: { type: 'string' },
@@ -213,6 +208,8 @@ const SCHEMA = {
           selfExplainPrompt: { anyOf: [{ type: 'string' }, { type: 'null' }] },
           sourceDoc: { type: 'string' },
           sourceLoc: { type: 'string' },
+          sourceLabel: { type: 'string' },
+          dated: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         },
       },
     },
@@ -224,13 +221,13 @@ const SCHEMA = {
 
 const client = new Anthropic();
 
-console.log(`Generating ${overGenerate} candidates for week ${week} from: ${sourceNames.join(', ')} (~${Math.round(estTokens / 1000)}k input tokens est.)${transcriptNames.length ? `\n  class transcript${transcriptNames.length === 1 ? '' : 's'}: ${transcriptNames.join(', ')} — questions from these cite "class discussion <date>"` : ''}`);
+console.log(`Asking for ${count} candidates for week ${week} from: ${sourceNames.join(', ')} (about ${Math.round(estTokens / 1000)}k input tokens)`);
 
 const stream = client.messages.stream({
   model: MODEL,
   max_tokens: 64000,
   thinking: { type: 'adaptive' },
-  system: SYSTEM + (transcriptNames.length ? TRANSCRIPT_RULES : ''),
+  system: SYSTEM + (hasTranscript ? TRANSCRIPT_RULES : ''),
   output_config: { format: { type: 'json_schema', schema: SCHEMA } },
   messages: [
     {
@@ -239,7 +236,7 @@ const stream = client.messages.stream({
         ...sourceBlocks,
         {
           type: 'text',
-          text: `Generate exactly ${overGenerate} candidate questions for week ${week} from these materials. The curated target is ${target}, so cover the material broadly rather than clustering on one topic. sourceDoc must be one of: ${sourceNames.join(', ')}.`,
+          text: `Write exactly ${count} questions for week ${week} from these materials. sourceDoc must be one of: ${sourceNames.join(', ')}.`,
         },
       ],
     },
@@ -249,35 +246,17 @@ const stream = client.messages.stream({
 const message = await stream.finalMessage();
 
 if (message.stop_reason === 'refusal') {
-  die('Generation refused by the model — check the source material and retry.');
+  die('The model refused to write these questions. Check the source material and try again.');
 }
 if (message.stop_reason === 'max_tokens') {
-  die(`Hit max_tokens — output is truncated and unusable. Lower the target (currently ${target} → ${overGenerate} candidates) or split the sources across runs.`);
+  die(`The answer was cut off and can't be used. Ask for fewer than ${count} questions, or split the sources across runs.`);
+}
+if (message.stop_reason !== 'end_turn') {
+  die(`The model stopped before it was done (${message.stop_reason}), so its answer can't be used. Try again.`);
 }
 
-const textBlock = message.content.find((b) => b.type === 'text');
-if (!textBlock) {
-  die('No text block in the response — nothing to parse. Inspect the run and retry.');
-}
-
-let questions;
-try {
-  ({ questions } = JSON.parse(textBlock.text));
-} catch (err) {
-  die(`Response was not valid JSON (${err.message}) — inspect the run and retry.`);
-}
-
-const { doc, malformed } = buildCandidatesDoc({ week, questions, promptVersion: PROMPT_VERSION, model: MODEL, sourceNames });
-const stats = batchStats(doc.questions);
+const { questions } = JSON.parse(message.content.find((b) => b.type === 'text').text);
+const doc = buildCandidatesDoc({ week, questions, promptVersion: PROMPT_VERSION, model: MODEL, sourceNames });
 writeFileSync(outPath, yaml.dump(doc, { lineWidth: 100 }));
-console.log(`Wrote ${questions.length} candidates to ${outPath}${malformed ? ` (${malformed} pre-marked "rejected: malformed")` : ''}`);
 console.log(`Output tokens used: ${message.usage.output_tokens}`);
-console.log(formatStats(stats));
-if (stats.longestCorrect > questions.length / 3) {
-  console.warn(`Warning: the correct option is the longest option in ${stats.longestCorrect}/${questions.length} candidates — expect a length-balancing edit pass (chance level is ~25%).`);
-}
-if (stats.shortestCorrect > questions.length / 3) {
-  console.warn(`Warning: the correct option is the shortest option in ${stats.shortestCorrect}/${questions.length} candidates — the longest-option rule has been overcorrected into a different tell (chance level is ~25%).`);
-}
-console.log('Curate: set status to accepted / edited / "rejected: <reason>" (hallucination|leakage|trivia|ambiguous|duplicate),');
-console.log(`move accepted questions into content/questions/week-${ww}.yaml with sequential ids, then run: node scripts/eval-log.js ${week}`);
+console.log(describeBatch(doc, outPath));

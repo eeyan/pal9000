@@ -7,14 +7,17 @@
 // Usage:  node scripts/review.js <week-number>
 // Reads:  content/questions/week-NN.candidates.yaml
 // Writes: content/questions/week-NN.review.html (gitignored; regenerate freely)
+// Stops when the lint finds an error: that is fixed before anybody reads the batch.
 //
-// Keys on the page: ↓/↑ or J/K move · A accept · E edit · R reject · 1–5 reject
-// reason · N focus the guidance note · ⌘/Ctrl+Enter next · Esc leave the note.
+// Keys on the page: ↓/↑ or J/K move · A accept · E edit · R reject as trivia ·
+// 1–5 reject for another reason · N focus the guidance note · ⌘/Ctrl+Enter next ·
+// Esc leave the note.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as yaml from 'js-yaml';
-import { lintCandidate, batchStats, formatStats } from '../src/lib/candidates.js';
+import { lintQuestion } from '../src/lib/bank-lint.js';
+import { REJECT_REASONS, batchStats, formatStats, lintLines } from '../src/lib/candidates.js';
 
 const week = Number(process.argv[2]);
 if (!Number.isInteger(week) || week < 1) {
@@ -32,25 +35,29 @@ if (!existsSync(candidatesPath)) {
 }
 
 const doc = yaml.load(readFileSync(candidatesPath, 'utf8'));
-const questions = (doc.questions ?? []).map((q) => ({
+// A malformed one is already rejected and counted, so nobody has to read it.
+const candidates = (doc.questions ?? []).filter((q) => q.status !== 'rejected: malformed');
+const errors = lintLines(candidates, 'errors');
+if (errors.length) {
+  console.error(`Fix these in ${candidatesPath} before the review:\n${errors.join('\n')}`);
+  process.exit(1);
+}
+const questions = candidates.map((q) => ({
   id: q.id,
   type: q.type,
   status: q.status,
   note: q.note ?? '',
-  rejectNote: q.rejectNote ?? '',
   stem: q.stem,
   options: q.options,
   answer: q.answer,
   feedback: q.feedback,
   selfExplainPrompt: q.selfExplainPrompt ?? '',
   source: q.source,
-  // Style warnings (longest correct option, bare acronyms, unnamed source,
-  // verbatim spans…) — the checks Week 2 ran by hand after promotion.
-  lint: lintCandidate(q),
+  check: q.check ?? '',
+  dated: q.dated ?? '',
+  warnings: lintQuestion(q).warnings,
 }));
-const stats = formatStats(batchStats(doc.questions ?? []));
-
-const REJECT_REASONS = ['hallucination', 'leakage', 'trivia', 'ambiguous', 'duplicate'];
+const stats = formatStats(batchStats(candidates));
 
 // Embedded as JSON, not interpolated into markup — the page renders everything
 // through textContent, so question text can contain anything.
@@ -132,10 +139,9 @@ const html = `<!doctype html>
   .se { margin: 16px 0; padding: 12px 14px; background: var(--blue-soft); border-radius: 8px; }
   .se b { display: block; font-size: 13px; color: var(--muted); }
   .cite { color: var(--muted); font-size: 13px; margin: 8px 0 20px; }
-  .prior { color: var(--red); font-size: 13px; margin-bottom: 10px; }
-  .lint { margin: 0 0 12px; padding: 8px 12px; background: var(--amber-soft); border-left: 3px solid var(--amber); border-radius: 6px; font-size: 13px; }
-  .lint b { display: block; color: var(--muted); font-weight: 600; }
-  .lint ul { margin: 4px 0 0; padding-left: 18px; }
+  .look { margin: 0 0 12px; padding: 8px 12px; background: var(--amber-soft); border-left: 3px solid var(--amber); border-radius: 6px; font-size: 13px; }
+  .look b { display: block; color: var(--muted); font-weight: 600; }
+  .look ul { margin: 4px 0 0; padding-left: 18px; }
   nav li .warn { color: var(--amber); font-weight: 700; font-size: 11px; margin-left: 4px; }
   header .stats { font-size: 12px; color: var(--muted); width: 100%; }
 
@@ -184,15 +190,20 @@ const html = `<!doctype html>
   const KEY = 'pal9000.review.w' + String(data.week).padStart(2, '0');
   const STATUSES = ['accepted', 'edited', 'rejected'];
 
-  // Decisions: { id: { status, reason, note } }. Pre-seed from statuses already
-  // in the file so a re-generated page after a partial curate.js pass is honest.
+  // Decisions: { id: { about, status, reason, note } }. The ids start again with
+  // every batch, so a decision only counts for the question it was made about.
+  // Pre-seed from statuses already in the file so a re-generated page after a
+  // partial curate.js pass is honest.
   let decisions = {};
+  const about = (q) => q.stem.trim().slice(0, 100);
+  const decide = (q, change) => { decisions[q.id] = { ...decisions[q.id], ...change, about: about(q) }; };
   try { decisions = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { decisions = {}; }
   for (const q of data.questions) {
-    if (decisions[q.id]) continue;
+    if (decisions[q.id] && decisions[q.id].about === about(q)) continue;
+    delete decisions[q.id];
     const m = /^rejected:\\s*(.+)$/.exec(q.status || '');
-    if (q.status === 'accepted' || q.status === 'edited') decisions[q.id] = { status: q.status, note: q.note || '' };
-    else if (m) decisions[q.id] = { status: 'rejected', ...(data.reasons.includes(m[1]) ? { reason: m[1] } : {}), note: q.note || '' };
+    if (q.status === 'accepted' || q.status === 'edited') decide(q, { status: q.status, note: q.note });
+    else if (m) decide(q, { status: 'rejected', ...(data.reasons.includes(m[1]) ? { reason: m[1] } : {}), note: q.note });
   }
   let idx = Math.max(0, data.questions.findIndex((q) => !decisions[q.id]));
 
@@ -200,13 +211,11 @@ const html = `<!doctype html>
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(decisions)); } catch {} };
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1600); };
-  // A reject counts as soon as R is pressed; the reason is optional (curate.js
-  // records a reasonless reject as "rejected: unspecified").
   const decided = (q) => decisions[q.id] && decisions[q.id].status;
 
   $('model').textContent = [data.promptVersion, data.model].filter(Boolean).join(' · ');
-  const warned = data.questions.filter((q) => q.lint && q.lint.length).length;
-  $('stats').textContent = data.stats + (warned ? ' · lint warnings on ' + warned : ' · no lint warnings');
+  const warned = data.questions.filter((q) => q.warnings.length).length;
+  $('stats').textContent = data.stats + ' · ' + warned + ' worth a second look';
 
   function renderHeader() {
     const n = data.questions.length;
@@ -227,7 +236,7 @@ const html = `<!doctype html>
       const d = decisions[q.id];
       const li = el('li', (decided(q) ? d.status : '') + (i === idx ? ' current' : '') + (onlyOpen && decided(q) && i !== idx ? ' hidden' : ''));
       const short = el('span', 'short', q.stem.trim());
-      if (q.lint && q.lint.length) short.prepend(el('span', 'warn', '⚠' + q.lint.length + ' '));
+      if (q.warnings.length) short.prepend(el('span', 'warn', '⚠' + q.warnings.length + ' '));
       li.append(el('span', 'dot'), el('span', 'id', q.id), short);
       li.addEventListener('click', () => go(i));
       list.append(li);
@@ -247,10 +256,10 @@ const html = `<!doctype html>
     const meta = el('div', 'meta');
     meta.append(el('span', 'id', q.id), el('span', 'pill', q.type), el('span', null, (idx + 1) + ' of ' + data.questions.length));
     card.append(meta);
-    if (q.rejectNote) card.append(el('div', 'prior', 'Pre-marked malformed by the generator: ' + q.rejectNote));
-    if (q.lint && q.lint.length) {
-      const box = el('div', 'lint'); box.append(el('b', null, 'Lint'));
-      const ul = el('ul'); for (const w of q.lint) ul.append(el('li', null, w)); box.append(ul); card.append(box);
+    const look = [...(q.check ? ['To check before it can be used: ' + q.check] : []), ...(q.dated ? ['Goes out of date. ' + q.dated] : []), ...q.warnings];
+    if (look.length) {
+      const box = el('div', 'look'); box.append(el('b', null, 'Worth a second look'));
+      const ul = el('ul'); for (const w of look) ul.append(el('li', null, w)); box.append(ul); card.append(box);
     }
     card.append(el('p', 'stem', q.stem.trim()));
 
@@ -268,9 +277,9 @@ const html = `<!doctype html>
       const f = el('div', 'fb'); f.append(el('b', null, 'Feedback · ' + o.key), el('span', null, (q.feedback[o.key] || '(missing)').trim())); card.append(f);
     }
     if (q.selfExplainPrompt) { const se = el('div', 'se'); se.append(el('b', null, 'Self-explain prompt'), el('span', null, q.selfExplainPrompt.trim())); card.append(se); }
-    card.append(el('div', 'cite', 'Source: ' + (q.source ? q.source.doc + ' — ' + q.source.loc : '(none)')));
+    card.append(el('div', 'cite', 'Source: ' + q.source.label + ' (' + q.source.doc + ', ' + q.source.loc + ')'));
 
-    const decide = el('div', 'decide');
+    const panel = el('div', 'decide');
     const row1 = el('div', 'row');
     for (const s of STATUSES) {
       const b = el('button', 'st ' + s + (d.status === s ? ' on' : ''), { accepted: 'A · Accept', edited: 'E · Edit', rejected: 'R · Reject' }[s]);
@@ -285,16 +294,16 @@ const html = `<!doctype html>
       reasons.append(b);
     });
     row1.append(reasons);
-    decide.append(row1);
+    panel.append(row1);
 
     const ta = el('textarea');
     ta.id = 'note';
     ta.placeholder = 'N · Guidance for a better version — what to change, what the question should test instead, a sharper scenario, a distractor to swap…';
     ta.value = d.note || '';
-    ta.addEventListener('input', () => { decisions[q.id] = { ...(decisions[q.id] || {}), note: ta.value }; save(); });
-    decide.append(ta);
-    decide.append(el('div', 'hint', 'Keys: ↓/↑ or J/K move · A accept · E edit · R reject · 1–5 reason (optional) · N note · ⌘/Ctrl+Enter next · Esc leave note'));
-    host.append(decide);
+    ta.addEventListener('input', () => { decide(q, { note: ta.value }); save(); });
+    panel.append(ta);
+    panel.append(el('div', 'hint', 'Keys: ↓/↑ or J/K move · A accept · E edit · R reject as trivia · 1–5 reject for another reason · N note · ⌘/Ctrl+Enter next · Esc leave note'));
+    host.append(panel);
     card.scrollTop = 0;
   }
 
@@ -305,17 +314,17 @@ const html = `<!doctype html>
 
   function setStatus(s) {
     const q = data.questions[idx];
-    decisions[q.id] = { ...(decisions[q.id] || {}), status: s };
-    if (s !== 'rejected') delete decisions[q.id].reason;
+    // Trivia is by far the most common reason. The focus stays on the page, so
+    // that 1–5 can still give another one.
+    decide(q, { status: s, reason: s === 'rejected' ? (decisions[q.id] || {}).reason || 'trivia' : undefined });
     save();
     render();
     if (s === 'accepted') nextOpen();
     else if (s === 'edited') $('note').focus();
-    // rejected: already recorded; focus stays on the page so 1–5 can add a reason (setReason then focuses the note)
   }
   function setReason(r) {
     const q = data.questions[idx];
-    decisions[q.id] = { ...(decisions[q.id] || {}), status: 'rejected', reason: r };
+    decide(q, { status: 'rejected', reason: r });
     save(); render(); $('note').focus();
   }
 

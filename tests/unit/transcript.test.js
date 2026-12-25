@@ -17,7 +17,7 @@ Ian Anderson: The distinction matters because strategy lives in the S, not the T
 
 4
 00:00:11.000 --> 00:00:15.000
-Student A: So is an ERP an information system or IT?
+Maria Will: So is an ERP an information system or IT?
 
 NOTE
 This is a Zoom note block
@@ -25,7 +25,7 @@ that spans lines
 
 5
 00:00:15.000 --> 00:00:20.000
-Ian Anderson: Both — and that's exactly the point.
+Ian Anderson: Both, Maria, and that's exactly the point. Will this hold for a CRM? It will.
 `;
 
 const SRT = `1
@@ -46,19 +46,35 @@ describe('transcriptToText', () => {
     const out = transcriptToText(ZOOM_VTT);
     expect(out).not.toMatch(/WEBVTT|-->|^\d+$|Zoom note/m);
     expect(out.split('\n\n')).toEqual([
-      "Ian Anderson: Welcome back. Today we're talking about IS versus IT. The distinction matters because strategy lives in the S, not the T.",
-      'Student A: So is an ERP an information system or IT?',
-      "Ian Anderson: Both — and that's exactly the point.",
+      "Instructor: Welcome back. Today we're talking about IS versus IT. The distinction matters because strategy lives in the S, not the T.",
+      'Student 1: So is an ERP an information system or IT?',
+      "Instructor: Both, Student 1, and that's exactly the point. Will this hold for a CRM? It will.",
     ]);
   });
 
   it('handles SRT timing commas, <v> speaker tags, inline tags, and CRLF', () => {
     const out = transcriptToText(SRT.replace(/\n/g, '\r\n'));
     expect(out.split('\n\n')).toEqual([
-      'Ian Anderson: Alignment is a process, not a state.',
+      'Instructor: Alignment is a process, not a state.',
       'Alignment is a process, not a state.', // different text after tag-stripping vs the <v> line → kept
       "Let's look at the insurer case.",
     ]);
+  });
+
+  // The text goes to a language model on someone else's computer.
+  it('has no name of anyone who spoke, neither in front of what they said nor when they are spoken to', () => {
+    const cue = (n, line) => `${n}\n00:0${n}:00.000 --> 00:0${n}:05.000\n${line}\n`;
+    const out = transcriptToText(['WEBVTT\n', ...[
+      'Ian Anderson: Let us start with the insurer. Zoë, you had a view. And José García after her, please, or María-José.',
+      'Zoë O\'Neill: I think Garcias is a supplier here.',
+      'José García: I agree with Zoë O\'Neill.',
+      'María-José Díaz: So do I. Thanks, Professor Anderson.',
+      'samira k: Same here.',
+      'Ian Anderson: Thank you, Samira.',
+    ].map((line, i) => cue(i + 1, line))].join('\n'));
+    expect(out).not.toMatch(/Ian|Anderson|Zoë|Neill|José|García|María|Díaz|samira/i);
+    expect(out).toContain('Student 1: I think Garcias is a supplier here.'); // a word that only starts like a name
+    expect(out).toContain('Student 2: I agree with Student 1.');
   });
 
   it('returns an empty string for an empty or header-only file', () => {

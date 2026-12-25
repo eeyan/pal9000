@@ -3,7 +3,8 @@
 //
 // Usage: node scripts/eval-log.js <week-number>
 // Reads: content/questions/week-NN.candidates.yaml (post-curation statuses)
-// Writes: appends a Markdown table row to docs/EVAL-LOG.md
+// Writes: a row in docs/EVAL-LOG.md, in the table of the prompt version that wrote
+//         the batch. The notes about the batch are yours to add, below the table.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,26 +44,29 @@ const rejected = Object.values(rejects).reduce((a, b) => a + b, 0);
 const generated = questions.length;
 const rate = Math.round((accepted / generated) * 100);
 const reasons = Object.entries(rejects).map(([r, n]) => `${r} ×${n}`).join(', ') || '—';
-const date = new Date().toISOString().slice(0, 10);
+const date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); // YYYY-MM-DD
 const title = (doc.title ?? '').replace(/^Week \d+ — /, '').replace(/ — CANDIDATES.*$/, '').replace(/CANDIDATES.*$/, '').trim();
 
 const model = doc.model ?? '—';
 const row = `| ${date} | ${doc.promptVersion} | ${model} | ${week}${title ? ` — ${title}` : ''} | ${generated} | ${accepted} | ${rejected} | ${rate}% | ${reasons} |`;
 
-let log = readFileSync(logPath, 'utf8');
+const lines = readFileSync(logPath, 'utf8').trimEnd().split('\n');
 const heading = `## ${doc.promptVersion}`;
-if (!log.includes(heading)) {
-  log += `\n${heading}\n\n| Date | promptVersion | Model | Week | Generated | Accepted | Rejected | Accept rate | Reject reasons |\n|---|---|---|---|---|---|---|---|---|\n`;
+if (!lines.includes(heading)) {
+  lines.push(
+    '',
+    heading,
+    '',
+    '| Date | promptVersion | Model | Week | Generated | Accepted | Rejected | Accept rate | Reject reasons |',
+    '|---|---|---|---|---|---|---|---|---|',
+  );
 }
-log = log.trimEnd() + '\n';
-// Insert under the matching section if it exists mid-file, else append.
-const idx = log.indexOf(heading);
-const nextSection = log.indexOf('\n## ', idx + heading.length);
-if (nextSection === -1) {
-  log += row + '\n';
-} else {
-  log = log.slice(0, nextSection) + row + '\n' + log.slice(nextSection);
+// The table's last row: what follows it are notes on earlier batches.
+let last = lines.indexOf(heading);
+for (let i = last + 1; i < lines.length && !lines[i].startsWith('## '); i += 1) {
+  if (lines[i].startsWith('|')) last = i;
 }
+lines.splice(last + 1, 0, row);
 
-writeFileSync(logPath, log);
+writeFileSync(logPath, `${lines.join('\n')}\n`);
 console.log(`Logged: ${row}`);
