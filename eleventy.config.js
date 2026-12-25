@@ -51,7 +51,7 @@ export default function (config) {
     const out = directories.output;
     writeBank(join(out, assets, 'js/bank'), loadBank(undefined, { drafts: preview }));
     if (building) writeServiceWorker(out, join(ROOT, 'src/sw.js'), stamp);
-    else copyFileSync(join(ROOT, 'src/sw-dev.js'), join(out, 'sw.js'));
+    copyFileSync(join(ROOT, 'src/sw-gone.js'), join(out, building ? 'sw-gone.js' : 'sw.js'));
   });
 
   return {

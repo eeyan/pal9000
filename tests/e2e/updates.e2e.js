@@ -154,6 +154,22 @@ export default [
     },
   },
   {
+    name: 'the site has moved: the old address sends a phone on to the same page, and opens nothing old in a tunnel',
+    local: true,
+    async run(t) {
+      const { line, page } = await visited(t);
+      line.movedTo = t.site.url;
+      const from = line.asked.length;
+      await open(page, `${line.url}/week-2/?a=1#main`);
+      assert.equal(page.url(), `${t.site.url}/week-2/?a=1#main`);
+
+      // The browser looks for a new worker a moment after the visit.
+      await until('the old address was asked for its worker', () => line.asked.slice(from).includes('/sw.js'));
+      line.trouble = () => 'drop';
+      await until('nothing stored opens there', () => page.goto(`${line.url}/week-1/`).then(() => false, () => true));
+    },
+  },
+  {
     name: 'a new version does not reload a page that has answers nobody else has, because the storage is full',
     browsers: ['chromium'],
     local: true,

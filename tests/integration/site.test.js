@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import * as cheerio from 'cheerio';
 import * as yaml from 'js-yaml';
+import site from '../../src/_data/site.js';
 import { SETS, WEEKS } from '../../src/assets/js/term.js';
 import { loadBank, WEEK_FILE_RE } from '../../src/lib/bank.js';
 import { filesIn } from '../../src/lib/site-build.js';
@@ -123,6 +124,19 @@ it('nothing of an unpublished week, a rejected question or one waiting for a che
   }
   const all = files.filter((f) => /\.(html|js|json)$/.test(f)).map(read).join('\n');
   expect(held.filter((id) => all.includes(`"${id}"`))).toEqual([]);
+});
+
+it('the old address sends everybody on to the new one, and takes its service worker away', () => {
+  const rules = readFileSync(join(ROOT, 'netlify.toml'), 'utf8').split('[[redirects]]').slice(1)
+    .map((rule) => Object.fromEntries([...rule.matchAll(/^ {2}(\w+) = (.+)$/gm)].map(([, name, value]) => [name, JSON.parse(value)])));
+  // The host goes by the first rule that fits.
+  expect(rules).toEqual([
+    { from: 'https://pal9000.netlify.app/sw.js', to: '/sw-gone.js', status: 200, force: true },
+    { from: 'https://pal9000.netlify.app/*', to: `${site.origin}/:splat`, status: 302, force: true },
+  ]);
+  const { files, read } = sites.published;
+  expect(files).toContain('sw-gone.js');
+  expect(read('sw.js')).not.toContain('sw-gone.js'); // nothing to store for offline use
 });
 
 it('the app can be installed, and a link to it has a picture', () => {

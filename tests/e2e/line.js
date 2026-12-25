@@ -18,6 +18,9 @@
 // `publish()` puts the next version of the site online: the same files, at the address
 // of another build. Those of the last one are gone then, as on the host. `change` can
 // alter a page or a script on its way.
+//
+// `movedTo = 'http://…'` makes this the site's old address. It sends everybody on to that
+// one, and takes its service worker away, as netlify.toml says for the real one.
 import { createServer, request } from 'node:http';
 import { changeAll } from '../../src/lib/site-build.js';
 
@@ -35,6 +38,7 @@ export async function line(site) {
   const it = {
     asked: [], // paths, in order
     change: (path, text) => text,
+    movedTo: null,
     publish() { version += 1; },
     get stamp() { return stamp(); },
     get trouble() { return trouble; },
@@ -45,8 +49,8 @@ export async function line(site) {
     },
   };
 
-  const forward = (req) => new Promise((resolve, reject) => {
-    const path = req.url.replace(`/assets/${stamp()}/`, `/assets/${real}/`);
+  const forward = (req, wanted = req.url) => new Promise((resolve, reject) => {
+    const path = wanted.replace(`/assets/${stamp()}/`, `/assets/${real}/`);
     const out = request({ host: '127.0.0.1', port, path, method: req.method, headers: req.headers }, async (answer) => {
       const parts = [];
       for await (const part of answer) parts.push(part);
@@ -68,9 +72,10 @@ export async function line(site) {
     if (what === 'stall') { stalled.add(req.socket); return; }
     if (what === 'portal') { res.writeHead(200, HTML).end(PORTAL); return; }
     if (typeof what === 'number') { res.writeHead(what, HTML).end('<h1>Something went wrong</h1>'); return; }
+    if (it.movedTo && pathname !== '/sw.js') { res.writeHead(302, { Location: it.movedTo + req.url }).end(); return; }
     const build = /^\/assets\/(\w+)\/(js|css)\//.exec(pathname)?.[1];
     if (build && build !== stamp()) { res.writeHead(404, HTML).end('<h1>Not found</h1>'); return; }
-    const { status, headers, body } = await forward(req);
+    const { status, headers, body } = await forward(req, it.movedTo ? '/sw-gone.js' : req.url);
     if (what?.wait) await new Promise((done) => { setTimeout(done, what.wait); });
     if (what === 'lose') throw new Error('the answer got lost');
     res.writeHead(status, { ...headers, 'content-length': body.length });
