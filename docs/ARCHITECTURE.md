@@ -121,9 +121,10 @@ From the most to the least automatic:
 Only a page that has no pass is given what the cookie opens, by `sync` and nothing else. On a shared device that can be
 somebody else's. So everything that combines, deletes or opens a record to others answers `look-first` until the page has
 shown it, and `/connect/` asks whose it is. It asks again if more has turned up since. And once a browser has been told that
-there is nothing for it, its pages say so (`looked`). By a cookie that has come since, nothing is saved. The page gets what
-it opens, and knows its own first save again. Anything else it sets aside, with a notice (`store.meet()`). The server sends
-the cookie only to a browser that hasn't got it, so that a late answer doesn't bring back the last student's.
+there is nothing for it, its pages say so (`looked`), until it is cleared or connected. By a cookie that has come since,
+nothing is saved. The page gets what it opens, and knows its own first save again. Anything else it sets aside, with a
+notice (`store.meet()`). The server sends the cookie only to a browser that hasn't got it, so that a late answer doesn't
+bring back the last student's.
 
 **Known gaps**, so that nobody has to find them again:
 
@@ -133,7 +134,8 @@ the cookie only to a browser that hasn't got it, so that a late answer doesn't b
 - Answers given before the first look at the server got through go to the record that the cookie opens, as the notice on
   the page says. If a shared computer lost its storage but not the cookie, that can be the last student's
 - In a browser that stores nothing, the cookie is all that says whose it is. Somebody who starts there while the last
-  student's page is still open can end up on that student's record
+  student's page is still open can end up on that student's record. And if two pages there have a record each, connecting
+  the one takes the cookie from the other: nobody finds that one again
 - A shared device goes by nothing that was there before a hand-over (`fresh`). If its browser crashes right after the next
   student's first save, and has forgotten that, what was saved in that minute is on a record that nobody opens again
 

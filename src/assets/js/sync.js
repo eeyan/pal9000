@@ -254,6 +254,8 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // goes along, so the page asks first whether it is the same student's. `mine` is the
   // document that it asked about: if there is more here by now, it has to ask again.
   const connect = (code, { mine = null } = {}) => inTurn(async () => {
+    store.refresh();
+    store.forgetLook(); // the answer brings a cookie, and this page may not live to see it
     const [sent, { turn }] = [outgoing(), store];
     if (sent && !(mine && contains(mine, sent))) return { error: 'look-first' };
     const res = await ask('join', { code, doc: sent });

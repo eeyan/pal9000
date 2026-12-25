@@ -221,9 +221,11 @@ async function semester(seed, diary) {
       // set aside there, or else by its cookie.
       const { pass, fresh, asides } = onDisk(b);
       const finds = [pass, ...asides.map((x) => x.pass), !pass && !fresh && b.cookie?.split('=')[1]].filter((x) => x && !handedBack.has(x)).map(record);
+      // (Where nothing is stored, only by what it finds at this moment.)
       const { blocked, full, drops } = b.storage;
-      b.held = new Set([...(b.robbed || blocked || full || drops ? [] : b.held), ...finds].map(goesOn));
-      b.robbed = false;
+      const storesNothing = blocked || full || drops;
+      b.held = new Set([...(b.robbed || storesNothing ? [] : b.held), ...finds].map(goesOn));
+      b.robbed = storesNothing;
     }
   };
   const open = async (b) => {

@@ -166,7 +166,8 @@ export function createStore({ storage, clock = Date.now }) {
     adrift = false;
     if (isBlank(mine)) {
       if (disk && disk.gen !== mine.gen) turn += 1;
-      state = disk ?? mine;
+      // (Cleared since this page has looked at the server? Then that says nothing any more.)
+      state = disk ?? { ...mine, syncedAt: 0 };
       return true;
     }
     if (!disk || isBlank(disk)) {
@@ -249,8 +250,10 @@ export function createStore({ storage, clock = Date.now }) {
     get fresh() { return state.fresh; },
     get record() { return state.record; },
     get localOnly() { return state.localOnly; },
-    // Has the server been asked, and had nothing for this browser?
+    // Has the server been asked, and had nothing for this browser? (That is over once the
+    // student connects it: the cookie that comes then is theirs.)
     get looked() { return !state.pass && state.syncedAt > 0; },
+    forgetLook() { if (api.looked) change({ syncedAt: 0 }); },
     // Has the student put the recovery key somewhere? Until then, a lost phone or a
     // cleared browser would still take their progress with it, though it is online.
     get keyKept() { return Boolean(state.doc.keys[state.record?.key]); },

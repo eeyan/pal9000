@@ -189,6 +189,21 @@ describe('saving to the server', () => {
     expect(status(back)).toBe('saved');
   });
 
+  it('also in a tab that was opened before the first answer, and has slept since', async () => {
+    const w = world();
+    const b = browser(w);
+    const old = b.open();
+    await old.sync.start();
+    const tab = b.open();
+    tab.store.update(finish(1));
+    await tab.sync.run();
+    b.storage.clear(); // the other tab is closed by now, and this one has heard of nothing
+    w.now += 8 * DAY;
+    old.sync.wake();
+    await old.settle();
+    expect([status(old), weeks(old), old.store.asides()]).toEqual(['saved', ['1'], []]);
+  });
+
   it('a lost cookie changes nothing', async () => {
     const w = world();
     const { b, tab } = await student(w, 1);
@@ -422,6 +437,28 @@ describe('more than one device', () => {
     expect(weeks(laptop.tab)).toEqual(['1', '2']);
     expect(status(laptop.tab)).toBe('saved');
     expect(weeks(await wiped(phone.b))).toEqual(['1', '2']);
+  });
+
+  it('an empty device is connected even if the answer to that came too late for the page, or another one looked meanwhile', async () => {
+    const w = world();
+    const { tab: phone } = await student(w, 1);
+    for (const what of ['the page is gone', 'another page looks']) {
+      const b = browser(w);
+      const [tab, other] = [b.open(), b.open()];
+      await tab.sync.start();
+      const { code } = await phone.sync.pair();
+      const release = b.hold('join');
+      const answer = tab.sync.connect(code);
+      await tab.settle(); // the cookie is there, and the page doesn't know it yet
+      if (what === 'the page is gone') tab.sync.close();
+      const page = what === 'the page is gone' ? b.open() : other;
+      page.sync.wake();
+      await page.settle();
+      expect([status(page), weeks(page), page.store.asides()], what).toEqual(['saved', ['1'], []]);
+      release();
+      await answer;
+      expect([weeks(page), page.store.asides()], what).toEqual([['1'], []]);
+    }
   });
 
   it('a wrong code changes nothing', async () => {
@@ -884,6 +921,26 @@ describe('a shared device', () => {
       await phone.sync.run();
       expect(weeks(phone), decision).toEqual(['2']);
       expect(weeks(await wiped(b)), decision).toEqual(['1']);
+    }
+  });
+
+  it('nor is what another page has brought back since this one was opened', async () => {
+    for (const hasLooked of [true, false]) {
+      const w = world();
+      const { b, tab: sam } = await student(w, 1);
+      const { tab: phone } = await student(w, 2);
+      b.storage.clear();
+      b.wire.cookie = null;
+      const jordan = b.open();
+      if (hasLooked) await jordan.sync.start();
+      sam.store.refresh(); // this page is still open, and writes what it has
+      const { code } = await phone.sync.pair();
+      expect((await jordan.sync.connect(code)).error).toBe('look-first');
+      expect(weeks(jordan)).toEqual(['1']);
+      await jordan.sync.switchTo(); // "Not mine"
+      expect((await jordan.sync.connect(code)).error).toBeUndefined();
+      await phone.sync.run();
+      expect([weeks(jordan), weeks(phone)]).toEqual([['2'], ['2']]);
     }
   });
 
