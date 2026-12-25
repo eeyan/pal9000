@@ -2,7 +2,7 @@
 // lists the weeks; this fills in the student's part.
 
 import weeks from './bank/index.js';
-import { notice, onlyHere, ready, started, store, sync } from './app.js';
+import { notice, onlyHere, openWeeks, ready, started, store, sync } from './app.js';
 import { isEmpty } from './doc.js';
 import { $, $$, h, put } from './dom.js';
 import { installHint } from './install.js';
@@ -41,7 +41,7 @@ function drawNext() {
   const [title, text, action] = parts[step.kind]();
   // Someone new gets the page's own introduction, with the same button.
   const known = !isEmpty(store.doc);
-  const welcome = weeks.some((w) => isOpen(w.week, now)) ? 'Ready to practice?' : 'No week is open yet.';
+  const welcome = openWeeks().length ? 'Ready to practice?' : 'No week is open yet.';
   put($('#next h1'), h('span', { class: 'hello' }, hello(now)), ` ${known ? title : welcome}`);
   $('#next').classList.toggle('known', known);
   if (known) put($('#next-text'), text);
@@ -96,7 +96,8 @@ function draw() {
   drawWeeks();
   drawSets();
   drawKey();
-  $('#connect-hint').hidden = !isEmpty(store.doc);
+  // (Nobody can have started before the first week opens.)
+  $('#connect-hint').hidden = !isEmpty(store.doc) || !openWeeks().length;
 }
 
 // With nothing on this device, the server may still have something: until it has

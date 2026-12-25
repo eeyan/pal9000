@@ -273,14 +273,15 @@ function drawIntro(now) {
   $('#intro').hidden = SETS.some((set) => setStatus(store.doc, set, now).complete > 0);
   const { week } = nextStep(store.doc, weeks, now);
   const looking = sync.state.status === 'checking';
-  part($('#start'), [empty, unknown(), looking, week, canConnect(), Boolean(named())], () => empty && [
+  const begun = openWeeks().length > 0; // before that, nobody can have finished a week
+  part($('#start'), [empty, unknown(), looking, week, begun, canConnect(), Boolean(named())], () => empty && [
     looking && h('p', {}, 'Looking for your saved progress…'),
     unknown() && !looking && h('div', { class: 'panel' },
       h('p', {}, 'This page could not look for your saved progress, so weeks you have finished may be missing here. Check your connection and try again.'),
       h('p', { class: 'problem', role: 'alert' }),
       actions(button('btn', 'Try again', lookAgain))),
     week && actions(h('a', { class: 'btn primary', href: `/week-${week}/` }, `Start week ${week}`)),
-    !unknown() && h('p', { class: named() ? 'notice' : 'small' },
+    begun && !unknown() && h('p', { class: named() ? 'notice' : 'small' },
       'Already finished some weeks? They are not in this browser yet. Open this page where you did them',
       canConnect() && [', or ', link('/connect/', 'connect this device')], '.'),
   ]);

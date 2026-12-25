@@ -10,7 +10,7 @@ const opening = (path, body) => (!path.endsWith('/js/term.js') ? body
 
 export default [
   {
-    name: 'before the first week opens, the Practice page says so, and offers nothing to press',
+    name: 'before the first week opens, the Practice page says so, offers nothing to press, and nobody is asked for work from elsewhere',
     serve: { rewrite: opening, clock: () => MARCH_1 },
     async run(t) {
       const page = await t.phone({ timezoneId: 'America/New_York' });
@@ -19,6 +19,10 @@ export default [
       assert.equal(await text(page, 'h1'), 'Good morning. No week is open yet.');
       assert.equal(await text(page, '.week-state'), 'Opens March 1');
       assert.equal(await page.locator('main a.btn, a.week[href]').count(), 0);
+      const elsewhere = () => page.getByText(/Already (started|finished)/).filter({ visible: true }).count();
+      assert.equal(await elsewhere(), 0);
+      await t.open(page, '/progress/');
+      assert.equal(await elsewhere(), 0);
     },
   },
   {
@@ -27,6 +31,7 @@ export default [
       const page = await t.phone();
       await t.open(page, '/');
       assert.match(await text(page, 'h1'), /^Good (morning|afternoon|evening)\. Ready to practice\?$/);
+      assert.equal(await page.getByText('Already started on another device?').isVisible(), true);
       await page.getByRole('link', { name: 'Start week 1' }).click();
       await drawn(page);
       const of = await page.locator('.sheet.small .dot').count();
