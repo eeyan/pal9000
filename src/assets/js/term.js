@@ -19,7 +19,7 @@ export const TERM = {
   zone: 'America/New_York', // where the dates and times below happen
   // Progress is deleted from the server after this date (the privacy page
   // prints it). null: not decided yet, nothing is deleted.
-  forgetAfter: null,
+  forgetAfter: '2027-06-30',
 };
 
 // Keep a copy of every student's progress on the server, under a random number
