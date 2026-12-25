@@ -28,13 +28,14 @@ import { buildCandidatesDoc, describeBatch } from '../src/lib/candidates.js';
 const PROMPT_VERSION = 'gen-v5';
 // Not pinned: the model is a per-batch choice, recorded in the candidates file
 // and in EVAL-LOG next to promptVersion. Override with PAL_MODEL=<id>.
-const MODEL = process.env.PAL_MODEL ?? 'claude-fable-5-1';
+const MODEL = process.env.PAL_MODEL ?? 'claude-fable-5-2';
 const MAX_COUNT = 40;
-// Request-size guards: the API caps requests at 32 MB; leave headroom for
-// base64 overhead and prompt text. Token estimate is rough (chars/4 for text,
-// bytes/4 for PDFs post-base64) against the 1M context window.
-const MAX_PAYLOAD_BYTES = 24 * 1024 * 1024;
-const MAX_EST_TOKENS = 800_000;
+// The API takes requests of up to 128 MB and 600 PDF pages.
+const MAX_PAYLOAD_BYTES = 120_000_000;
+// Thinking counts towards the answer's limit too. This is the model's maximum.
+const MAX_TOKENS = 128_000;
+// Below the 500k input tokens a minute that the Start tier allows for Fable.
+const MAX_INPUT_TOKENS = 450_000;
 
 function die(msg) {
   console.error(msg);
@@ -73,7 +74,6 @@ const sourceBlocks = [];
 const sourceNames = [];
 let hasTranscript = false;
 let payloadBytes = 0;
-let estTokens = 0;
 for (const file of readdirSync(sourceDir).sort()) {
   const path = join(sourceDir, file);
   if (/\.(md|txt)$/i.test(file)) {
@@ -81,7 +81,6 @@ for (const file of readdirSync(sourceDir).sort()) {
     sourceBlocks.push({ type: 'text', text: `<source doc="${file}">\n${text}\n</source>` });
     sourceNames.push(file);
     payloadBytes += text.length;
-    estTokens += Math.ceil(text.length / 4);
   } else if (TRANSCRIPT_FILE_RE.test(file)) {
     const text = transcriptToText(readFileSync(path, 'utf8'));
     const date = dateFromFilename(file);
@@ -89,7 +88,6 @@ for (const file of readdirSync(sourceDir).sort()) {
     sourceNames.push(file);
     hasTranscript = true;
     payloadBytes += text.length;
-    estTokens += Math.ceil(text.length / 4);
   } else if (/\.pdf$/i.test(file)) {
     const bytes = readFileSync(path);
     sourceBlocks.push({
@@ -99,7 +97,6 @@ for (const file of readdirSync(sourceDir).sort()) {
     });
     sourceNames.push(file);
     payloadBytes += Math.ceil(bytes.length * 4 / 3);
-    estTokens += Math.ceil(bytes.length / 4);
   } else if (/\.pptx?$/i.test(file)) {
     console.error(`Skipping ${file} — export PPTX decks to PDF first (File → Export → PDF).`);
   }
@@ -109,9 +106,6 @@ if (sourceBlocks.length === 0) {
 }
 if (payloadBytes > MAX_PAYLOAD_BYTES) {
   die(`Sources total ~${Math.round(payloadBytes / 1024 / 1024)} MB — over the request limit. Split the week into smaller runs or compress the PDFs.`);
-}
-if (estTokens > MAX_EST_TOKENS) {
-  die(`Sources estimate ~${Math.round(estTokens / 1000)}k tokens — too close to the context window. Split the week into smaller runs.`);
 }
 
 const SYSTEM = `You write practice questions for CIS 9000 (IT Strategy), an MBA course at Baruch College. The students are working adults who practice on their phones, many of them in a second language. Their tests ask them to use the course's ideas on cases. The instructor reads every question you write and keeps only those that are worth a student's time.
@@ -190,8 +184,8 @@ const SCHEMA = {
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['key', 'text'],
-              properties: { key: { type: 'string', enum: ['A', 'B', 'C', 'D'] }, text: { type: 'string' } },
+              required: ['text', 'key'],
+              properties: { text: { type: 'string' }, key: { type: 'string', enum: ['A', 'B', 'C', 'D'] } },
             },
           },
           answer: { type: 'string', enum: ['A', 'B', 'C', 'D'] },
@@ -201,8 +195,8 @@ const SCHEMA = {
             items: {
               type: 'object',
               additionalProperties: false,
-              required: ['key', 'text'],
-              properties: { key: { type: 'string', enum: ['A', 'B', 'C', 'D'] }, text: { type: 'string' } },
+              required: ['text', 'key'],
+              properties: { text: { type: 'string' }, key: { type: 'string', enum: ['A', 'B', 'C', 'D'] } },
             },
           },
           selfExplainPrompt: { anyOf: [{ type: 'string' }, { type: 'null' }] },
@@ -221,11 +215,8 @@ const SCHEMA = {
 
 const client = new Anthropic();
 
-console.log(`Asking for ${count} candidates for week ${week} from: ${sourceNames.join(', ')} (about ${Math.round(estTokens / 1000)}k input tokens)`);
-
-const stream = client.messages.stream({
+const request = {
   model: MODEL,
-  max_tokens: 64000,
   thinking: { type: 'adaptive' },
   system: SYSTEM + (hasTranscript ? TRANSCRIPT_RULES : ''),
   output_config: { format: { type: 'json_schema', schema: SCHEMA } },
@@ -241,15 +232,23 @@ const stream = client.messages.stream({
       ],
     },
   ],
-});
+};
 
-const message = await stream.finalMessage();
+// Free. A PDF's tokens depend on its pages and text, not on its size in bytes.
+const { input_tokens: inputTokens } = await client.messages.countTokens(request);
+if (inputTokens > MAX_INPUT_TOKENS) {
+  die(`The sources come to ${Math.round(inputTokens / 1000)}k tokens, over the ${MAX_INPUT_TOKENS / 1000}k limit. Split the week into smaller runs.`);
+}
+console.log(`Asking for ${count} candidates for week ${week} from: ${sourceNames.join(', ')} (${Math.round(inputTokens / 1000)}k input tokens)`);
+
+const message = await client.messages.stream({ ...request, max_tokens: MAX_TOKENS }).finalMessage();
 
 if (message.stop_reason === 'refusal') {
-  die('The model refused to write these questions. Check the source material and try again.');
+  const { category, explanation } = message.stop_details ?? {};
+  die(`The model declined this request (${category ?? 'no category given'}). ${explanation ?? ''}\nThe same model usually declines it again. Try another one with PAL_MODEL=<id>, or leave out the source it objects to.`);
 }
-if (message.stop_reason === 'max_tokens') {
-  die(`The answer was cut off and can't be used. Ask for fewer than ${count} questions, or split the sources across runs.`);
+if (message.stop_reason === 'max_tokens' || message.stop_reason === 'model_context_window_exceeded') {
+  die(`The answer was cut off (${message.stop_reason}) and can't be used. Ask for fewer than ${count} questions, or split the sources across runs.`);
 }
 if (message.stop_reason !== 'end_turn') {
   die(`The model stopped before it was done (${message.stop_reason}), so its answer can't be used. Try again.`);
