@@ -3,6 +3,87 @@ layout: layout.njk
 title: Settings
 permalink: /settings/
 section: settings
+script: settings.js
+css: [settings]
 private: true
 ---
 <h1>Settings</h1>
+
+<section id="saving">
+  <h2>Saving</h2>
+  <div data-part="saving">
+{% if term.serverCopy %}
+    <p>Each answer is saved on this device at once, and online a few seconds later.</p>
+{% else %}
+    <p>Each answer is saved at once, in this browser on this device.</p>
+{% endif %}
+  </div>
+{% if term.serverCopy %}
+  <p data-part="who">Your progress is saved online without your name. Only your own devices and your recovery key can open it.</p>
+  <div data-part="only"></div>
+{% endif %}
+</section>
+
+{% if term.serverCopy %}
+<section id="key">
+  <h2>Recovery key</h2>
+  <p>If you lose this device, this key brings back your progress. Keep it private: anyone who has it can open your progress.</p>
+  <div data-part="key-state"></div>
+  <div data-part="key"></div>
+  <div data-part="new-key"></div>
+</section>
+
+<section id="devices">
+  <h2>Other devices</h2>
+  <p>You can use PAL 9000 on several devices, such as your phone and a laptop, with the same progress on all of them.</p>
+  <div data-part="count"></div>
+  <div data-part="code"></div>
+  <div data-part="others"></div>
+</section>
+{% endif %}
+
+<section id="shared">
+  <h2>Shared device</h2>
+  <p>Does someone else use PAL 9000 in this browser too? Then set your progress aside before their turn, so that yours and theirs do not get mixed.</p>
+  <div data-part="turn"></div>
+  <div data-part="asides"></div>
+</section>
+
+<section id="name">
+  <h2>Name</h2>
+  <div data-part="name">
+    <p>Your name is printed on your completion record. It stays on this device.</p>
+  </div>
+</section>
+
+<section id="appearance">
+  <h2>Appearance</h2>
+  <div data-part="appearance">
+    <p>PAL 9000 uses light or dark colors, as your device does.</p>
+  </div>
+</section>
+
+<section id="copy">
+  <h2>A copy of your progress</h2>
+  <p>Download a copy for your own records. Restoring a copy adds to your progress and removes nothing.</p>
+  <div data-part="copy"></div>
+  <div data-part="restore"></div>
+{% if term.serverCopy %}
+  <div data-part="earlier"></div>
+{% endif %}
+</section>
+
+<section id="delete">
+  <h2>Delete my data</h2>
+{% if term.serverCopy %}
+  <div data-part="leave"></div>
+{% endif %}
+  <div data-part="clear"></div>
+  <div data-part="erase">
+{% if term.serverCopy %}
+    <p>You can delete everything, on this device and online.</p>
+{% else %}
+    <p>You can delete everything on this device.</p>
+{% endif %}
+  </div>
+</section>
