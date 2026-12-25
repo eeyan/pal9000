@@ -515,7 +515,8 @@ progress along.
    with `CERT` in it.
 3. `src/_data/site.js`: `origin`. The pages, the commands and the counting of visits take the address from there.
    Nothing else in the code has it. `README.md` and `homepage` in `package.json` link to the site.
-4. Deploy. `npm run pal -- health` then asks the new address.
+4. The two rules for the old address (below), and deploy. `npm run pal -- health` then asks the new address, and any page
+   at the old one leads to the same page at the new one.
 5. The links in Brightspace and in the announcements.
 
 **The old address sends everybody on**, since what a student did there would look lost at the new one. That is two rules
