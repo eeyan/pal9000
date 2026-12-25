@@ -40,7 +40,7 @@ function submitPanel(set) {
   const notShared = h('p', { class: 'problem', role: 'alert' });
   const notCopied = h('p', { class: 'problem', role: 'alert' });
   const text = h('pre', { class: 'record', translate: 'no' });
-  const own = h('section', { 'aria-labelledby': `${key}-record` }, h('h4', { id: `${key}-record` }, 'Your completion record'), notCopied, text);
+  const own = h('section', { class: 'terminal', 'aria-labelledby': `${key}-record` }, h('h4', { id: `${key}-record` }, 'Your completion record'), notCopied, text);
   const steps = h('div', {},
     h('ol', { class: 'steps' }, name, copying,
       h('li', {},

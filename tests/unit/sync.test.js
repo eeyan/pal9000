@@ -622,7 +622,7 @@ describe('more than one device', () => {
       const next = b.open();
       expect(isEmpty(next.store.doc)).toBe(true);
       expect(next.store.asides().map((a) => a.name)).toEqual(['Jordan Rivera']);
-      expect([...b.storage.map].filter(([, value]) => value.includes('Sam')).map(([key]) => key)).toEqual(['something.else']);
+      expect([...b.storage.map].filter(([, value]) => value.includes('Ortiz')).map(([key]) => key)).toEqual(['something.else']);
     }
   });
 
@@ -1161,7 +1161,7 @@ describe('a shared device', () => {
         expect([weeks(page), page.store.name, page.store.asides()], how).toEqual([['3'], '', []]);
         page.store.forgetAll();
       }
-      expect([...b.storage.map.values()].join(), how).not.toContain('Sam');
+      expect([...b.storage.map.values()].join(), how).not.toContain('Ortiz');
     }
   });
 
@@ -1291,11 +1291,11 @@ describe('a shared device', () => {
       tab.store.setName('Sam Ortiz');
       b.storage.setItem('pal9000.name.v1', 'Sam Ortiz');
       b.storage.setItem(`${DOC_KEY}.damaged`, '{"name":"Sam Ortiz"');
-      b.storage.setItem('pal9000.aside.FA2020.1600000000000', '{"name":"Sam Lee"}');
+      b.storage.setItem('pal9000.aside.FA2020.1600000000000', '{"name":"Sam Ortiz"}');
       b.storage.setItem(`pal9000.aside.${TERM}.${T0}`, '{"name":"Ana Ruiz"}');
       await tab.sync[how]();
-      expect([...b.storage.map.values()].join(), how).not.toContain('Sam');
-      expect([...b.storage.map.values()].join(), how).toContain('Ana'); // it is still her semester
+      expect([...b.storage.map.values()].join(), how).not.toContain('Ortiz');
+      expect([...b.storage.map.values()].join(), how).toContain('Ana Ruiz'); // it is still her semester
       expect(isEmpty(b.open().store.doc), how).toBe(true);
     }
   });
@@ -1513,6 +1513,7 @@ it('the name for the completion record is in nothing that is sent', async () => 
   await laptop.settle();
   await laptop.sync.erase();
   expect(new Set(bodies.map(([path]) => path))).toEqual(new Set(['sync', 'key', 'pair', 'join', 'copies', 'leave', 'erase']));
-  for (const [path, body] of bodies) expect(body, path).not.toMatch(/Jordan|Rivera|Sam|Ortiz/);
-  for (const [key_, row] of w.store.rows) expect(row.json, key_).not.toMatch(/Jordan|Rivera|Sam|Ortiz/);
+  // (Not "Sam": three letters turn up by chance in a key.)
+  for (const [path, body] of bodies) expect(body, path).not.toMatch(/Jordan|Rivera|Ortiz/);
+  for (const [key_, row] of w.store.rows) expect(row.json, key_).not.toMatch(/Jordan|Rivera|Ortiz/);
 });

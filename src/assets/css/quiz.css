@@ -1,32 +1,36 @@
 /* Questions: answering them, the result, and looking back. */
 
 .week-heading { font-size: var(--large); margin-bottom: var(--s2); }
-.week-heading .week-n { display: block; font-size: var(--ui); font-weight: 400; color: var(--quiet); }
+.week-heading .kicker { display: block; margin-bottom: var(--s1); }
 #quiz { scroll-margin-top: calc(-1 * var(--s4)); } /* a new question starts at the very top */
 .quiz { scroll-margin-top: calc(-1 * var(--s4)); }
 
-/* ---------- the answer sheet ---------- */
+.quiz-n, .quiz-bar > a, .tag, .answers dt, .result h4, .look-body h4, .look-n, .look-state, .source {
+  font: 400 var(--label)/1.6 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
+}
+
+/* ---------- a lamp for each question ---------- */
 
 .sheet { display: flex; list-style: none; margin: 0; padding: 0; }
 .sheet li { margin: 0; }
 .dot { border: 1.5px solid var(--control); border-radius: 50%; }
-.dot.filled { background: var(--ink); border-color: var(--ink); }
-.dot.right { background: var(--right); border-color: var(--right); }
+.dot.filled { background: var(--accent); border-color: var(--accent); }
+.dot.right { background: var(--right); border-color: var(--right); box-shadow: var(--shine-right); }
 /* Missed is an empty ring with a thick edge, so that it differs in shape too. */
-.dot.wrong { border: 3px solid var(--wrong); }
+.dot.wrong { border: 3px solid var(--wrong); box-shadow: var(--shine-wrong); }
 
 .sheet.small { flex: 1 0 100%; gap: clamp(3px, 1.2%, 6px); padding: var(--s1) 0 var(--s4); }
 .sheet.small .dot { position: relative; flex: 0 1 0.875rem; aspect-ratio: 1; }
-/* The place in the sheet: a timing mark under the bubble, as on the printed ones. */
-.sheet.small .now::after { content: ''; position: absolute; inset: calc(100% + 5px) -1.5px auto; height: 3px; background: var(--text); }
+/* Where the student is: a mark under the lamp. */
+.sheet.small .now::after { content: ''; position: absolute; inset: calc(100% + 5px) -1.5px auto; height: 3px; background: var(--accent); }
 .sheet.small .wrong.now::after { inset-inline: -3px; }
 
-.finish .sheet { flex-wrap: wrap; gap: var(--s2); margin: var(--s4) 0; }
+.finish .sheet { flex-wrap: wrap; gap: 0.6rem; margin: var(--s5) 0; }
 .finish .dot {
-  display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
-  position: relative; font-size: var(--ui); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); text-decoration: none;
+  display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; position: relative;
+  font: 600 var(--small)/1 var(--mono); color: var(--text); text-decoration: none;
 }
-.finish .dot::after { content: ''; position: absolute; inset: calc(-1 * var(--s1) - 3px); } /* easier to hit than it is large */
+.finish .dot::after { content: ''; position: absolute; inset: -0.45rem; } /* easier to hit than it is large */
 .finish .dot.right { color: var(--page); }
 .finish .dot.wrong { color: var(--wrong); }
 .finish .dot:hover { text-decoration: underline; }
@@ -35,41 +39,49 @@
 
 .quiz-bar {
   position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4);
-  margin-bottom: var(--s4); background: var(--page); border-bottom: 1px solid var(--rule); font-size: var(--ui);
+  margin-bottom: var(--s4); background: var(--page); border-bottom: 1px solid var(--rule);
 }
-.quiz-bar > a { display: inline-flex; align-items: center; min-height: 48px; }
+.quiz-bar > a { display: inline-flex; align-items: center; min-height: 48px; color: var(--quiet); text-decoration: none; }
+.quiz-bar > a:hover { color: var(--accent); }
+.quiz-n { margin: 0 0 0 auto; color: var(--accent); }
+/* The room that "Saving…" takes is always kept free, or the question would jump at each save. */
+.quiz-bar .lamp { min-width: calc(7ch + 0.7em); text-align: right; }
+@media (max-width: 27rem) {
+  .quiz-bar { column-gap: 0.65rem; }
+  .quiz-bar > a, .quiz-n, .quiz-bar .lamp { letter-spacing: 0.03em; }
+  .quiz-bar .lamp { min-width: calc(7ch + 0.21em); }
+}
 .quiz-note { color: var(--quiet); }
-.quiz-n { margin: 0 0 0 auto; font-size: var(--ui); }
-.quiz-bar .lamp { min-width: 3.2em; text-align: right; }
 
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .scenario { margin-bottom: var(--s3); }
 .ask { font-size: 1.125rem; font-weight: 600; line-height: 1.45; margin-bottom: var(--s4); }
 
-.bubble {
+/* The letter of an answer, as a key to press. */
+.keycap {
   display: flex; align-items: center; justify-content: center; flex: none; width: 1.75rem; height: 1.75rem;
-  border: 1.5px solid var(--control); border-radius: 50%; font-size: var(--small); font-weight: 600; line-height: 1;
+  font: 400 var(--small)/1 var(--mono); color: var(--accent); border: 1px solid var(--control); border-radius: 4px;
 }
 .option {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s3); align-items: start;
-  min-height: 48px; padding: 0.65rem var(--s3); margin-bottom: var(--s2);
-  background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius);
+  min-height: 48px; padding: 0.7rem var(--s3); margin-bottom: 0.6rem;
+  background: var(--raised); border: 1px solid var(--control); border-radius: var(--radius);
   font-weight: 400; line-height: 1.45; cursor: pointer; touch-action: manipulation;
 }
 .option input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
 .option-text { padding-top: 0.12em; }
-.option:hover { border-color: var(--ink); }
-.option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.option:has(input:checked) .bubble { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.option:has(input:focus-visible) { outline: 3px solid var(--link); outline-offset: 2px; }
+.option:hover { border-color: var(--accent); }
+.option:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.option:has(input:checked) .keycap { background: var(--amber); border-color: var(--amber); color: var(--on-amber); }
+.option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-.option .tag, .choices .tag { grid-column: 2; font-size: var(--small); font-weight: 600; }
+.option .tag, .choices .tag { grid-column: 2; }
 .answered .option { cursor: default; }
-.answered .option:not(.right, .wrong) { border-color: var(--rule); }
-.option.right, .option.right:has(input:checked) { border-color: var(--right); background: var(--right-tint); box-shadow: inset 0 0 0 1px var(--right); }
-.option.wrong, .option.wrong:has(input:checked) { border-color: var(--wrong); background: var(--wrong-tint); box-shadow: inset 0 0 0 1px var(--wrong); }
-.right > .bubble, .option.right:has(input:checked) .bubble { background: var(--right); border-color: var(--right); color: var(--page); }
-.wrong > .bubble, .option.wrong:has(input:checked) .bubble { background: none; border: 3px solid var(--wrong); color: var(--wrong); }
+.answered .option:not(.right, .wrong) { border-color: var(--rule); background: none; }
+.option.right, .option.right:has(input:checked) { border-color: var(--right); background: var(--right-tint); box-shadow: none; }
+.option.wrong, .option.wrong:has(input:checked) { border-color: var(--wrong); background: var(--wrong-tint); box-shadow: none; }
+.right > .keycap, .option.right:has(input:checked) .keycap { background: var(--right); border-color: var(--right); color: var(--page); }
+.wrong > .keycap, .option.wrong:has(input:checked) .keycap { background: none; border: 2px solid var(--wrong); color: var(--wrong); }
 .right > .tag { color: var(--right); }
 .wrong > .tag { color: var(--wrong); }
 
@@ -84,20 +96,35 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* ---------- the result ---------- */
 
 .result { margin-top: var(--s5); }
-.verdict { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--large); scroll-margin-top: 5.5rem; } /* clear of the bar */
+.verdict {
+  display: flex; align-items: center; gap: var(--s3); margin: 0; scroll-margin-top: 5.5rem; /* clear of the bar */
+  font: 400 clamp(1.0625rem, 0.95rem + 0.6vw, 1.25rem)/1.35 var(--voice); letter-spacing: 0.03em;
+}
 .verdict.right { color: var(--right); }
 .verdict.wrong { color: var(--wrong); }
-.tick { width: 1.1em; height: 1.1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.tick { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 
-.answers { margin: var(--s3) 0 var(--s4); }
-.answers > div { padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
-.answers dt { font-size: var(--small); font-weight: 400; color: var(--quiet); }
-.answers dd { margin: 0; font-weight: 600; line-height: 1.45; }
+.answers { display: grid; gap: 0.6rem; margin: var(--s4) 0 var(--s5); }
+.answers > div { padding: 0.75rem var(--s4) 0.85rem; border: 1px solid; border-radius: var(--radius); }
+.answers dd { margin: 0; line-height: 1.45; }
+.answers .right { border-color: var(--right); background: var(--right-tint); }
+.answers .wrong { border-color: var(--wrong); background: var(--wrong-tint); }
+.answers .right dt { color: var(--right); }
+.answers .wrong dt { color: var(--wrong); }
 .why { margin-top: var(--s4); }
+.result h4, .look-body h4 { margin-bottom: var(--s2); color: var(--accent); }
 .more dl { margin: 0; }
 .more dl > div { margin-bottom: var(--s3); }
 .more dt { line-height: 1.45; }
-.note textarea { margin: 0 0 var(--s2); }
+
+/* Something to think about, and the place to write it down. */
+.think { margin: var(--s5) 0; padding: var(--s4) var(--s4) var(--s2); border: 1px dashed var(--accent); border-radius: var(--radius); background: var(--note-tint); }
+.think h4 { margin-top: 0; }
+.think p { margin-bottom: var(--s2); }
+.think details.note { margin: 0; border: 0; }
+.think .note > summary { min-height: 40px; padding: 0.6rem 0; }
+.think textarea { margin: 0 0 var(--s2); }
+
 .source { margin: var(--s4) 0 var(--s2); }
 .tools { display: flex; flex-wrap: wrap; column-gap: var(--s5); font-size: var(--ui); }
 .tools > * { display: inline-flex; align-items: center; min-height: 48px; }
@@ -109,27 +136,42 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 /* ---------- the end ---------- */
 
 .finish { padding-top: var(--s4); }
-.finish-title { font-size: var(--title); margin: 0 0 var(--s2); }
-.score { margin: 0; }
-.score strong { font-size: 2.5rem; font-weight: 600; line-height: 1.2; margin-right: var(--s1); font-variant-numeric: tabular-nums; }
-.saved-line { font-size: var(--ui); color: var(--quiet); }
-.finish .actions { margin: var(--s5) 0; }
+.report {
+  margin-bottom: var(--s5); padding: var(--s5) var(--s4) var(--s4);
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+}
+.finish-title { margin: 0 0 var(--s3); font: 400 var(--title)/1.35 var(--voice); letter-spacing: 0.03em; scroll-margin-top: var(--s5); } /* the whole box is in view */
+.score { margin: 0; color: var(--quiet); }
+.score strong { display: block; font: 400 2.5rem/1.35 var(--voice); color: var(--accent); text-shadow: var(--shine-score); }
+.saved-line { margin: 0; font-size: var(--ui); color: var(--quiet); }
+.finish > .actions { margin: var(--s5) 0; }
+
+/* The lamps come on one after the other, when the last question has just been answered. */
+@media (prefers-reduced-motion: no-preference) {
+  .just-done .dot { animation: come-on 300ms ease-out calc(150ms + var(--i, 0) * 50ms) backwards; }
+  @keyframes come-on { from { background: none; border-color: var(--control); box-shadow: none; color: var(--quiet); } }
+}
 
 /* ---------- looking back ---------- */
 
-.look { border-bottom: 1px solid var(--rule); }
-.look > summary { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0 var(--s2); padding: var(--s3) 0; list-style: none; }
+.look-back > h3, .guide-week > h3 {
+  margin: var(--s6) 0 var(--s3); font: 600 var(--small)/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent);
+}
+.look { margin-bottom: 0.6rem; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.look > summary {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem var(--s3); align-items: baseline; padding: 0.85rem var(--s4); list-style: none;
+}
 .look > summary::-webkit-details-marker { display: none; }
-.look-n { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.look:has(> summary:hover) { border-color: var(--accent); }
+.look-n { min-width: 2ch; color: var(--accent); }
 .look-ask { grid-column: 2; line-height: 1.45; }
-.look > summary:hover .look-ask { text-decoration: underline; text-underline-offset: 0.2em; }
-.look-state { grid-column: 2; display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--small); font-weight: 600; }
+.look-state { grid-column: 2; display: inline-flex; align-items: center; gap: var(--s2); }
 .look-state.right { color: var(--right); }
 .look-state.wrong { color: var(--wrong); }
-.look-body { padding: 0 0 var(--s4) 2.5rem; }
-@media (max-width: 30rem) { .look-body { padding-left: 0; } }
+.look-body { padding: var(--s4) var(--s4) var(--s2); border-top: 1px solid var(--rule); }
 .choices { list-style: none; padding: 0; }
 .choices li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s3); margin: 0 0 var(--s2); line-height: 1.45; }
+@container page (max-width: 13em) { .report, .think, .answers > div, .look > summary, .look-body { padding-inline: var(--s2); } }
 
 @media (forced-colors: active) {
   .option:has(input:checked) { outline: 3px solid Highlight; }

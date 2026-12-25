@@ -4,11 +4,17 @@
 import weeks from './bank/index.js';
 import { notice, onlyHere, ready, started, store, sync } from './app.js';
 import { isEmpty } from './doc.js';
-import { $, $$, fill, h } from './dom.js';
+import { $, $$, h, put } from './dom.js';
 import { installHint } from './install.js';
 import { nextStep, practiceTestOpen, setStatus, weekStatus } from './status.js';
 import { isOpen, longDate, SETS, TERM, testKey, testTitle } from './term.js';
 import { count, date, onDay } from './words.js';
+
+// PAL says hello, by the clock of the student's device.
+function hello(now) {
+  const hour = new Date(now).getHours();
+  return hour < 4 || hour >= 17 ? 'Good evening.' : hour < 12 ? 'Good morning.' : 'Good afternoon.';
+}
 
 const titleOf = (week) => weeks.find((w) => w.week === week)?.title;
 const button = (href, text) => h('p', { class: 'actions' }, h('a', { class: 'btn primary', href }, text));
@@ -20,25 +26,26 @@ function drawNext() {
   const reviews = step.due > 0 && step.kind !== 'review'
     && h('p', { class: 'next-review' }, h('a', { href: '/review/' }, `Review ${count(step.due, 'question')} due today`));
   const parts = {
-    submit: () => [`Submit for ${step.set.test}`, `Your completion record is ready. Submit it on ${TERM.lms}.`, button(`/progress/#${testKey(step.set)}`, 'Open your record')],
-    resume: () => [`Next: finish week ${step.week}`,
+    submit: () => [`Your record for ${step.set.test} is ready.`, `Submit it on ${TERM.lms}.`, button(`/progress/#${testKey(step.set)}`, 'Open your record')],
+    resume: () => [`Shall we finish week ${step.week}?`,
       [titleOf(step.week), h('br'), !step.left ? 'Every question is answered. Open it to see your result.'
         : step.best ? `${count(step.left, 'question')} to go in your new try. Your best score, ${step.best.score} of ${step.best.total}, is kept.`
           : `${count(step.left, 'question')} to go.`],
       button(`/week-${step.week}/`, `Continue week ${step.week}`)],
-    start: () => [`Next: week ${step.week}`, titleOf(step.week), button(`/week-${step.week}/`, `Start week ${step.week}`)],
-    again: () => [`Next: week ${step.week} again`, [titleOf(step.week), h('br'), 'It is not complete yet. Your best score is kept.'], button(`/week-${step.week}/`, `Open week ${step.week}`)],
-    practice: () => [`Next: practice for ${step.set.test}`, `All ${count(step.set.weeks.length, 'week')} done. A practice test shows what to go over again.`, button(`/practice-test/#${testKey(step.set)}`, `Practice test for ${set}`)],
-    review: () => ['Next: review', `${count(step.due, 'question')} due today.`, button('/review/', 'Open review')],
-    clear: () => ['Nothing due', step.next ? `You are up to date. Your next review is ${onDay(step.next, now)}.` : 'You are up to date.', null],
+    start: () => [`Week ${step.week} is next.`, titleOf(step.week), button(`/week-${step.week}/`, `Start week ${step.week}`)],
+    again: () => [`Shall we try week ${step.week} again?`, [titleOf(step.week), h('br'), 'It is not complete yet. Your best score is kept.'], button(`/week-${step.week}/`, `Open week ${step.week}`)],
+    practice: () => [`Shall we practice for ${step.set.test}?`, `All ${count(step.set.weeks.length, 'week')} done. A practice test shows what to go over again.`, button(`/practice-test/#${testKey(step.set)}`, `Practice test for ${set}`)],
+    review: () => ['Shall we review?', `${count(step.due, 'question')} due today.`, button('/review/', 'Open review')],
+    clear: () => ['Nothing is due.', step.next ? `You are up to date. Your next review is ${onDay(step.next, now)}.` : 'You are up to date.', null],
   };
   const [title, text, action] = parts[step.kind]();
   // Someone new gets the page's own introduction, with the same button.
-  if (isEmpty(store.doc)) { fill($('#next-action'), action); return; }
-  $('#next').classList.add('known');
-  $('#next h1').textContent = title;
-  fill($('#next-text'), text);
-  fill($('#next-action'), action, reviews);
+  const known = !isEmpty(store.doc);
+  const welcome = weeks.some((w) => isOpen(w.week, now)) ? 'Ready to practice?' : 'No week is open yet.';
+  put($('#next h1'), h('span', { class: 'hello' }, hello(now)), ` ${known ? title : welcome}`);
+  $('#next').classList.toggle('known', known);
+  if (known) put($('#next-text'), text);
+  put($('#next-action'), action, known && reviews);
 }
 
 const WEEK = {
@@ -72,7 +79,7 @@ function drawSets() {
     const by = set.due ?? set.testDate;
     $('.set-count', box).textContent = isEmpty(store.doc) ? '' : `${complete} of ${of} done`;
     $('.set-due', box).textContent = submitted === 'yes' ? 'Submitted'
-      : submitted === 'changed' && !over ? `Your record has changed since you submitted it. Submit it again${by ? ` by ${longDate(by)}` : ''}.`
+      : submitted === 'changed' && !over ? `Submit again${by ? ` by ${longDate(by)}` : ''}`
         : !by ? 'Date to be announced' : over ? `Closed ${longDate(by)}` : `Submit by ${longDate(by)}`;
     $('.set-test', box).hidden = !practiceTestOpen(set, open, now);
   }

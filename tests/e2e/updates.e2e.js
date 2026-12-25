@@ -66,6 +66,8 @@ export default [
       line.trouble = () => 'drop';
       await open(page, `${line.url}/week-2/`);
       assert.match(await at(page), /^Question 1 of/);
+      // Firefox says so when a font turns out to be the sign-in page. The next page asks for it again.
+      t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !/downloadable font: rejected/.test(e)));
     },
   },
   {

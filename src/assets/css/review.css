@@ -1,18 +1,24 @@
 /* The Review page: what is due, and the study guide. Sessions are in quiz.css. */
 
-/* What to show: a row of the answer sheet, with the one that is chosen filled in. */
-.shows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--s2); list-style: none; padding: 0; }
+#study-guide > h2 {
+  margin: var(--s7) 0 var(--s4); padding-bottom: var(--s2); border-bottom: 1px solid var(--rule);
+  font: 600 var(--small)/1.6 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent);
+}
+
+/* What to show: a row of switches, each with its lamp. */
+.shows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.6rem; list-style: none; padding: 0; }
 .shows li { margin: 0; }
 .shows a {
-  display: flex; align-items: center; gap: var(--s2); min-height: 48px; padding: var(--s2) var(--s3);
-  background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius);
-  color: var(--text); font-size: var(--ui); line-height: 1.3; text-decoration: none;
+  display: flex; align-items: center; gap: 0.6rem; min-height: 48px; padding: var(--s2) var(--s3);
+  background: var(--raised); border: 1px solid var(--control); border-radius: var(--radius);
+  font: 400 var(--label)/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); text-decoration: none;
 }
-.shows a:hover { border-color: var(--ink); }
-.shows .bubble { width: 0.875rem; height: 0.875rem; }
-.shows .n { margin-left: auto; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.shows [aria-current="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
-.shows [aria-current="true"] .bubble { background: var(--ink); border-color: var(--ink); }
+.shows a:hover { border-color: var(--accent); }
+.shows a::before { content: ''; flex: none; width: 0.75rem; height: 0.75rem; border: 1.5px solid var(--control); border-radius: 50%; }
+.shows .n { margin-left: auto; letter-spacing: 0; color: var(--quiet); }
+.shows [aria-current="true"] { border-color: var(--accent); color: var(--accent); }
+.shows [aria-current="true"]::before { border-color: var(--amber); background: var(--amber); box-shadow: var(--shine); }
+@media (forced-colors: active) { .shows [aria-current="true"]::before { background: CanvasText; } }
 
 .find { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
 .find select { height: 3rem; } /* Safari takes no notice of a min-height here */
@@ -28,7 +34,7 @@ h1:has(~ * > :is(.quiz, .finish)) { font-size: var(--large); margin-bottom: var(
   #main { padding: 0; } /* or the last sheet could be an empty one */
   body:has(#printout:not(:empty)) :is(.site-head, #main > h1, #start > :not(#printout)) { display: none; }
   #printout { display: block; color: black; font-size: 10.5pt; line-height: 1.4; }
-  #printout h1 { margin: 0 0 var(--s3); font-size: var(--large); }
+  #printout h1 { margin: 0 0 var(--s3); font-size: 15pt; }
   #printout h2 { margin: var(--s5) 0 var(--s1); font-size: var(--body); break-after: avoid; }
   #printout section { break-inside: avoid; padding: 0.6em 0; border-bottom: 1px solid silver; }
   #printout ul { list-style: none; margin: 0; padding: 0 0 0 1.5em; }

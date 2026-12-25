@@ -219,7 +219,7 @@ started();                // drawn; without this, boot.js says after 12 s that t
 | `term.js` | everything that changes per semester. Free of dependencies: the build, the API and the scripts use it too |
 | `doc.js`, `store.js`, `sync.js` | how work is kept, see above |
 | `app.js` | the page's `store`, `sync` and `outbox`, `ready`, `started`, the lamp in the header, `notice()`, `openWeeks()`, `dueNow()`, `savedLine()`, `keepOpenWhile()`, `afterSwitchGoTo()`, and reloading into a newer build |
-| `quiz.js`, `question.js`, `sheet.js` | the engine; the parts a question is drawn from; the answer sheet |
+| `quiz.js`, `question.js`, `sheet.js` | the engine; the parts a question is drawn from; a lamp for each question, and the top of a result |
 | `sitting.js`, `status.js`, `standing.js` | pure: where a student is in a sitting; how they stand with a week and a test, and what to do next; the same in the words of the Progress page |
 | `guide.js`, `draw.js`, `printout.js` | which questions the study guide lists; which ones a practice test asks; the guide on paper |
 | `completion.js`, `name-form.js` | the completion record and its codes, and asking for the name on it |
@@ -238,11 +238,18 @@ styles.
 
 ### Look
 
-An exam paper. `base.css` has the tokens and the shared parts (buttons, forms, `.notice`, `.panel`, `.rows`, tables,
-`details.more`), a page's own file only what is its own. Colors only through tokens, so that both themes hold
-(`contrast.test.js`). One ink blue for what can be pressed, green and red for right and wrong, amber for the eye alone.
-Nothing smaller than 14px, controls at least 48px tall, and it works at 320px with the text twice as large
-(`access.e2e.js`).
+The console of a friendly HAL: a dark cabin with one amber eye, and the same console by day. `base.css` has the tokens
+and the shared parts (buttons, forms, `.label`, `.module`, `.notice`, `.panel`, `.rows`, tables, `details.more`), a page's
+own file only what is its own. `weeks.css` has the rows of weeks, which two pages show.
+
+- Wide letters when PAL speaks, typewriter capitals for the labels of the console, and a plain face for all that has to
+  be read and understood.
+- Amber can be pressed, or is PAL. Green is right, red is wrong or can't be undone. Colors only through tokens, so that
+  both themes hold (`contrast.test.js`).
+- The eye is also the lamp for saving: lit, pulsing, out, or red. `app.js` sets `data-lamp` on the page, and the words
+  next to the eye say the same.
+- Nothing is smaller than 14px, except the labels in capitals (13px). Buttons and answers are at least 48px tall, and
+  everything works at 320px with the text twice as large (`access.e2e.js`).
 
 ## Build and updates
 

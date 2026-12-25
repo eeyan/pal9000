@@ -4,11 +4,11 @@
 import bank from './bank/all.js';
 import { keepOpenWhile, openWeeks, ready, savedLine, started, store, sync } from './app.js';
 import { addTest, sitting } from './doc.js';
-import { $, fill, goTo, h } from './dom.js';
+import { $, fill, goTo, h, put } from './dom.js';
 import { byWeek, draw, TEST_LENGTH, weakest, weeksFor } from './draw.js';
 import { lookBackAt } from './question.js';
 import { createQuiz } from './quiz.js';
-import { sheet } from './sheet.js';
+import { report, sheet } from './sheet.js';
 import { position, tally } from './sitting.js';
 import { PRACTICE_TEST_DAYS, practiceTestDay, practiceTestOpen } from './status.js';
 import { currentSet, longDate, SETS, testKey, weekRange, zoned } from './term.js';
@@ -21,7 +21,7 @@ await ready;
 const set = named() ?? currentSet(store.now());
 const key = testKey(set);
 const root = $('#test');
-const above = h('div');
+const above = h('div', { class: 'asks' });
 root.before(above);
 $('h1').textContent = `Practice test for ${set.test}`;
 
@@ -55,15 +55,8 @@ function open(how) {
     if (position(s, questions).phase !== 'done') fill(above, offerNewOne(s));
     quiz.show(how);
   } else {
-    put(practiceTestOpen(set, openWeeks(), store.now()) ? start() : notYet(), earlier('h2', results(), s), others());
+    put(root, practiceTestOpen(set, openWeeks(), store.now()) ? start() : notYet(), earlier('h2', results(), s), others());
   }
-}
-
-// Only when it says something else: news from another device must not take the focus
-// off the button.
-function put(...content) {
-  const next = h('div', {}, content);
-  if (next.textContent !== root.textContent) fill(root, ...next.childNodes);
 }
 
 function start() {
@@ -135,10 +128,10 @@ function result(box, s, { arriving }) {
   const first = weakest(rows);
   const title = h('h2', { class: 'finish-title' }, 'Your result');
   fill(box, h('section', { class: 'finish' },
-    title,
-    h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct'),
-    sheet(s, questions),
-    arriving ? h('p', { class: 'saved-line' }, `Finished: ${moment(s.filed, store.now())}`) : savedLine(),
+    report(arriving, title,
+      h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct'),
+      sheet(s, questions),
+      arriving ? h('p', { class: 'saved-line' }, `Finished: ${moment(s.filed, store.now())}`) : savedLine()),
     h('div', { class: 'by-week' }, h('table', {},
       h('caption', { class: 'sr-only' }, 'Your result by week'),
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Week'), h('th', { scope: 'col' }, 'Correct'))),

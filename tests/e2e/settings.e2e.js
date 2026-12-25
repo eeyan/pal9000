@@ -56,7 +56,7 @@ export default [
       await laptop.waitForURL(`${t.site.url}/`);
       await drawn(laptop);
       assert.deepEqual(await weeksOf(laptop), []);
-      assert.equal(await laptop.locator('h1').textContent(), 'Practice');
+      assert.match(await laptop.locator('h1').textContent(), /Ready to practice\?$/);
 
       await t.open(laptop, '/week-1/');
       await answer(laptop, true);
@@ -294,7 +294,7 @@ export default [
       assert.deepEqual([await weeksOf(page), (await page.context().cookies()).length], [[1, 2], 0]);
       const [record] = online(t, 'acct');
       assert.equal((await t.site.store.get(record)).value.docs, undefined);
-      const text = (await page.locator('main').innerText()).replace('Save my progress online again', '');
+      const text = (await page.locator('main').innerText()).replace(/save my progress online again/i, '');
       assert.doesNotMatch(text, /online|recovery key|other device/i);
       await press(page, 'Save my progress online again');
       await see(page, 'Everything on this device is also online.');
@@ -465,6 +465,7 @@ export default [
       await saved(page);
       await t.open(page, '/settings/');
       await see(page, 'This browser does not keep your work when you close it.');
+      assert.equal(await page.locator('.site-head .lamp').textContent(), 'Saved'); // and no joke next to it
       assert.equal(await page.getByRole('button', { name: 'Someone else’s turn' }).count(), 0);
       await page.getByLabel('Dark').check();
       await see(page, 'This browser cannot store your choice.');
@@ -480,7 +481,7 @@ export default [
   {
     name: 'the home-screen hint: only after practicing on a phone, until it is closed or done',
     async run(t) {
-      const title = 'Add PAL 9000 to your home screen';
+      const title = 'Keep PAL in your pocket';
       const phone = await t.phone();
       await t.open(phone, '/');
       assert.equal(await phone.getByText(title).count(), 0);

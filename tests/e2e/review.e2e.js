@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { noteIds, noteOf, setNote, sitting } from '../../src/assets/js/doc.js';
-import { answer, drawn, goOn, progress, saved } from './kit.js';
+import { answer, drawn, goOn, progress, saved, WRONG } from './kit.js';
 import { DAY, finishWeek, idsOf, onDevice, questions, someone } from './semester.js';
 
 const text = (page, selector) => page.locator(selector).first().textContent();
@@ -56,8 +56,14 @@ export default [
       for (let i = 0; i < 2; i += 1) await answer(page);
       await page.getByText('All correct. Your next review is tomorrow.').waitFor();
       assert.equal(await page.locator('#due-count').isVisible(), false);
+      assert.equal(await page.locator('.report.just-done').count(), 1);
       await follow(page, 'Study guide');
       assert.equal(await text(page, '#due p'), 'Nothing to review today. 15 questions are scheduled. The next is due tomorrow.');
+
+      // Back at the result, its lamps are on already.
+      await page.goBack();
+      await page.locator('.report').waitFor();
+      assert.equal(await page.locator('.report.just-done').count(), 0);
     },
   },
   {
@@ -76,7 +82,7 @@ export default [
       const connected = { cookies: await again.context().cookies(), origins: [] };
       for (const other of [again, await t.laptop({ storageState: connected })]) {
         await t.open(other, '/review/');
-        assert.deepEqual([await text(other, '.quiz-n'), await text(other, '.ask'), await text(other, '.verdict')], ['Question 3 of 8', asked, 'Not correct']);
+        assert.deepEqual([await text(other, '.quiz-n'), await text(other, '.ask'), await text(other, '.verdict')], ['Question 3 of 8', asked, WRONG]);
       }
       await goOn(again);
       assert.equal(await text(again, '.quiz-n'), 'Question 4 of 8');

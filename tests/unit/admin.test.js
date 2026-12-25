@@ -11,6 +11,7 @@ import { feedbackRoutes } from '../../server/feedback.js';
 import { statsRoutes } from '../../server/stats.js';
 import { memoryStore } from '../../server/store-memory.js';
 import { connect } from '../../scripts/lib/pal-api.js';
+import site from '../../src/_data/site.js';
 import { addAttempt, progressOf } from '../../src/assets/js/doc.js';
 import { T0, TERM, world } from './server-kit.js';
 
@@ -271,12 +272,15 @@ describe('the trial of the storage', () => {
 
 // Whoever has the token can take a copy of everything.
 it.each([
+  [site.origin, true],
   ['https://pal9000.netlify.app', true],
   ['https://deploy-preview-12--pal9000.netlify.app/progress/', true],
   ['http://localhost:8080', true],
   ['http://127.0.0.1:8080', true],
   ['http://pal9000.netlify.app', false],
   ['https://pal9000.netlify.app.example.com', false],
+  [`${site.origin}.example.com`, false],
+  [site.origin.replace('//', '//deploy-preview-12--'), false],
   ['https://notpal9000.netlify.app', false],
   ['https://localhost.example.com', false],
   ['https://pal9000.netlify.app@example.com', false],

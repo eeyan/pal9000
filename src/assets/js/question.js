@@ -27,9 +27,9 @@ export function explanation(q, { options, pick = null }) {
   const others = options.filter((o) => o.key !== q.answer && o.key !== pick && q.feedback[o.key]);
   return [
     h('p', { class: 'why' }, q.feedback.correct),
-    chosen && chosen !== right && q.feedback[chosen.key] && [h('h4', {}, `Why ${chosen.letter} is not correct`), h('p', {}, q.feedback[chosen.key])],
+    chosen && chosen !== right && q.feedback[chosen.key] && [h('h4', {}, `Why ${chosen.letter} fails`), h('p', {}, q.feedback[chosen.key])],
     others.length > 0 && h('details', { class: 'more' },
-      h('summary', {}, 'Why the other answers are not correct'),
+      h('summary', {}, 'Why the other answers fail'),
       h('dl', {}, others.map((o) => h('div', {}, h('dt', {}, `${o.letter}. ${o.text}`), h('dd', {}, q.feedback[o.key]))))),
   ];
 }
@@ -79,14 +79,13 @@ export function reflection(q, store) {
   field.addEventListener('focus', () => { if (field.value === shown && shown !== noteOf(store.doc, q.id)) show(); });
   field.addEventListener('input', () => { unsaved.add(save); clearTimeout(timer); timer = setTimeout(save, 800); });
   field.addEventListener('change', save);
-  return [
-    q.reflect && [h('h4', {}, 'Reflection question'), h('p', {}, q.reflect)],
+  return h('div', { class: 'think' },
+    q.reflect && [h('h4', {}, 'Think it through'), h('p', {}, q.reflect)],
     h('details', { class: 'more note', open: shown !== '' },
       h('summary', {}, shown ? 'Your note' : 'Write a note'),
       h('label', { class: 'sr-only', for: field.id }, 'Your note on this question'),
       field,
-      h('p', { class: 'small', id: `${q.id}-note-hint` }, 'Saved with your progress. Only you can see it.')),
-  ];
+      h('p', { class: 'small', id: `${q.id}-note-hint` }, 'Saved with your progress. Only you can see it.')));
 }
 
 export function starButton(q, store) {
@@ -114,7 +113,7 @@ export function lookBackAt(q, { store, s = null, number = null, open = false }) 
   const body = () => [
     stemOf(q, { id: `back-${q.id}` }),
     h('ol', { class: 'choices' }, options.map((o) => h('li', { class: o.key === q.answer ? 'right' : o.key === pick ? 'wrong' : null },
-      h('span', { class: 'bubble', 'aria-hidden': 'true' }, o.letter),
+      h('span', { class: 'keycap', 'aria-hidden': 'true' }, o.letter),
       h('span', {}, h('span', { class: 'sr-only' }, `${o.letter}. `), o.text),
       (o.key === q.answer || o.key === pick) && h('span', { class: 'tag' }, o.key === q.answer ? (o.key === pick ? 'Your answer, correct' : 'Correct answer') : 'Your answer')))),
     explanation(q, { options, pick }),

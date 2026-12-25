@@ -42,7 +42,7 @@ export function taking() {
 // focus afterwards.
 function offers() {
   const { node: result, tell } = told();
-  const place = h('div');
+  const place = h('div', { class: 'asks' });
 
   function offer(found, from, back) {
     fill(place);

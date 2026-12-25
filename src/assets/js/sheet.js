@@ -1,4 +1,5 @@
-// The answer sheet: one bubble per question, filled in as the student goes.
+// The row of lamps, one for each question, that come on as they are answered. And the top
+// of a result, where they stand.
 
 import { h } from './dom.js';
 import { tally } from './sitting.js';
@@ -29,7 +30,13 @@ export function sheet(s, questions) {
       card.scrollIntoView({ block: 'start' });
       card.querySelector('summary').focus({ preventScroll: true });
     };
-    return h('li', {}, h('a', { class: `dot ${state}`, href: `#look-${id}`, onclick: open },
-      h('span', { class: 'sr-only' }, 'Question '), String(i + 1), h('span', { class: 'sr-only' }, `, ${{ right: 'correct', wrong: 'not correct', blank: 'not answered' }[state]}`)));
+    const lamp = h('a', { class: `dot ${state}`, href: `#look-${id}`, onclick: open },
+      h('span', { class: 'sr-only' }, 'Question '), String(i + 1), h('span', { class: 'sr-only' }, `, ${{ right: 'correct', wrong: 'not correct', blank: 'not answered' }[state]}`));
+    lamp.style.setProperty('--i', i); // for .just-done in quiz.css: they come on one after the other
+    return h('li', {}, lamp);
   }));
 }
+
+// The top of every result: what was done, the score, the lamps, and whether it is saved.
+// `arriving`: the student has come back to it, so nothing needs to light up.
+export const report = (arriving, ...content) => h('div', { class: arriving ? 'report' : 'report just-done' }, content);

@@ -35,6 +35,14 @@ export function fill(node, ...children) {
   return node;
 }
 
+// The same, but only when it says something else now, or a link leads somewhere else: news
+// from another tab or device must not take the focus off a button, or a selection away.
+export function put(node, ...children) {
+  const next = h('div', {}, children);
+  const gist = (box) => [box.textContent, ...$$('a', box).map((a) => a.getAttribute('href'))].join(' ');
+  if (gist(next) !== gist(node)) fill(node, ...next.childNodes);
+}
+
 // Say something to a screen reader without moving the focus. Set twice, so that
 // the same words are read again.
 export function say(text) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% if title %}{{ title }} | {% endif %}{{ site.name }}</title>
   <meta name="description" content="Weekly practice questions for {{ term.course }}: {{ term.courseTitle }}, {{ term.label }}.">
-  <meta name="theme-color" content="#f7f7f5">
+  <meta name="theme-color" content="#f4f1ea">
 {% if not private %}  <meta name="visits" content="counted" data-to="{{ site.counter.to }}" data-site="{{ site.counter.site }}" data-on="{{ site.origin }}">
 {% endif %}{% if movedTo %}  <meta http-equiv="refresh" content="0; url={{ movedTo }}">
 {% endif %}  <script src="/boot.js"></script>
@@ -14,10 +14,10 @@
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
   <meta property="og:title" content="{% if title %}{{ title }} | {% endif %}{{ site.name }}">
   <meta property="og:description" content="Weekly practice questions for {{ term.course }}: {{ term.courseTitle }}.">
-  <meta property="og:image" content="{{ site.origin }}/assets/icons/share.png">
+  <meta property="og:image" content="{{ site.origin }}/assets/icons/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preload" href="/assets/fonts/ibm-plex-sans-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ build.assets }}/css/base.css">
+{% for font in ['michroma-400', 'ibm-plex-sans-var', 'ibm-plex-mono-400', 'ibm-plex-mono-600'] %}  <link rel="preload" href="/assets/fonts/{{ font }}.woff2" as="font" type="font/woff2" crossorigin>
+{% endfor %}  <link rel="stylesheet" href="{{ build.assets }}/css/base.css">
 {% for name in css %}  <link rel="stylesheet" href="{{ build.assets }}/css/{{ name }}.css">
 {% endfor %}{% set main = script or 'page.js' %}
 {% for file in main | imports %}  <link rel="modulepreload" href="{{ build.assets }}/js/{{ file }}">
@@ -27,7 +27,7 @@
   <a class="skip" href="#main">Skip to the content</a>
   <header class="site-head">
     <div class="ident">
-      <a class="mark" href="/"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><circle class="eye-rim" cx="12" cy="12" r="11"/><circle class="eye-iris" cx="12" cy="12" r="8"/><circle class="eye-pupil" cx="12" cy="12" r="2.75"/></svg><span>PAL 9000</span></a>
+      <a class="mark" href="/"><span class="eye" aria-hidden="true"></span><span>PAL <b>9000</b></span></a>
       <a class="lamp" data-lamp-text href="/settings/#saving" hidden></a>
     </div>
     <a class="to-settings" href="/settings/"{% if section == 'settings' %} aria-current="page"{% endif %}>Settings</a>

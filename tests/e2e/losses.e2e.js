@@ -14,7 +14,8 @@ const started = (how) => answerAll(someone(), 'week-1', ids, { at: Date.now() - 
 
 const text = (page, selector) => page.locator(selector).first().textContent();
 const at = (page) => text(page, '.quiz-n');
-const lamp = (page) => text(page, '.site-head [data-lamp-text]');
+// (On a wide screen PAL adds a few words of its own.)
+const lamp = (page) => page.locator('.site-head [data-lamp-text]').evaluate((n) => n.firstChild?.textContent ?? '');
 const answers = async (page) => Object.keys(Object.values((await progress(page)).open['week-1'].starts)[0].picks);
 
 // A browser that has nothing left of this student but the cookies: after Safari has

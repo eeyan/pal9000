@@ -15,7 +15,8 @@ const MEANING = {
 };
 
 // The token opens the way to what every student has saved. So it goes to this site and to
-// nobody else: where it lives, its previews, and a copy that runs on this machine.
+// nobody else: where it lives (src/_data/site.js), the address that the host gave it and those
+// of its previews, and a copy that runs on this machine.
 const OURS = /^([\w-]+--)?pal9000\.netlify\.app$/;
 
 // → the address without anything after the host, or a Problem
@@ -24,7 +25,7 @@ function originOf(address) {
   try {
     url = new URL(address);
   } catch {
-    throw new Problem(`"${address}" is not a web address. It should look like https://pal9000.netlify.app.`);
+    throw new Problem(`"${address}" is not a web address. It should look like ${site.origin}.`);
   }
   const here = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !(here && url.protocol === 'http:')) {

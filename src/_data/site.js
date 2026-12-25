@@ -4,7 +4,7 @@
 // docs/RUNBOOK.md.
 export default {
   name: 'PAL 9000',
-  origin: 'https://pal9000.netlify.app',
+  origin: 'https://pal9000.app',
   counter: {
     to: 'https://stats.ianjoshua.com/api/send',
     site: 'c4244f82-9345-4b28-981c-ac5346fd6baf',

@@ -106,4 +106,60 @@ export default [
       assert.deepEqual(wide, []);
     },
   },
+  {
+    name: 'on a phone of any width nothing moves at a save, and the number of a week stays in one piece next to a long state',
+    browsers: ['chromium', 'webkit'],
+    async run(t) {
+      const now = Date.now();
+      const below = finishWeek(someone(), 1, { at: now - 9 * DAY, missed: 5 });
+      const page = await t.phone();
+      await onDevice(page, answerAll(below, 'week-1', idsOf(1), { at: now - DAY / 48, mix: true, left: 3, mode: 'week' }).doc);
+      const widths = Array.from({ length: 23 }, (_, i) => 320 + i * 5);
+      const wrong = [];
+      const at = async (width, look, args) => {
+        await page.setViewportSize({ width, height: 700 });
+        wrong.push(...(await page.evaluate(look, args)).map((what) => `${width}: ${what}`));
+      };
+
+      await t.open(page, '/');
+      assert.equal(await page.locator('[data-week="1"] .week-state').textContent(), `4 of 9. New try: ${idsOf(1).length - 3} of 9 answered`);
+      for (const width of widths) {
+        await at(width, () => {
+          const [one, five] = [1, 5].map((n) => document.querySelector(`[data-week="${n}"] .week-n`).getBoundingClientRect().height);
+          return one > five ? ['W01 is on several lines'] : [];
+        });
+      }
+      await t.open(page, '/week-3/');
+      const bars = ['All weeks', 'Study guide'].flatMap((back) => ['Question 10 of 15', 'Second try, 1 of 3'].map((n) => [back, n]));
+      for (const width of widths) {
+        await at(width, (all) => {
+          const [bar, head] = ['.quiz-bar', '.site-head'].map((s) => document.querySelector(s));
+          const heights = (words) => {
+            for (const lamp of document.querySelectorAll('[data-lamp-text]')) { lamp.hidden = false; lamp.textContent = words; }
+            return [bar, head].map((node) => Math.round(node.getBoundingClientRect().height)).join();
+          };
+          return all.filter(([back, n]) => {
+            bar.querySelector('a').textContent = back;
+            bar.querySelector('.quiz-n').textContent = n;
+            return heights('Saved') !== heights('Saving…');
+          }).map((texts) => `the page moves at a save (${texts.join(', ')})`);
+        }, bars);
+      }
+      assert.deepEqual(wrong, []);
+    },
+  },
+  {
+    name: 'the Practice page keeps the focus on a button when the student comes back to it',
+    async run(t) {
+      const page = await t.laptop();
+      await onDevice(page, busy());
+      await t.open(page, '/');
+      const focused = () => page.evaluate(() => document.activeElement.textContent);
+      await page.locator('#next-action .btn').focus();
+      const before = await focused();
+      assert.match(before, /week 3/);
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      assert.equal(await focused(), before);
+    },
+  },
 ];

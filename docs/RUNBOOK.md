@@ -253,7 +253,7 @@ git commit -m "Week 4 is open [deploy]" content/questions/week-04.yaml && git pu
 **3. See that it is there**, some minutes later:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://pal9000.netlify.app/week-4/
+curl -s -o /dev/null -w '%{http_code}\n' https://pal9000.app/week-4/
 ```
 
 `200` is yes, `404` is not yet. If it is still `404` after ten minutes:
@@ -507,15 +507,21 @@ Only between two semesters. What a browser has stored belongs to an address, so 
 and passkeys from the old address don't work. Only a code from a device, or the recovery key typed in, brings the
 progress along.
 
-1. Netlify and the DNS: the launch order in the planning folder's `INFRA.md` **(untried)**. If the address doesn't end
-   in `.app`, make sure that it opens only with https. The privacy page relies on that.
-2. `src/_data/site.js`: `origin`. The pages, the commands and the counting of visits take the address from there.
+1. The DNS: the nameservers at the registrar and the records, as in the launch order in the planning folder's
+   `INFRA.md`. If the address doesn't end in `.app`, make sure that it opens only with https. The privacy page relies
+   on that.
+2. Netlify, once the DNS answers: the site → Domain management → "Add domain" → "Add a domain you already own". The
+   certificate comes by itself. Until it is there, a browser warns, and `npm run pal -- health` says "Could not reach …"
+   with `CERT` in it.
+3. `src/_data/site.js`: `origin`. The pages, the commands and the counting of visits take the address from there.
    Nothing else in the code has it. `README.md` and `homepage` in `package.json` link to the site.
-3. Deploy. `npm run pal -- health` then asks the new address.
-4. The links in Brightspace and in the announcements.
+4. Deploy. `npm run pal -- health` then asks the new address.
+5. The links in Brightspace and in the announcements.
 
-`netlify.toml` needs a change only to send visitors on from the old address, or if the visit counter moves: that address
-is in the security policy.
+**The old address goes on working**, `pal9000.netlify.app` too. It shows the same site, but what a student does there is
+not in the browser's storage for the new one: to them it looks lost. So send visitors on, with a redirect in
+`netlify.toml` that has `force = true` and the status 302. (Browsers remember a 301 for good, and then there is no way
+back.) That file also needs a change if the visit counter moves: its address is in the security policy.
 
 If it has to be in the middle of a semester, leave the old address working next to the new one, and don't send anybody
 on. Both show the same site and the same storage. Each student then connects the new one once: Settings → "Show code" at
