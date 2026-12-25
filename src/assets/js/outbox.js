@@ -21,7 +21,7 @@ export function createOutbox({ storage, store, clock = Date.now, serverCopy = SE
 
   // Nobody asked the student for the totals. So they don't go from a device that
   // keeps everything to itself, not even if they were put here before that.
-  const wanted = (x) => x?.term === TERM.id && clock() - x.at < KEEP_MS && (x.path !== 'stats' || (serverCopy && !store.localOnly));
+  const wanted = (x) => x.term === TERM.id && clock() - x.at < KEEP_MS && (x.path !== 'stats' || (serverCopy && !store.localOnly));
 
   // In a browser that stores nothing there is never anything in the box.
   function keys() {

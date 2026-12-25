@@ -3,7 +3,7 @@ import { feedbackRoutes } from '../../server/feedback.js';
 import { memoryStore } from '../../server/store-memory.js';
 import { addAttempt } from '../../src/assets/js/doc.js';
 import { TEXT_MAX } from '../../src/assets/js/topics.js';
-import { T0, world } from './server-kit.js';
+import { T0, TERM, world } from './server-kit.js';
 
 const DAY = 86_400_000;
 const nonce = () => crypto.randomUUID().replaceAll('-', '');
@@ -31,7 +31,7 @@ describe('writing to the instructor', () => {
   it('nothing tells who wrote it, even if the browser sends more than it should', async () => {
     const w = open();
     const d = w.device();
-    d.doc = addAttempt(d.doc, 1, { at: T0, score: 9, total: 10 }, T0);
+    d.doc = addAttempt(d.doc, 1, { at: T0, score: 9, total: 10 });
     await d.sync(); // a student with a record, a pass and a cookie
     const before = new Set(w.store.rows.keys());
     w.now += 1_234_567;
@@ -91,6 +91,15 @@ describe('writing to the instructor', () => {
     for (const page of ['/settings/?code=7KQ4M2XP#key', '/settings/#7KQ4M2XP', 'https://evil.example/', { a: 1 }, `/${'x'.repeat(200)}`]) await send(w, site({ page, build: { b: 1 } }));
     expect((await admin(w)).entries.map((e) => e.page).sort()).toEqual(['/settings/', '/settings/', null, null, null]);
     expect(JSON.stringify(rows(w))).not.toMatch(/7KQ4M2XP|object/);
+  });
+
+  it('an answer that cannot be one is not kept, and does not stop the message', async () => {
+    const w = open();
+    for (const pick of ['E', 'AB', '', ['A'], { a: 1 }, 2]) expect((await send(w, report({ pick, mixed: 'yes' }))).status).toBe(200);
+    expect((await send(w, site({ pick: 'A', mixed: true, question: 'w04-q07' }))).status).toBe(200);
+    const { entries } = await admin(w);
+    expect(entries.map((e) => [e.pick, e.mixed])).toEqual(Array(7).fill([null, false]));
+    expect(entries.find((e) => e.kind === 'site').question).toBeNull();
   });
 
   it('a program that fills in the hidden field is told that all went well, and leaves nothing', async () => {
@@ -175,7 +184,7 @@ describe('reading it', () => {
     const w = open();
     const heavy = '\ud83d'.repeat(TEXT_MAX); // half an emoji each, the costliest text there is
     for (let i = 0; i < 600; i += 1) {
-      await w.store.set(`feedback/SP2027/${String(i).padStart(32, '0')}`, { on: i < 590 ? '2027-02-01' : '2027-02-02', kind: 'site', about: null, text: heavy, question: null, page: null, build: null, done: false });
+      await w.store.set(`feedback/${TERM}/${String(i).padStart(32, '0')}`, { on: i < 590 ? '2027-02-01' : '2027-02-02', kind: 'site', about: null, text: heavy, question: null, page: null, build: null, done: false });
     }
     const { entries, total } = await admin(w);
     expect(total).toBe(600);
