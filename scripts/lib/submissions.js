@@ -139,13 +139,23 @@ const DOS = 'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒá
 const fromDos = (bytes) => Array.from(bytes, (b) => (b < 128 ? String.fromCharCode(b) : DOS[b - 128])).join('');
 
 // HTML as text, with a line break wherever a browser would start a new line. Pictures
-// leave a mark, since a screenshot may be all there is.
+// leave a mark, since a screenshot may be all there is. It goes from element to element
+// without calling itself: thousands of them inside each other would end that with an
+// error, and the check of the whole class with it.
 function htmlToText(html) {
-  const $ = cheerio.load(html);
-  $('script, style, head').remove();
-  $('br').replaceWith('\n');
-  $('img').replaceWith(' [picture] ');
-  $('td, th').append(' ');
-  $('p, div, li, tr, pre, h1, h2, h3, h4, h5, h6').append('\n');
-  return $.root().text();
+  const text = [];
+  const todo = [cheerio.load(html).root()[0]];
+  while (todo.length) {
+    const next = todo.pop();
+    if (typeof next === 'string') text.push(next);
+    else if (next.type === 'text') text.push(next.data);
+    else if (next.name === 'br') text.push('\n');
+    else if (next.name === 'img') text.push(' [picture] ');
+    else if (!/^(script|style|head)$/.test(next.name)) {
+      if (/^(p|div|li|tr|pre|h[1-6])$/.test(next.name)) todo.push('\n');
+      if (/^t[dh]$/.test(next.name)) todo.push(' ');
+      for (let child = next.lastChild; child; child = child.prev) todo.push(child);
+    }
+  }
+  return text.join('');
 }

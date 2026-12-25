@@ -370,6 +370,14 @@ describe('what the course site hands out is read', () => {
     expect(read([[`${from(1, 'A B')}/a.txt`, Buffer.from('Name: Ana Beltr\u00e1n', 'latin1')]]).submissions[0].text).toBe('Name: Ana Beltrán\n');
   });
 
+  it('even if one page is thousands of elements deep, so that it can\'t stop the check of the others', () => {
+    const { submissions } = read([
+      [`${from(1, 'Ana Beltrán')}/a.html`, `${'<div>'.repeat(9000)}W01`],
+      [`${from(2, 'Hana Kim')}/a.html`, '<table><tr><td>W01<td>80%</table>'],
+    ]);
+    expect(submissions.map((s) => s.text.trim())).toEqual(['W01', 'W01 80%']);
+  });
+
   it('or refused, if the download is damaged, and never read by half', () => {
     const whole = zipOf([[`${from(1, 'Ana Beltrán')}/a.txt`, record('Ana Beltrán', every(12))], [`${from(2, 'Hana Kim')}/a.txt`, 'x']]);
     const flipped = Buffer.from(whole);
