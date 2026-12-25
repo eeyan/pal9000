@@ -135,10 +135,11 @@ function result(box, s, { arriving }) {
   const first = weakest(rows);
   const title = h('h2', { class: 'finish-title' }, 'Your result');
   fill(box, h('section', { class: 'finish' },
-    title,
-    h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct'),
-    sheet(s, questions),
-    arriving ? h('p', { class: 'saved-line' }, `Finished: ${moment(s.filed, store.now())}`) : savedLine(),
+    h('div', { class: arriving ? 'report' : 'report just-done' },
+      title,
+      h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct'),
+      sheet(s, questions),
+      arriving ? h('p', { class: 'saved-line' }, `Finished: ${moment(s.filed, store.now())}`) : savedLine()),
     h('div', { class: 'by-week' }, h('table', {},
       h('caption', { class: 'sr-only' }, 'Your result by week'),
       h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Week'), h('th', { scope: 'col' }, 'Correct'))),

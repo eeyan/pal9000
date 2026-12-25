@@ -124,10 +124,11 @@ function finish(box, key, s, { arriving }) {
   const due = dueNow().length;
   const title = h('h2', { class: 'finish-title' }, key === 'review' ? 'Review complete' : 'Practice complete');
   fill(box, h('section', { class: 'finish' },
-    title,
-    h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
-    sheet(s, questions),
-    savedLine(),
+    h('div', { class: arriving ? 'report' : 'report just-done' },
+      title,
+      h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
+      sheet(s, questions),
+      savedLine()),
     h('p', {}, comingBack(ids)),
     h('p', { class: 'actions' },
       key === 'practice' ? button('Practice again', () => begin('practice'), 'primary')

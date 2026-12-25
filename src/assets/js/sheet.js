@@ -1,4 +1,4 @@
-// The answer sheet: one bubble per question, filled in as the student goes.
+// The answer sheet: a lamp for each question, which comes on when it is answered.
 
 import { h } from './dom.js';
 import { tally } from './sitting.js';
@@ -29,7 +29,9 @@ export function sheet(s, questions) {
       card.scrollIntoView({ block: 'start' });
       card.querySelector('summary').focus({ preventScroll: true });
     };
-    return h('li', {}, h('a', { class: `dot ${state}`, href: `#look-${id}`, onclick: open },
-      h('span', { class: 'sr-only' }, 'Question '), String(i + 1), h('span', { class: 'sr-only' }, `, ${{ right: 'correct', wrong: 'not correct', blank: 'not answered' }[state]}`)));
+    const lamp = h('a', { class: `dot ${state}`, href: `#look-${id}`, onclick: open },
+      h('span', { class: 'sr-only' }, 'Question '), String(i + 1), h('span', { class: 'sr-only' }, `, ${{ right: 'correct', wrong: 'not correct', blank: 'not answered' }[state]}`));
+    lamp.style.setProperty('--i', i); // for .just-done in quiz.css: they come on one after the other
+    return h('li', {}, lamp);
   }));
 }

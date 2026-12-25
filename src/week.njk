@@ -11,7 +11,7 @@ permalink: "/week-{{ w.week }}/"
 eleventyComputed:
   title: "Week {{ w.week }}: {{ w.title | safe }}"
 ---
-<h1 class="week-heading"><span class="week-n">Week {{ w.week }}</span> {{ w.title }}</h1>
+<h1 class="week-heading"><span class="label kicker">Week {{ w.week }}</span> {{ w.title }}</h1>
 <div id="quiz">
   <p>Loading questions…</p>
   <p class="small">If the questions do not appear, check your connection and reload the page.</p>

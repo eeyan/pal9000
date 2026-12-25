@@ -1,15 +1,15 @@
 /* Settings, and connecting a device. */
 
-.page > section { border-top: 1px solid var(--rule); margin-top: var(--s5); }
-.page > section > h2 { margin-top: var(--s5); }
-.page > h1 + section { border-top: 0; margin-top: 0; }
-.page > h1 + section > h2 { margin-top: 0; }
+/* How saving stands, next to the eye that shows the same. */
+.status { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: start; margin-bottom: var(--s4); }
+.status .eye { width: 2.5rem; height: 2.5rem; margin-top: var(--s1); }
+.status p:last-child, .status > div > :last-child { margin-bottom: 0; }
 
 .told { font-weight: 600; }
-.page > section .problem { margin-bottom: var(--s4); }
-.panel .code { font-size: 1.25rem; }
+.module .problem { margin-bottom: var(--s4); }
+.panel .code { font-size: 1.25rem; color: var(--accent); }
 #devices .panel .code { font-size: 2rem; }
-.qr { display: block; width: 12rem; max-width: 100%; height: auto; margin-bottom: var(--s4); }
+.qr { display: block; width: 12rem; max-width: 100%; height: auto; margin-bottom: var(--s4); border-radius: var(--radius); }
 
 /* A button or a link in a line of its own that is less than the others. */
 .actions > .link, [data-part="code"] > p > a { min-height: 48px; padding: var(--s3) 0; }
@@ -21,13 +21,13 @@
 .ways > :has(.panel) { flex: 1 0 100%; }
 
 details.more > :last-child { margin-bottom: var(--s4); }
-/* What comes next has a rule above it. (flow-root keeps the last margin inside.) */
+/* What comes next has an edge of its own. (flow-root keeps the last margin inside.) */
 #copy .more { display: flow-root; margin: 0; }
-.page > section :is(.more, .rows > li:last-child) { border-bottom: 0; }
+.module :is(.more, .rows > li:last-child) { border-bottom: 0; }
 
 fieldset { border: 0; margin: 0 0 var(--s4); padding: 0; min-width: 0; }
 .pick { display: flex; align-items: center; gap: var(--s3); min-height: 48px; font-weight: 400; cursor: pointer; }
-.pick input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ink); }
+.pick input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
 
 /* ---------- connecting a device ---------- */
 

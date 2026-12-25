@@ -142,7 +142,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
       const tag = state && (state === 'wrong' ? 'Your answer' : o.key === picked ? 'Your answer, correct' : 'Correct answer');
       return h('label', { class: state ? `option ${state}` : 'option' },
         h('input', { type: 'radio', name: 'answer', value: o.key, checked: o.key === picked, disabled: answer !== null }),
-        h('span', { class: 'bubble', 'aria-hidden': 'true' }, o.letter),
+        h('span', { class: 'keycap', 'aria-hidden': 'true' }, o.letter),
         h('span', { class: 'option-text' }, h('span', { class: 'sr-only' }, `${o.letter}. `), o.text),
         tag && h('span', { class: 'tag' }, tag));
     }));
@@ -190,7 +190,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     const { complete: allAnswered, total, right: score, missed } = tally(s, questions);
     const missedBefore = !right && !at.again && (store.doc.seen[q.id]?.wrong.length ?? 0) > 1;
 
-    const verdict = h('h3', { class: right ? 'verdict right' : 'verdict wrong' }, mark(right), right ? 'Correct' : 'Not correct');
+    const verdict = h('h3', { class: right ? 'verdict right' : 'verdict wrong' }, mark(right), right ? 'Affirmative.' : 'I’m sorry. That’s not it.');
     const goOn = () => {
       if (tooSoon()) return;
       change((doc, now) => moveOnInSitting(doc, key, now, mine));

@@ -51,8 +51,8 @@ export function installHint(box) {
   draw = () => {
     if (closed()) return;
     fill(box, h('div', { class: 'panel' },
-      h('h2', {}, 'Add PAL 9000 to your home screen'),
-      p('It opens like an app and works without a connection.'),
+      h('h2', {}, 'Keep PAL in your pocket'),
+      p('Add PAL 9000 to your home screen. It opens like an app and works without a connection.'),
       !question && p(android ? 'Open the browser menu, then tap Add to Home screen.' : 'Tap Share, then Add to Home Screen. If you do not see Share, tap ••• first.'),
       !android && h('p', { class: 'small' }, 'If the app does not show your progress, open Settings here, tap “Show code”, and enter that code in the app.'),
       actions(question && button('btn', 'Add to home screen', ask), button('btn', 'Close', close))));

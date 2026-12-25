@@ -54,10 +54,11 @@ function results(box, { right, total, missed = [], s = null, arriving = false })
   const better = best && best.score / best.total > right / total;
   const title = h('h2', { class: 'finish-title' }, complete ? `Week ${week} complete` : `Week ${week} is not complete yet`);
   fill(box, h('section', { class: 'finish' },
-    title,
-    h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
-    s && sheet(s, questions),
-    savedLine(),
+    h('div', { class: arriving ? 'report' : 'report just-done' },
+      title,
+      h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
+      s && sheet(s, questions),
+      savedLine()),
     !complete && h('p', {}, `You need ${goalFor(total)} of ${total} to complete this week. Your best score is kept.`),
     better && h('p', {}, `Your best score, ${best.score} of ${best.total}, is kept.`),
     s && h('p', {}, comingBack(missed)),

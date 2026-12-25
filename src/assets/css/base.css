@@ -1,45 +1,62 @@
-/* PAL 9000: an exam paper, not a control panel. A plain page, ruled rows, one ink.
+/* PAL 9000: the console of a friendly HAL. A dark cabin, one amber eye, and somebody in
+   there who is on the student's side.
 
-   Color has jobs and nothing else has color. Ink blue is what can be pressed.
-   Green and red are right and wrong. Amber is the eye in the corner, which is
-   also the lamp that shows whether work is being saved.
+   Three voices. PAL speaks in Michroma, the wide letters of a cockpit: the headline of a
+   page, the verdict on an answer, a score. The console is labeled in typewriter capitals:
+   tabs, buttons, states, W03. What has to be read and understood is in Plex Sans.
 
-   The thing to remember the site by is the answer sheet: a row of bubbles that
-   fill in as the student goes (quiz.css). */
+   Colors have jobs. Amber can be pressed, or is PAL. Green is right, and done. Red is
+   wrong, or can't be undone. The eye in the corner is also the lamp that shows whether
+   work is being saved: a red eye means what it means in the movie. */
 
 @font-face { font-family: 'Michroma'; font-display: swap; src: url('/assets/fonts/michroma-400.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 400 600; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-var.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Sans'; font-weight: 400 600; font-style: italic; font-display: swap; src: url('/assets/fonts/ibm-plex-sans-italic-var.woff2') format('woff2'); }
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: swap; src: url('/assets/fonts/ibm-plex-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 600; font-display: swap; src: url('/assets/fonts/ibm-plex-mono-600.woff2') format('woff2'); }
 
-/* Every pair used for text is at least 4.5:1, every edge of a control at least
-   3:1 (tests/unit/contrast.test.js). */
+/* The console by day, with the sun on it. Every pair used for text is at least 4.5:1,
+   every edge of a control at least 3:1 (tests/unit/contrast.test.js). */
 :root {
-  --page: #f7f7f5;
-  --surface: #ffffff;
-  --rule: #d5d5cf;
-  --control: #767a80;
-  --text: #1b1d21;
-  --quiet: #54585f;
-  --ink: #1f3a5f;
-  --ink-hover: #162b47;
-  --on-ink: #ffffff;
-  --link: #1f4e8c;
-  --right: #0f6b3f;
-  --right-tint: #e6f3ec;
-  --wrong: #a4262c;
-  --wrong-tint: #faeaea;
+  --page: #f4f1ea;
+  --surface: #fbf9f4;
+  --raised: #eeeae0;
+  --rule: #cdc7b8;
+  --control: #837c69;
+  --text: #26231c;
+  --quiet: #5b564a;
+  --accent: #7d5300; /* amber, as dark as text and edges have to be on a light page */
+  --amber: #ffb000; /*  amber itself: buttons and lamps */
+  --amber-hover: #ffc44d;
+  --on-amber: #131007;
+  --right: #157a46;
+  --right-tint: #e3efe2;
+  --wrong: #b42328;
+  --wrong-tint: #f6e4df;
   --note: #6b4700;
-  --note-tint: #fff4d9;
-  --amber: #ffb000;
-  --eye-rim: #1b1d21;
-  --eye-pupil: #fff3d6;
+  --note-tint: #f6ead0;
+  --note-edge: #c2a468;
+  --glow: #eadfc6;
 
-  --small: 0.875rem; /*  14px, and nothing is smaller */
-  --ui: 1rem; /*         16px: labels, buttons, status */
+  --eye-lit: radial-gradient(circle at 50% 42%, #ffe9b0 0 14%, #ffb000 42%, #7a4d00 78%, #241800 100%);
+  --eye-out: radial-gradient(circle at 50% 42%, #8d8574 0 14%, #575043 45%, #26221a 100%);
+  --eye-red: radial-gradient(circle at 50% 42%, #ffc9c9 0 14%, #f2555a 42%, #6d1417 78%, #1f0506 100%);
+  --shine: 0 0 14px rgb(255 176 0 / 0.6);
+  --shine-more: 0 0 26px rgb(255 176 0 / 0.95);
+  --shine-red: 0 0 14px rgb(242 85 90 / 0.6);
+  --shine-right: 0 0 8px rgb(21 122 70 / 0.4);
+  --shine-wrong: 0 0 8px rgb(180 35 40 / 0.3);
+  --shine-score: none;
+
+  --voice: 'Michroma', 'IBM Plex Sans', system-ui, sans-serif;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --label: 0.8125rem; /* 13px: capitals only, and nothing is smaller */
+  --small: 0.875rem; /*  14px */
+  --ui: 1rem; /*         16px */
   --body: 1.0625rem; /*  17px: reading */
-  --large: 1.25rem; /*   20px: h2, results */
-  --title: clamp(1.5rem, 1.3rem + 1vw, 1.875rem); /* 24 to 30px */
+  --large: 1.25rem; /*   20px */
+  --title: clamp(1.375rem, 1.1rem + 1.6vw, 1.875rem); /* 22 to 30px */
 
   --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
   --radius: 6px;
@@ -49,36 +66,40 @@
 /* (Paper is always light.) */
 @media screen {
   :root[data-theme="dark"] {
-    --page: #121417;
-    --surface: #1b1e23;
-    --rule: #343941;
-    --control: #7d848f;
-    --text: #eceae5;
-    --quiet: #b0b3b8;
-    --ink: #9cc3f5;
-    --ink-hover: #b9d5f8;
-    --on-ink: #0c1a2b;
-    --link: #9cc3f5;
-    --right: #6fd6a0;
-    --right-tint: #14291f;
-    --wrong: #ff9a94;
-    --wrong-tint: #33191b;
-    --note: #ffcf66;
-    --note-tint: #2b2310;
-    --eye-rim: #eceae5;
-    --eye-pupil: #3a2800;
+    --page: #0b0c10;
+    --surface: #12141a;
+    --raised: #171a22;
+    --rule: #333947;
+    --control: #636c85;
+    --text: #e8e6e1;
+    --quiet: #a5a197;
+    --accent: #ffb000;
+    --right: #3dd68c;
+    --right-tint: #10221c;
+    --wrong: #ff6468;
+    --wrong-tint: #261519;
+    --note: #ffdd88;
+    --note-tint: #1b160b;
+    --note-edge: #6b4e14;
+    --glow: #221a08;
+    --eye-out: radial-gradient(circle at 50% 42%, #6b6455 0 14%, #3a352b 45%, #17140e 100%);
+    --shine-right: 0 0 8px rgb(61 214 140 / 0.55);
+    --shine-wrong: 0 0 8px rgb(255 100 104 / 0.45);
+    --shine-score: 0 0 28px rgb(255 176 0 / 0.35);
     color-scheme: dark;
   }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+::selection { background: var(--amber); color: var(--on-amber); }
 
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding: var(--s4) 0 6rem; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding: var(--s4) 0 6rem; }
 body {
   margin: 0; min-height: 100svh; display: flex; flex-direction: column;
-  background: var(--page); color: var(--text);
-  font: 400 var(--body)/1.6 'IBM Plex Sans', system-ui, sans-serif;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); /* a phone on its side, with its camera in the way */
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow), transparent 60%) no-repeat, var(--page);
+  color: var(--text); font: 400 var(--body)/1.6 var(--sans);
   overflow-wrap: break-word; /* (in a grid that takes minmax(0, 1fr) for the column) */
 }
 
@@ -88,7 +109,8 @@ body {
 .page { flex: 1; padding-bottom: var(--s7); container: page / inline-size; }
 
 h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.3; text-wrap: balance; }
-h1 { font-size: var(--title); margin-bottom: var(--s4); }
+h1, .voice { font: 400 var(--title)/1.35 var(--voice); letter-spacing: 0.03em; }
+h1 { margin-bottom: var(--s4); }
 h2 { font-size: var(--large); margin: var(--s6) 0 var(--s3); }
 h3, h4 { font-size: var(--body); margin: var(--s5) 0 var(--s1); }
 p, ul, ol, dl { margin: 0 0 var(--s4); }
@@ -96,11 +118,19 @@ ul, ol { padding-left: 1.4em; }
 li + li { margin-top: var(--s2); }
 dt { font-weight: 600; }
 dd { margin: 0 0 var(--s3); }
-a, .link { color: var(--link); text-underline-offset: 0.2em; }
-code, .code { font: 400 1em/1.5 'IBM Plex Mono', ui-monospace, monospace; }
+a, .link { color: var(--accent); text-underline-offset: 0.2em; }
+code, .code { font: 400 1em/1.5 var(--mono); }
 .small { font-size: var(--small); color: var(--quiet); }
 
-:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 2px; }
+/* What the console is labeled with. */
+.label, .tabs a, .to-settings, .lamp, .btn, .site-foot nav a, details.more > summary, thead th {
+  font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.1em;
+}
+.label, .tabs a, .to-settings, .lamp, .site-foot nav a, details.more > summary, thead th { font-size: var(--label); font-weight: 400; }
+/* Above a headline: where this is. */
+.kicker { margin: 0 0 var(--s3); color: var(--accent); }
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 /* Focused by a script, to be read out; a box around a heading would look like an error. */
 [tabindex="-1"]:focus { outline: none; }
 
@@ -112,87 +142,99 @@ code, .code { font: 400 1em/1.5 'IBM Plex Mono', ui-monospace, monospace; }
 /* ---------- header ---------- */
 
 .site-head {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--s5);
-  padding-top: max(var(--s2), env(safe-area-inset-top)); margin-bottom: var(--s5); border-bottom: 1px solid var(--rule);
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--s4);
+  padding-top: max(var(--s2), env(safe-area-inset-top)); margin-bottom: var(--s6); border-bottom: 1px solid var(--rule);
 }
-.ident { flex: 1 1 0; min-width: min-content; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); }
+.ident { flex: 1 1 0; min-width: min-content; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); }
 .mark {
-  display: inline-flex; align-items: center; gap: var(--s3); min-height: 48px;
-  font: 400 1rem/1 'Michroma', sans-serif; letter-spacing: 0.06em; color: var(--text); text-decoration: none;
+  display: inline-flex; align-items: center; gap: 0.8rem; min-height: 48px;
+  font: 400 1.125rem/1 var(--voice); letter-spacing: 0.12em; color: var(--text); text-decoration: none;
 }
-.eye { width: 1.5rem; height: 1.5rem; flex: none; }
-.eye-rim { fill: none; stroke: var(--eye-rim); stroke-width: 1.5; }
-.eye-iris { fill: var(--amber); }
-.eye-pupil { fill: var(--eye-pupil); }
+.mark b { font-weight: 400; color: var(--accent); }
 
-/* The eye is a lamp: lit when work is saved, flickering while it's being saved,
-   out when there's no connection. The words next to it say the same. */
-[data-lamp="off"] .eye-iris { fill: none; stroke: var(--control); stroke-width: 1.5; }
-[data-lamp="off"] .eye-pupil { fill: var(--control); }
-[data-lamp="warn"] .eye-iris { fill: var(--wrong); }
-.lamp { font-size: var(--small); color: var(--quiet); }
-a.lamp { display: inline-flex; align-items: center; min-height: 32px; text-decoration: none; }
-a.lamp:hover { text-decoration: underline; }
-[data-lamp="off"] .lamp, [data-lamp="warn"] .lamp { color: var(--text); font-weight: 600; }
+/* The eye is a lamp: lit when work is saved, pulsing while it's being saved, out when
+   there's no connection, red when something is wrong. The words next to it say the same. */
+.eye { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--eye-lit); box-shadow: var(--shine); }
+[data-lamp="off"] .eye { background: var(--eye-out); box-shadow: none; }
+[data-lamp="warn"] .eye { background: var(--eye-red); box-shadow: var(--shine-red); }
 @media (prefers-reduced-motion: no-preference) {
-  [data-lamp="busy"] .eye-iris { animation: saving 1.2s ease-in-out infinite alternate; }
-  @keyframes saving { to { opacity: 0.45; } }
+  [data-lamp="busy"] .eye { animation: saving 1.2s ease-in-out infinite alternate; }
+  @keyframes saving { to { box-shadow: var(--shine-more); } }
 }
+.lamp { color: var(--quiet); }
+a.lamp { display: inline-flex; align-items: center; min-height: 32px; text-decoration: none; }
+a.lamp:hover { color: var(--accent); }
+[data-lamp="off"] .lamp, [data-lamp="warn"] .lamp { color: var(--text); font-weight: 600; }
+.wide { display: none; }
 
-.to-settings { display: inline-flex; align-items: center; min-height: 48px; font-size: var(--ui); }
-.to-settings[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
+.to-settings { display: inline-flex; align-items: center; min-height: 48px; color: var(--quiet); text-decoration: none; }
+.to-settings:hover, .to-settings[aria-current] { color: var(--accent); }
 .tabs { flex: 1 0 100%; display: flex; flex-wrap: wrap; column-gap: var(--s5); }
 .tabs a {
   display: inline-flex; align-items: center; gap: var(--s2); min-height: 48px; margin-bottom: -1px;
-  font-size: var(--ui); color: var(--quiet); text-decoration: none; border-bottom: 3px solid transparent;
+  color: var(--quiet); text-decoration: none; border-bottom: 3px solid transparent;
 }
 .tabs a:hover { color: var(--text); }
-.tabs [aria-current] { color: var(--text); font-weight: 600; border-bottom-color: var(--ink); }
+.tabs [aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
 .count {
-  min-width: 1.6em; padding: 0 0.4em; border-radius: 1em;
-  background: var(--ink); color: var(--on-ink); font-size: var(--small); font-weight: 600; text-align: center;
+  min-width: 1.7em; padding: 0 0.45em; border-radius: 1em; background: var(--amber); color: var(--on-amber);
+  font-weight: 600; letter-spacing: 0; line-height: 1.7; text-align: center;
 }
 @media (min-width: 45rem) {
-  .site-head { flex-wrap: nowrap; }
-  .ident { flex: none; }
-  .tabs { order: 1; flex: 1; justify-content: center; }
-  .to-settings { order: 2; }
+  .ident { column-gap: var(--s6); }
+  .wide { display: inline; }
 }
 
-/* ---------- notices, footer ---------- */
+/* ---------- notices, panels, footer ---------- */
 
-.notice, .panel { padding: var(--s3) var(--s4); margin: 0 0 var(--s4); border-radius: var(--radius); }
-.notice { background: var(--note-tint); color: var(--note); font-size: var(--ui); line-height: 1.5; }
+.notice, .panel { padding: var(--s4); margin: 0 0 var(--s4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+.notice { border-color: var(--note-edge); background: var(--note-tint); color: var(--note); font-size: var(--ui); line-height: 1.5; }
 .notice a, .notice .link { color: inherit; }
-.panel { background: var(--surface); border: 1px solid var(--rule); }
+.notices:not(:empty) { margin-bottom: var(--s4); }
+.notices > .notice:last-child { margin-bottom: 0; }
 .panel > :last-child { margin-bottom: 0; }
 .panel > :first-child { margin-top: 0; }
+
+/* A part of the console: a strip with its name, and what belongs to it below. */
+.module { margin: 0 0 var(--s4); padding: 0 var(--s4) var(--s4); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.module > h2:first-child {
+  margin: 0 calc(-1 * var(--s4)) var(--s4); padding: 0.7rem var(--s4);
+  font: 600 var(--small)/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent);
+  background: var(--raised); border-bottom: 1px solid var(--rule); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+.module > :last-child, .module > :last-child > :last-child { margin-bottom: 0; }
+
+/* A question that waits for an answer. In red if there is no way back. */
+.asks > .panel { border-color: var(--note-edge); background: var(--note-tint); }
+.asks > .panel:has(.btn.danger) { border-color: var(--wrong); background: var(--wrong-tint); }
 
 .site-foot {
   padding: var(--s4) 0 max(var(--s5), env(safe-area-inset-bottom)); border-top: 1px solid var(--rule);
   font-size: var(--small); color: var(--quiet);
 }
 .site-foot nav { display: flex; flex-wrap: wrap; column-gap: var(--s5); }
-.site-foot a { padding: var(--s3) 0; }
-.site-foot [aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
+.site-foot nav a { padding: var(--s3) 0; color: var(--quiet); }
+.site-foot nav a:hover { color: var(--accent); }
+.site-foot [aria-current] { color: var(--text); text-decoration: none; }
 .site-foot p { margin: var(--s2) 0 0; }
 
 /* ---------- things to press and fill in ---------- */
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.6rem 1.25rem;
-  font: 600 var(--ui)/1.25 'IBM Plex Sans', system-ui, sans-serif; text-align: center; text-decoration: none;
-  color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius);
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0.7rem 1.25rem;
+  font-size: 0.9375rem; font-weight: 600; line-height: 1.35; letter-spacing: 0.07em; text-align: center; text-decoration: none;
+  color: var(--text); background: var(--raised); border: 1px solid var(--control); border-radius: var(--radius);
   cursor: pointer; touch-action: manipulation;
 }
-.btn:hover { border-color: var(--ink); }
-.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.btn.primary:hover { background: var(--ink-hover); }
-.btn.danger { color: var(--wrong); border-color: var(--wrong); }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: var(--on-amber); }
+.btn.primary:hover { background: var(--amber-hover); border-color: var(--amber-hover); }
+.btn.danger { background: none; border-color: var(--wrong); color: var(--wrong); }
+.btn.danger:hover { background: var(--wrong-tint); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
 /* Large text on a small screen: the words need the room more than the edges do. */
-@container page (max-width: 13em) { .panel, .btn { padding-inline: var(--s2); } }
+@container page (max-width: 13em) { .panel, .notice, .btn { padding-inline: var(--s2); } }
 
 /* A button that reads as a link. */
 .link { font: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; text-align: left; }
@@ -200,25 +242,26 @@ a.lamp:hover { text-decoration: underline; }
 label { font-weight: 600; }
 input[type="text"], input[type="search"], select, textarea {
   display: block; width: 100%; min-height: 48px; padding: 0.6rem 0.75rem; margin-top: var(--s1);
-  font: 400 var(--body)/1.4 'IBM Plex Sans', system-ui, sans-serif; /* 16px or more, or iPhones zoom in */
-  color: var(--text); background: var(--surface); border: 1px solid var(--control); border-radius: var(--radius);
+  font: 400 var(--body)/1.4 var(--sans); /* 16px or more, or iPhones zoom in */
+  color: var(--text); background: var(--page); border: 1px solid var(--control); border-radius: var(--radius);
 }
 textarea { resize: vertical; }
-input.code { font-family: 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+input.code { font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .problem { margin: var(--s2) 0 0; color: var(--wrong); font-size: var(--ui); }
 .problem:empty { display: none; }
 
 details.more { border-block: 1px solid var(--rule); margin: var(--s4) 0; }
 details.more + details.more { border-top: 0; margin-top: calc(-1 * var(--s4)); }
 summary { cursor: pointer; }
-details.more > summary { min-height: 48px; padding: 0.7rem 0; font-weight: 600; }
+details.more > summary { min-height: 48px; padding: 0.9rem 0; color: var(--quiet); }
+details.more > summary:hover, details.more[open] > summary { color: var(--accent); }
 
 .table { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: var(--ui); }
 th, td { padding: 0.7rem var(--s3) 0.7rem 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: baseline; }
-thead th { color: var(--quiet); font-weight: 400; border-bottom-color: var(--control); }
+thead th { color: var(--quiet); border-bottom-color: var(--control); }
 
-/* ---------- ruled rows, for lists of weeks and the like ---------- */
+/* ---------- ruled rows, for lists of results and the like ---------- */
 
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows > li { margin: 0; border-bottom: 1px solid var(--rule); }

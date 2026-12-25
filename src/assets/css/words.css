@@ -1,4 +1,6 @@
 /* The Help page: the questions it answers, as a list to choose from. */
 
-.contents { border-top: 1px solid var(--rule); }
-.contents a { display: flex; align-items: center; min-height: 48px; padding: var(--s2) 0; }
+.contents { margin: var(--s5) 0 var(--s6); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+.contents > li:last-child { border-bottom: 0; }
+.contents a { display: flex; align-items: center; min-height: 48px; padding: var(--s2) var(--s4); text-decoration: none; }
+.contents a:hover { text-decoration: underline; }

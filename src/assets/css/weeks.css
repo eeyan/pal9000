@@ -1,0 +1,32 @@
+/* The weeks of the course, a row for each: on Practice, and on Progress. */
+
+.weeks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; list-style: none; margin: 0; padding: 0; }
+.weeks > li { margin: 0; }
+.week {
+  display: grid; grid-template: "n state" auto "title title" auto / minmax(0, 1fr) auto; gap: 0.3rem var(--s4); align-items: baseline;
+  padding: 0.85rem var(--s4); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+  color: var(--text); text-decoration: none;
+}
+.week-n, .week-state, .week-date { font: 400 var(--label)/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--quiet); }
+.week-n { grid-area: n; color: var(--accent); }
+.week-title { grid-area: title; font-weight: 600; line-height: 1.4; }
+.week-state { grid-area: state; }
+
+.week[data-state="complete"] .week-state { color: var(--right); }
+.week[data-state="complete"] .week-state::after { content: ' ✓'; content: ' ✓' / ''; }
+.week[data-state="started"] .week-state { color: var(--accent); }
+.week[data-state="below"] .week-state { color: var(--text); }
+.week[data-state="soon"] { background: none; }
+.week[data-state="soon"] .week-n { color: var(--quiet); }
+.week[data-state="soon"] .week-title { color: var(--quiet); font-weight: 400; }
+
+.week[href]:hover { border-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .week { transition: border-color 140ms ease, transform 140ms ease; }
+  .week[href]:is(:hover, :focus-visible) { transform: translateX(3px); }
+}
+
+/* The weeks that nobody can open yet, in one row. */
+.later { margin: 0.6rem 0 0; padding: 0.85rem var(--s4); border: 1px dashed var(--rule); border-radius: var(--radius); font-size: var(--ui); color: var(--quiet); }
+
+@container page (max-width: 13em) { .week, .later { padding-inline: var(--s2); } }

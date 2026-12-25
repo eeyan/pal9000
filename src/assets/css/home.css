@@ -1,35 +1,30 @@
-/* The Practice page. */
+/* The Practice page. Its rows are in weeks.css. */
 
 .next { margin-bottom: var(--s7); }
-.course { margin: 0 0 var(--s1); font-size: var(--ui); color: var(--quiet); }
-.next h1 { margin-bottom: var(--s2); }
+.next h1 { margin-bottom: var(--s3); }
+#next-text { color: var(--quiet); }
+.known #next-text { color: var(--text); }
 .next .actions { margin: 0 0 var(--s2); }
 .next-review a, #connect-hint a { display: inline-block; padding: var(--s3) 0; }
 .next-review, #connect-hint { margin: 0; }
 
+.missions > h2 {
+  margin: 0 0 var(--s4); padding-bottom: var(--s2); border-bottom: 1px solid var(--rule);
+  font: 400 var(--label)/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--quiet);
+}
 .set { margin-bottom: var(--s6); }
 .set-head {
-  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--s4);
-  padding-bottom: var(--s3); border-bottom: 1px solid var(--control);
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--s4); padding-bottom: var(--s3);
+  font: 400 var(--label)/1.7 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--quiet);
 }
-.set-head h2 { margin: 0; }
-.set-head p { margin: 0; font-size: var(--ui); }
-.set-due { flex: 1 0 100%; color: var(--quiet); }
+.set-head h3 { margin: 0; font: 600 var(--small)/1.6 var(--mono); color: var(--accent); }
+.set-head p { margin: 0; }
+.set-due { flex: 1 0 100%; }
 
-.weeks { list-style: none; margin: 0; padding: 0; }
-.weeks li { margin: 0; }
-.week {
-  display: grid; grid-template: "n state" auto "title title" auto / minmax(0, 1fr) auto; column-gap: var(--s4);
-  padding: var(--s3) 0; border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none;
-}
-.week-n { grid-area: n; font-size: var(--ui); color: var(--quiet); }
-.week-title { grid-area: title; font-weight: 600; line-height: 1.4; }
-.week-state { grid-area: state; font-size: var(--ui); color: var(--quiet); }
-.week[href]:hover .week-title { text-decoration: underline; text-underline-offset: 0.2em; }
-.week[data-state="complete"] .week-state { color: var(--right); }
-.week[data-state="started"] .week-state, .week[data-state="below"] .week-state { color: var(--text); font-weight: 600; }
-.week[data-state="soon"] .week-title { color: var(--quiet); font-weight: 400; }
-
-.later, .set-test { margin: var(--s3) 0 0; font-size: var(--ui); color: var(--quiet); }
+.set-test { margin: var(--s3) 0 0; font-size: var(--ui); }
 .set-test a { display: inline-block; padding: var(--s2) 0; }
 .set-test .small { display: block; }
+
+@media (min-width: 45rem) {
+  .week { grid-template: "n title state" auto / auto minmax(0, 1fr) auto; }
+}

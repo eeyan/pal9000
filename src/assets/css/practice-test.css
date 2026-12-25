@@ -3,8 +3,8 @@
 /* Above questions the heading makes room, as on a week's page. */
 h1:has(~ * > :is(.quiz, .finish)) { font-size: var(--large); margin-bottom: var(--s2); }
 
-.by-week { max-width: 18rem; margin: var(--s4) 0; }
-.by-week table { border-collapse: separate; border-spacing: 0; } /* Safari draws shared borders in two thicknesses */
-.by-week td, .by-week th:last-child { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; }
+.by-week { max-width: 20rem; margin: var(--s4) 0; }
+.by-week table { border-collapse: separate; border-spacing: 0; font: 400 var(--small)/1.6 var(--mono); } /* Safari draws shared borders in two thicknesses */
+.by-week td, .by-week th:last-child { text-align: right; padding-right: 0; }
 .by-week tbody th { font-weight: 400; }
 .rows + p { margin-top: var(--s4); }

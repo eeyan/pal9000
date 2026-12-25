@@ -11,7 +11,7 @@
     var theme = choice === 'light' || choice === 'dark' ? choice : (dark.matches ? 'dark' : 'light');
     root.dataset.theme = theme;
     // The browser's own bars match the page.
-    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#121417' : '#f7f7f5';
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0b0c10' : '#f4f1ea';
   }
   paint();
   dark.addEventListener('change', paint);

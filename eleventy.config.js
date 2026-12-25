@@ -32,6 +32,12 @@ export default function (config) {
   config.addFilter('without', (numbers, weeks) => numbers.filter((n) => !weeks.some((w) => w.week === n)));
   // "Weeks 6 to 11", "Week 5"
   config.addFilter('weekSpan', (weeks) => (weeks.length === 1 ? `Week ${weeks[0]}` : `Weeks ${weeks[0]} to ${weeks.at(-1)}`));
+  // "W03" for the eye and "Week 3" for the ear. In a preview, those that aren't published
+  // yet are marked, unless none is.
+  config.addFilter('weekNumber', ({ week, draft }, weeks) => {
+    const mark = draft && weeks.some((w) => !w.draft) ? ' (preview)' : '';
+    return `<span class="week-n"><span aria-hidden="true">W${String(week).padStart(2, '0')}${mark}</span><span class="sr-only">Week ${week}${mark}</span></span>`;
+  });
   config.addFilter('weekData', weekData);
   // Everything a page's script imports, for <link rel="modulepreload">.
   config.addFilter('imports', (script) => importsOf(script, SCRIPTS).filter((f) => f !== script));
