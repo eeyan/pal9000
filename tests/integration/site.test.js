@@ -118,12 +118,13 @@ it('nothing of an unpublished week, a rejected question or one waiting for a che
   expect(held.filter((id) => all.includes(`"${id}"`))).toEqual([]);
 });
 
-it('the app can be installed: its icons and shortcuts exist', () => {
-  const { read, dir } = sites.published;
+it('the app can be installed, and a link to it has a picture', () => {
+  const { read, dir, pages } = sites.published;
   const manifest = JSON.parse(read('manifest.webmanifest'));
   expect(manifest).toMatchObject({ id: '/', start_url: '/', display: 'standalone' });
   for (const icon of manifest.icons) expect(existsSync(join(dir, icon.src)), icon.src).toBe(true);
   for (const s of manifest.shortcuts) expect(existsSync(join(dir, s.url, 'index.html')), s.url).toBe(true);
+  expect(existsSync(join(dir, new URL(pages[0].$('meta[property="og:image"]').attr('content')).pathname))).toBe(true);
 });
 
 // The words students read, in the pages and in the scripts that fill them in.
