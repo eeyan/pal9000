@@ -79,11 +79,19 @@ describe.each(['published', 'preview'])('%s', (name) => {
   });
 
   it('works offline: the service worker knows every page and file, and nothing that isn\'t there', () => {
-    const { files } = JSON.parse(/const BUILD = (.*?);\s*\/\//.exec(sites[name].read('sw.js'))[1]);
-    for (const path of files) expect(has(path), path).toBe(true);
+    const { stamp, all, files, fonts } = JSON.parse(/const BUILD = (.*?);\s*\/\//.exec(sites[name].read('sw.js'))[1]);
+    const known = [...files, ...fonts];
+    for (const path of known) expect(has(path), path).toBe(true);
     const pages = sites[name].files.filter((f) => f.endsWith('index.html')).map((f) => `/${f.replace(/index\.html$/, '')}`);
     const code = sites[name].files.filter((f) => /^assets\/.*\.(js|css|woff2)$/.test(f)).map((f) => `/${f}`);
-    expect([...pages, ...code].filter((path) => !files.includes(path))).toEqual([]);
+    expect([...pages, ...code].filter((path) => !known.includes(path))).toEqual([]);
+
+    const piece = JSON.parse(sites[name].read(all.slice(1)));
+    expect([piece.stamp, Object.keys(piece.files)]).toEqual([stamp, files]);
+    for (const [path, [type, text]] of Object.entries(piece.files)) {
+      expect(text, path).toBe(sites[name].read(path.endsWith('/') ? `${path.slice(1)}index.html` : path.slice(1)));
+      if (path.endsWith('/')) expect(type, path).toBe('text/html; charset=utf-8');
+    }
   });
 
   it('pages that can carry a code in their address leave the visit counter out', () => {

@@ -19,6 +19,7 @@
 // of another build. Those of the last one are gone then, as on the host. `change` can
 // alter a page or a script on its way.
 import { createServer, request } from 'node:http';
+import { changeAll } from '../../src/lib/site-build.js';
 
 const PORTAL = '<!doctype html><title>Free Wi-Fi</title><h1>Welcome to Free Wi-Fi</h1><form action="/login"><button>Connect</button></form>';
 const HTML = { 'Content-Type': 'text/html' };
@@ -52,7 +53,8 @@ export async function line(site) {
       const { 'transfer-encoding': chunked, ...headers } = answer.headers;
       const body = Buffer.concat(parts);
       const isText = /html|javascript/.test(headers['content-type']);
-      resolve({ status: answer.statusCode, headers, body: isText ? Buffer.from(it.change(path, body.toString()).replaceAll(real, stamp())) : body });
+      const text = () => (path.endsWith('/site.json') ? changeAll(body.toString(), it.change) : it.change(path, body.toString()));
+      resolve({ status: answer.statusCode, headers, body: isText || path.endsWith('/site.json') ? Buffer.from(text().replaceAll(real, stamp())) : body });
     });
     out.on('error', reject);
     req.pipe(out);

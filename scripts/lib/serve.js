@@ -7,6 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { createApi } from '../../server/api.js';
 import { routes } from '../../server/host.js';
 import { memoryStore } from '../../server/store-memory.js';
+import { changeAll } from '../../src/lib/site-build.js';
 import { SERVER_COPY, TERM } from '../../src/assets/js/term.js';
 
 const TYPES = {
@@ -28,7 +29,8 @@ const HEADERS = Object.fromEntries([...HOST.matchAll(/^\s*([\w-]+) = "(.*)"$/gm)
 
 // → { url, store, api, close(), down }
 // Set `down` to true and nothing answers any more, as if the host were gone.
-// `rewrite(path, body)` can change a file on its way out.
+// `rewrite(path, body)` can change a file on its way out, also in the one piece that
+// the service worker gets.
 export async function serve(dir, { port = 0, store = memoryStore(), clock = Date.now, adminToken = null, rewrite = (path, body) => body, log = console.error } = {}) {
   const api = createApi({
     store, term: TERM.id, withRecords: SERVER_COPY, forgetAfter: null, adminToken, clock, routes, insecureCookie: true, log,
@@ -57,8 +59,9 @@ export async function serve(dir, { port = 0, store = memoryStore(), clock = Date
     }
     const found = file(url.pathname);
     const at = found ?? file('/404.html');
+    const change = found?.endsWith('/site.json') ? (path, body) => changeAll(body, rewrite) : rewrite;
     res.writeHead(found ? 200 : 404, { ...HEADERS, 'Content-Type': TYPES[at ? extname(at) : ''] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(at ? rewrite(url.pathname, readFileSync(at)) : 'Not found');
+    res.end(at ? change(url.pathname, readFileSync(at)) : 'Not found');
   }
 
   const server = createServer((req, res) => {

@@ -8,6 +8,9 @@ import vm from 'node:vm';
 const SOURCE = readFileSync(join(import.meta.dirname, '../../src/sw.js'), 'utf8');
 const ORIGIN = 'https://pal.example';
 const html = (stamp, name) => `<script src="/assets/${stamp}/js/${name}.js"></script>${name}`;
+const FONT = '/assets/fonts/plex.woff2';
+
+const typeOf = (path) => (path.endsWith('.js') ? 'text/javascript' : path.endsWith('.woff2') ? 'font/woff2' : 'text/html');
 
 // One browser, with whatever is cached in it, across several builds of the site.
 function browser() {
@@ -25,10 +28,15 @@ function browser() {
   const b = {
     caches,
     told: [],
+    asked: [], // what the network was asked for
     site: { stamp: null, files: {} },
     network: async (path) => {
-      const body = b.site.files[path];
-      return body === undefined ? new Response('gone', { status: 404 }) : new Response(body, { status: 200 });
+      b.asked.push(path);
+      const { stamp, files } = b.site;
+      const body = path === `/assets/${stamp}/site.json` ? JSON.stringify({ stamp, files: Object.fromEntries(Object.entries(files).map(([f, text]) => [f, [typeOf(f), text]])) })
+        : path === FONT ? 'font' : files[path];
+      const headers = { 'content-security-policy': "default-src 'self'", 'content-encoding': 'br', 'content-type': path.endsWith('.json') ? 'application/json' : typeOf(path) };
+      return body === undefined ? new Response('gone', { status: 404 }) : new Response(body, { headers });
     },
     // The build that is on the server now.
     publish(stamp, names = ['', 'week-1/']) {
@@ -38,7 +46,7 @@ function browser() {
     worker(stamp = b.site.stamp, files = Object.keys(b.site.files)) {
       const on = {};
       const context = vm.createContext({
-        URL, Request: class { constructor(path, init) { this.url = new URL(path, ORIGIN).href; Object.assign(this, init); } }, Response, Set, Promise,
+        URL, Request: class { constructor(path, init) { this.url = new URL(path, ORIGIN).href; Object.assign(this, init); } }, Response, Headers, Set, Promise,
         setTimeout: (fn, ms) => setTimeout(fn, ms / 100), clearTimeout,
         fetch: (r) => b.network(keyOf(r)),
         caches: {
@@ -53,7 +61,8 @@ function browser() {
           clients: { claim: async () => {}, matchAll: async () => [{ postMessage: (m) => b.told.push(m) }] },
         },
       });
-      vm.runInContext(SOURCE.replace('const BUILD = null;', `const BUILD = ${JSON.stringify({ stamp, files })};`), context);
+      const build = { stamp, all: `/assets/${stamp}/site.json`, files, fonts: [FONT] };
+      vm.runInContext(SOURCE.replace('const BUILD = null;', `const BUILD = ${JSON.stringify(build)};`), context);
       const wait = async (type) => { let done; on[type]({ waitUntil: (p) => { done = p; } }); await done; };
       return {
         install: () => wait('install'),
@@ -147,6 +156,28 @@ describe('without a connection', () => {
 });
 
 describe('with a connection', () => {
+  it('the whole site comes in one piece, and an update brings no font a second time', async () => {
+    const b = browser().publish('one');
+    await b.update();
+    expect(b.asked.sort()).toEqual(['/assets/fonts/plex.woff2', '/assets/one/site.json']);
+    b.asked.length = 0;
+    b.publish('two');
+    const w = await b.update();
+    expect(b.asked).toEqual(['/assets/two/site.json']);
+    b.network = never;
+    expect(await text(await w.get(FONT, { mode: 'cors' }))).toBe('font');
+    expect([...b.caches.get('pal9000-two').keys()].sort()).toEqual([FONT, ...Object.keys(b.site.files)].sort());
+  });
+
+  it('a stored file is what the host would have sent: of its own kind, and with the security policy', async () => {
+    const b = browser().publish('one');
+    const w = await b.update();
+    b.network = never;
+    const about = (res) => ['content-type', 'content-security-policy', 'content-encoding'].map((name) => res.headers.get(name));
+    expect(about(await w.get('/week-1/'))).toEqual(['text/html', "default-src 'self'", null]);
+    expect(about(await w.get('/assets/one/js/app.js', { mode: 'no-cors' }))).toEqual(['text/javascript', "default-src 'self'", null]);
+  });
+
   it('pages come from the network, so that a week that just opened shows up', async () => {
     const b = browser().publish('one');
     const w = await b.update();
@@ -183,12 +214,15 @@ describe('when the site is updated', () => {
     expect(b.told).toEqual([{ build: 'one' }]);
   });
 
-  it('halfway through an update, pages of the next build are not taken for this one\'s', async () => {
+  it('halfway through an update, the next build is not taken for this one', async () => {
     const b = browser().publish('one');
     const w = b.worker();
     b.publish('two');
-    b.site.files['/assets/one/js/app.js'] = 'app one';
+    await expect(w.install()).rejects.toThrow(/site\.json: HTTP 404/);
+    const { network } = b;
+    b.network = (path) => network(path.replace('one', 'two'));
     await expect(w.install()).rejects.toThrow(/another build/);
+    expect([...b.caches.get('pal9000-one').keys()]).toEqual([FONT]);
   });
 
   it('a sign-in page that answers for every file is not stored as one of them', async () => {
@@ -204,14 +238,23 @@ describe('when the site is updated', () => {
     expect(await text(await w.get('/assets/one/js/app.js', { mode: 'no-cors' }))).toBe('app one');
   });
 
-  it('an install that was cut off goes on where it stopped', async () => {
+  it.each([['the site', '/assets/one/site.json'], ['a font', FONT]])('an install that was cut off asks only for what is missing: %s', async (_, missing) => {
     const b = browser().publish('one');
     const { network } = b;
-    b.network = async (path) => { if (path === '/week-1/') throw new TypeError('offline'); return network(path); };
+    b.network = async (path) => { if (path === missing) throw new TypeError('offline'); return network(path); };
     await expect(b.worker().install()).rejects.toThrow('offline');
-    const asked = [];
-    b.network = async (path) => { asked.push(path); return network(path); };
+    b.asked.length = 0;
+    b.network = network;
     await b.worker().install();
-    expect(asked).toEqual(['/week-1/']);
+    expect(b.asked).toEqual([missing]);
+  });
+
+  it('should storing it stop in the middle, the next visit makes it complete', async () => {
+    const b = browser().publish('one');
+    await b.update();
+    b.caches.get('pal9000-one').delete('/week-1/');
+    const w = await b.update();
+    b.network = never;
+    expect(await text(await w.get('/week-1/'))).toBe(html('one', 'week-1/'));
   });
 });

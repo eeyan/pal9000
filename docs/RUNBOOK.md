@@ -424,6 +424,7 @@ This one needs no token.
 | "… is fine: SP2027, and its storage answers." | The site works. Open the page yourself in a private window. If it is broken since your last deploy, go back to the version before |
 | "… answers, but its storage does not. Nothing is lost …" | Students can go on. Their devices keep the work and send it later. Look again tomorrow, and if it isn't back then, ask the host |
 | "Could not reach …" | Does another site open? Then look at [netlifystatus.com](https://www.netlifystatus.com) |
+| "Could not reach …", but the site opens on a phone without Wi-Fi | Too many requests came from your address, and the host has shut it out. That passes by itself: after seven minutes when it happened here. In class, use mobile data until then |
 | "… has no PAL 9000 API: health answered HTTP 404 …" | The pages are there without the part that saves. Go back to the version before |
 | the same with another number | Look in Netlify for a notice that the account is paused because its credits are used up **(untried)** |
 

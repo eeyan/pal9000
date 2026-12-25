@@ -230,6 +230,11 @@ network if it answers within 3.5 seconds, else from the store. After one such wa
 answer gets through again. It never touches `/api/`. When a new build has been stored, open pages reload at a moment when
 nobody is in the middle of something.
 
+All pages, scripts and styles of a build come to it as one file, `site.json` (`src/lib/site-build.js`). A class behind one
+campus address looks like one very busy visitor to the host, and the host shuts such an address out for some minutes:
+the browser scenarios managed that on 2026-12-24, when every file was still asked for by itself. A first visit takes about
+30 requests now, instead of 107, and an update 22.
+
 ## API
 
 `createApi()` in `server/api.js`: a `Request` in, a `Response` out, with storage and clock handed in. The same code runs

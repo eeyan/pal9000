@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { bankModules, filesIn, importsOf, stampOf, weekData, writeServiceWorker } from '../../src/lib/site-build.js';
+import { bankModules, changeAll, filesIn, importsOf, stampOf, weekData, writeServiceWorker } from '../../src/lib/site-build.js';
 
 let dir;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pal9000-build-')); });
@@ -65,12 +65,30 @@ it('a page can ask for all of its scripts at once', () => {
   expect(importsOf('home.js', dir).sort()).toEqual(['a.js', 'home.js', 'made/later.js', 'side.js', 'sub/b.js']);
 });
 
-it('the service worker is given every page and file of the build, by address', () => {
-  for (const f of ['index.html', 'week-1/index.html', '404.html', 'assets/abc/js/app.js', 'assets/icons/icon-512.png', 'assets/fonts/a.woff2', 'boot.js', '.DS_Store']) put(f);
-  put('worker-source.js', 'const BUILD = null; // filled in\nstart(BUILD);');
-  writeServiceWorker(dir, join(dir, 'worker-source.js'), 'abc');
-  const { stamp, files } = JSON.parse(/const BUILD = (.*?);/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))[1]);
-  expect(stamp).toBe('abc');
-  expect(files.filter((f) => f !== '/worker-source.js')).toEqual(['/assets/abc/js/app.js', '/assets/fonts/a.woff2', '/boot.js', '/', '/week-1/']);
-  expect(filesIn(dir)).not.toContain('.DS_Store');
+describe('the site in one piece, for the service worker', () => {
+  const write = () => writeServiceWorker(dir, join(import.meta.dirname, '../../src/sw.js'), 'abc');
+  const read = (path) => readFileSync(join(dir, path), 'utf8');
+
+  it('has every page and file of the build, by address, as the host would send it', () => {
+    for (const f of ['index.html', 'week-1/index.html', '404.html', 'assets/abc/js/app.js', 'assets/icons/icon-512.png', 'assets/fonts/a.woff2', 'boot.js', '.DS_Store']) put(f, `this is ${f}`);
+    write();
+    const build = JSON.parse(/const BUILD = (.*?);/.exec(read('sw.js'))[1]);
+    expect(build).toEqual({ stamp: 'abc', all: '/assets/abc/site.json', files: ['/assets/abc/js/app.js', '/boot.js', '/', '/week-1/'], fonts: ['/assets/fonts/a.woff2'] });
+    const { stamp, files } = JSON.parse(read('assets/abc/site.json'));
+    expect([stamp, Object.keys(files)]).toEqual(['abc', build.files]);
+    expect([files['/week-1/'], files['/boot.js']]).toEqual([['text/html; charset=utf-8', 'this is week-1/index.html'], ['text/javascript; charset=utf-8', 'this is boot.js']]);
+  });
+
+  it('stops the build at a file that it would store wrongly', () => {
+    put('assets/abc/photo.jpg');
+    expect(write).toThrow(/photo\.jpg/);
+  });
+
+  it('can be changed on its way, one file at a time', () => {
+    put('index.html', 'one');
+    put('boot.js', 'one');
+    write();
+    const changed = JSON.parse(changeAll(read('assets/abc/site.json'), (address, text) => (address === '/' ? text.replace('one', 'two') : text)));
+    expect(changed).toEqual({ stamp: 'abc', files: { '/boot.js': ['text/javascript; charset=utf-8', 'one'], '/': ['text/html; charset=utf-8', 'two'] } });
+  });
 });

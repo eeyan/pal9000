@@ -28,12 +28,16 @@ import { serve } from '../../scripts/lib/serve.js';
 import { build, LAPTOP, open, PHONE, withDates } from './kit.js';
 import { line } from './line.js';
 
-const AT_ONCE = 6;
 const LIMIT_MS = 60_000;
-const COUNTER = 'https://stats.'; // the visit counter: never asked for from here
+// Never asked for from here: the visit counter, and the toolbar that the host puts into
+// every page of a preview (our security policy blocks it, with an error).
+const LEFT_OUT = ['https://stats.**', '**/.netlify/scripts/**'];
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { browser: { type: 'string', multiple: true, default: ['chromium', 'webkit', 'firefox'] }, url: { type: 'string' } } });
 const remote = values.url?.replace(/\/$/, '');
+// A host that gets too much from one address shuts it out for some minutes, with all of its
+// sites. Six at a time did that once.
+const AT_ONCE = remote ? 2 : 6;
 
 const jobs = [];
 for (const file of readdirSync(import.meta.dirname).filter((f) => f.endsWith('.e2e.js')).sort()) {
@@ -58,10 +62,11 @@ async function play({ engine, scenario }) {
     const { isMobile, ...rest } = shape;
     const context = await browsers[engine].newContext({ ...(engine === 'firefox' ? rest : shape), ...options });
     contexts.push(context);
-    await context.route(`${COUNTER}**`, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    for (const url of LEFT_OUT) await context.route(url, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     context.on('weberror', (e) => errors.push(e.error().stack ?? String(e.error())));
-    // (Without an address, Firefox means the icon of a page that was left before it had come.)
-    context.on('console', (m) => { if (m.type() === 'error' && !/Failed to load (resource|‘’)|NetworkError|due to access control checks|downloadable font: download failed/.test(m.text())) errors.push(m.text()); });
+    // ("Unexpected error" is Firefox for what was still loading when a page was left. When
+    // the worker does fail, Firefox says that it rejected.)
+    context.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|NetworkError|due to access control checks|downloadable font: download failed|intercepted the request and encountered an unexpected error/.test(m.text())) errors.push(m.text()); });
     return context.newPage();
   }
   async function ownLine() {

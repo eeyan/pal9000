@@ -1,6 +1,6 @@
 // The parts of the build that Eleventy doesn't do: one address for all scripts
-// and styles of a build, the question bank as modules, and the service worker's
-// list of files.
+// and styles of a build, the question bank as modules, and the whole site in one
+// file for the service worker.
 //
 // Scripts and styles live under /assets/<stamp>/, and the stamp changes with any
 // change to the site. A page can therefore only ever load the scripts it was
@@ -75,13 +75,34 @@ export function importsOf(entry, dir) {
 }
 
 // The service worker keeps every page and file of its build, so that the whole
-// site opens without a connection.
+// site opens without a connection. Everything that is text comes to it in one piece,
+// site.json: { stamp, files: { address: [type, text] } }. A class that opens the site
+// together is one address on the internet, and a host that gets thousands of requests
+// from one address in a minute may take it for an attack and shut it out.
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', ics: 'text/calendar', webmanifest: 'application/manifest+json' };
+
 export function writeServiceWorker(outDir, source, stamp) {
-  const files = filesIn(outDir)
-    .filter((f) => !/^(sw\.js|404\.html|assets\/icons\/.*)$/.test(f))
-    .map((f) => `/${f.replace(/(^|\/)index\.html$/, '$1')}`);
-  const code = readFileSync(source, 'utf8').replace('const BUILD = null;', `const BUILD = ${JSON.stringify({ stamp, files })};`);
+  const files = {};
+  const fonts = [];
+  for (const f of filesIn(outDir)) {
+    if (/^(sw\.js|404\.html|assets\/icons\/.*)$/.test(f)) continue;
+    const [address, kind] = [`/${f.replace(/(^|\/)index\.html$/, '$1')}`, f.split('.').pop()];
+    if (kind === 'woff2') fonts.push(address);
+    else if (TYPES[kind]) files[address] = [`${TYPES[kind]}; charset=utf-8`, readFileSync(join(outDir, f), 'utf8')];
+    else throw new Error(`${f}: the service worker can't store this kind of file yet (TYPES in src/lib/site-build.js)`);
+  }
+  const all = `assets/${stamp}/site.json`;
+  const build = { stamp, all: `/${all}`, files: Object.keys(files), fonts };
+  const code = readFileSync(source, 'utf8').replace('const BUILD = null;', `const BUILD = ${JSON.stringify(build)};`);
   if (!code.includes(stamp)) throw new Error('sw.js: the place for the file list is missing');
-  mkdirSync(dirname(join(outDir, 'sw.js')), { recursive: true });
+  mkdirSync(dirname(join(outDir, all)), { recursive: true });
+  writeFileSync(join(outDir, all), JSON.stringify({ stamp, files }));
   writeFileSync(join(outDir, 'sw.js'), code);
+}
+
+// The same with something changed in it, for servers that change what they send
+// (scripts/lib/serve.js, tests/e2e/line.js): `change(address, text)`.
+export function changeAll(json, change) {
+  const { stamp, files } = JSON.parse(json);
+  return JSON.stringify({ stamp, files: Object.fromEntries(Object.entries(files).map(([address, [type, text]]) => [address, [type, String(change(address, text))]])) });
 }
