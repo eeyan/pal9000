@@ -465,6 +465,7 @@ export default [
       await saved(page);
       await t.open(page, '/settings/');
       await see(page, 'This browser does not keep your work when you close it.');
+      assert.equal(await page.locator('.site-head .lamp').textContent(), 'Saved'); // and no joke next to it
       assert.equal(await page.getByRole('button', { name: 'Someone else’s turn' }).count(), 0);
       await page.getByLabel('Dark').check();
       await see(page, 'This browser cannot store your choice.');

@@ -25,7 +25,7 @@
 .sheet.small .now::after { content: ''; position: absolute; inset: calc(100% + 5px) -1.5px auto; height: 3px; background: var(--accent); }
 .sheet.small .wrong.now::after { inset-inline: -3px; }
 
-.finish .sheet { flex-wrap: wrap; gap: 0.6rem; margin: var(--s4) 0; }
+.finish .sheet { flex-wrap: wrap; gap: 0.6rem; margin: var(--s5) 0; }
 .finish .dot {
   display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; position: relative;
   font: 600 var(--small)/1 var(--mono); color: var(--text); text-decoration: none;
@@ -44,11 +44,12 @@
 .quiz-bar > a { display: inline-flex; align-items: center; min-height: 48px; color: var(--quiet); text-decoration: none; }
 .quiz-bar > a:hover { color: var(--accent); }
 .quiz-n { margin: 0 0 0 auto; color: var(--accent); }
-.quiz-bar .lamp { min-width: 5ch; text-align: right; }
-/* All of it has to fit on one line of a phone, or the question would jump at each "Saving…". */
+/* The room that "Saving…" takes is always kept free, or the question would jump at each save. */
+.quiz-bar .lamp { min-width: calc(7ch + 0.7em); text-align: right; }
 @media (max-width: 27rem) {
   .quiz-bar { column-gap: 0.65rem; }
-  .quiz-bar > a, .quiz-n, .quiz-bar .lamp { letter-spacing: 0.07em; }
+  .quiz-bar > a, .quiz-n, .quiz-bar .lamp { letter-spacing: 0.03em; }
+  .quiz-bar .lamp { min-width: calc(7ch + 0.21em); }
 }
 .quiz-note { color: var(--quiet); }
 
@@ -142,7 +143,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .finish-title { margin: 0 0 var(--s3); font: 400 var(--title)/1.35 var(--voice); letter-spacing: 0.03em; scroll-margin-top: var(--s5); } /* the whole box is in view */
 .score { margin: 0; color: var(--quiet); }
 .score strong { display: block; font: 400 2.5rem/1.35 var(--voice); color: var(--accent); text-shadow: var(--shine-score); }
-.finish .sheet { margin: var(--s5) 0; }
 .saved-line { margin: 0; font-size: var(--ui); color: var(--quiet); }
 .finish > .actions { margin: var(--s5) 0; }
 

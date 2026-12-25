@@ -4,7 +4,7 @@
 import weeks from './bank/index.js';
 import { notice, onlyHere, ready, started, store, sync } from './app.js';
 import { isEmpty } from './doc.js';
-import { $, $$, fill, h } from './dom.js';
+import { $, $$, h, put } from './dom.js';
 import { installHint } from './install.js';
 import { nextStep, practiceTestOpen, setStatus, weekStatus } from './status.js';
 import { isOpen, longDate, SETS, TERM, testKey, testTitle } from './term.js';
@@ -42,11 +42,10 @@ function drawNext() {
   // Someone new gets the page's own introduction, with the same button.
   const known = !isEmpty(store.doc);
   const welcome = weeks.some((w) => isOpen(w.week, now)) ? 'Ready to practice?' : 'No week is open yet.';
-  fill($('#next h1'), h('span', { class: 'hello' }, hello(now)), ` ${known ? title : welcome}`);
+  put($('#next h1'), h('span', { class: 'hello' }, hello(now)), ` ${known ? title : welcome}`);
   $('#next').classList.toggle('known', known);
-  if (!known) { fill($('#next-action'), action); return; }
-  fill($('#next-text'), text);
-  fill($('#next-action'), action, reviews);
+  if (known) put($('#next-text'), text);
+  put($('#next-action'), action, known && reviews);
 }
 
 const WEEK = {
@@ -80,7 +79,7 @@ function drawSets() {
     const by = set.due ?? set.testDate;
     $('.set-count', box).textContent = isEmpty(store.doc) ? '' : `${complete} of ${of} done`;
     $('.set-due', box).textContent = submitted === 'yes' ? 'Submitted'
-      : submitted === 'changed' && !over ? `Your record has changed since you submitted it. Submit it again${by ? ` by ${longDate(by)}` : ''}.`
+      : submitted === 'changed' && !over ? `Submit again${by ? ` by ${longDate(by)}` : ''}`
         : !by ? 'Date to be announced' : over ? `Closed ${longDate(by)}` : `Submit by ${longDate(by)}`;
     $('.set-test', box).hidden = !practiceTestOpen(set, open, now);
   }

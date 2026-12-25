@@ -66,7 +66,7 @@
 /* Here the state of a week is a sentence, and gets a line to itself. */
 .week { grid-template: "n date" auto "title title" auto "state state" auto / minmax(0, 1fr) auto; }
 .week-date { grid-area: date; }
-.week-state { font: 400 var(--ui)/1.5 var(--sans); letter-spacing: 0; text-transform: none; }
+.week-state { font: 400 var(--ui)/1.5 var(--sans); letter-spacing: 0; text-transform: none; text-align: left; }
 .week-state:empty { display: none; }
 
 .taken { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s4); padding: var(--s3) 0; }

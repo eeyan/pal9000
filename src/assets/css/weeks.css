@@ -3,14 +3,14 @@
 .weeks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; list-style: none; margin: 0; padding: 0; }
 .weeks > li { margin: 0; }
 .week {
-  display: grid; grid-template: "n state" auto "title title" auto / minmax(0, 1fr) auto; gap: 0.3rem var(--s4); align-items: baseline;
+  display: grid; grid-template: "n state" auto "title title" auto / auto minmax(0, 1fr); gap: 0.3rem var(--s4); align-items: baseline;
   padding: 0.85rem var(--s4); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
   color: var(--text); text-decoration: none;
 }
 .week-n, .week-state, .week-date { font: 400 var(--label)/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--quiet); }
 .week-n { grid-area: n; color: var(--accent); }
 .week-title { grid-area: title; font-weight: 600; line-height: 1.4; }
-.week-state { grid-area: state; }
+.week-state { grid-area: state; text-align: right; }
 
 .week[data-state="complete"] .week-state { color: var(--right); }
 .week[data-state="complete"] .week-state::after { content: ' ✓'; content: ' ✓' / ''; }

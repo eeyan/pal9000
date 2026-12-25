@@ -13,7 +13,7 @@ css: [weeks, home]
 </section>
 
 <section class="missions" aria-labelledby="missions">
-<h2 id="missions">Mission select</h2>
+<h2 id="missions">Mission select<span class="sr-only">: all weeks</span></h2>
 {% for s in term.sets %}
 <section class="set" data-set="{{ s.set }}" aria-labelledby="{{ s.key }}">
   <header class="set-head">

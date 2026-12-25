@@ -5,7 +5,7 @@
 import bank from './bank/all.js';
 import { dueNow, keepOpenWhile, openIds, openWeeks, ready, savedLine, started, store, sync } from './app.js';
 import { clearedIds, nextDueAt, noteOf, queuedIds, sitting } from './doc.js';
-import { $, $$, fill, goTo, h, say } from './dom.js';
+import { $, $$, fill, goTo, h, put, say } from './dom.js';
 import { draw, TEST_LENGTH } from './draw.js';
 import { addressOf, inWords, listOf, readFilter } from './guide.js';
 import { printout } from './printout.js';
@@ -24,13 +24,6 @@ const questions = new Map(all.map((q) => [q.id, q]));
 const start = $('#start');
 
 const button = (text, onclick, kind = '') => h('button', { type: 'button', class: `btn ${kind}`, onclick }, text);
-
-// Only when it says something else: news from another device must not take the focus
-// off a button.
-function put(box, ...content) {
-  const next = h('div', {}, content);
-  if (next.textContent !== box.textContent) fill(box, ...next.childNodes);
-}
 
 // ---------- where the reader is ----------
 // The filters are in the address, so that a link can lead to them. What else is on
@@ -119,12 +112,13 @@ function fromList() {
 }
 
 function finish(box, key, s, { arriving }) {
+  const seen = arriving || history.state?.result === true; // it is there after a reload, or on the way back to it
   if (box.isConnected) history.replaceState({ session: key, result: true }, '');
   const { ids, right, total } = tally(s, questions);
   const due = dueNow().length;
   const title = h('h2', { class: 'finish-title' }, key === 'review' ? 'Review complete' : 'Practice complete');
   fill(box, h('section', { class: 'finish' },
-    report(arriving, title,
+    report(seen, title,
       h('p', { class: 'score' }, h('strong', {}, `${right} of ${total}`), ' correct on the first try'),
       sheet(s, questions),
       savedLine()),

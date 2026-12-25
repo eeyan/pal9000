@@ -56,8 +56,14 @@ export default [
       for (let i = 0; i < 2; i += 1) await answer(page);
       await page.getByText('All correct. Your next review is tomorrow.').waitFor();
       assert.equal(await page.locator('#due-count').isVisible(), false);
+      assert.equal(await page.locator('.report.just-done').count(), 1);
       await follow(page, 'Study guide');
       assert.equal(await text(page, '#due p'), 'Nothing to review today. 15 questions are scheduled. The next is due tomorrow.');
+
+      // Back at the result, its lamps are on already.
+      await page.goBack();
+      await page.locator('.report').waitFor();
+      assert.equal(await page.locator('.report.just-done').count(), 0);
     },
   },
   {

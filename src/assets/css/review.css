@@ -18,6 +18,7 @@
 .shows .n { margin-left: auto; letter-spacing: 0; color: var(--quiet); }
 .shows [aria-current="true"] { border-color: var(--accent); color: var(--accent); }
 .shows [aria-current="true"]::before { border-color: var(--amber); background: var(--amber); box-shadow: var(--shine); }
+@media (forced-colors: active) { .shows [aria-current="true"]::before { background: CanvasText; } }
 
 .find { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
 .find select { height: 3rem; } /* Safari takes no notice of a min-height here */

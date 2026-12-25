@@ -29,7 +29,7 @@ export function explanation(q, { options, pick = null }) {
     h('p', { class: 'why' }, q.feedback.correct),
     chosen && chosen !== right && q.feedback[chosen.key] && [h('h4', {}, `Why ${chosen.letter} fails`), h('p', {}, q.feedback[chosen.key])],
     others.length > 0 && h('details', { class: 'more' },
-      h('summary', {}, 'Why the others fail'),
+      h('summary', {}, 'Why the other answers fail'),
       h('dl', {}, others.map((o) => h('div', {}, h('dt', {}, `${o.letter}. ${o.text}`), h('dd', {}, q.feedback[o.key]))))),
   ];
 }

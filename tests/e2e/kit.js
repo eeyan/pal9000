@@ -68,7 +68,7 @@ export async function goOn(page) {
 }
 
 // What PAL says to an answer.
-export const RIGHT = 'Affirmative.';
+export const RIGHT = 'Affirmative. That’s right.';
 export const WRONG = 'I’m sorry. That’s not it.';
 
 // Until the header says that everything is on the server.

@@ -190,7 +190,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     const { complete: allAnswered, total, right: score, missed } = tally(s, questions);
     const missedBefore = !right && !at.again && (store.doc.seen[q.id]?.wrong.length ?? 0) > 1;
 
-    const verdict = h('h3', { class: right ? 'verdict right' : 'verdict wrong' }, mark(right), right ? 'Affirmative.' : 'I’m sorry. That’s not it.');
+    const verdict = h('h3', { class: right ? 'verdict right' : 'verdict wrong' }, mark(right), right ? 'Affirmative. That’s right.' : 'I’m sorry. That’s not it.');
     const goOn = () => {
       if (tooSoon()) return;
       change((doc, now) => moveOnInSitting(doc, key, now, mine));

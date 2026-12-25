@@ -68,7 +68,7 @@ const link = (href, text) => h('a', { href }, text);
 
 const LAMP = {
   saving: ['Saving…', 'busy'],
-  saved: ['Saved', 'on', '. All circuits functioning'], // (what PAL adds in a header with room for it)
+  saved: ['Saved', 'on', '. All circuits functioning'], // (what PAL adds in a header with room for it, and only if nothing can get lost)
   offline: ['Offline', 'off', '. Running from memory'],
   unreachable: ['Not saved online yet', 'off'],
   device: ['On this device only', 'on'],
@@ -85,7 +85,7 @@ function drawLamps(nodes) {
   const text = words === 'On this device only' && !store.kept ? 'Not saved' : words;
   document.documentElement.dataset.lamp = !store.kept && status !== 'saved' ? 'warn' : light;
   for (const node of nodes) {
-    const wide = node.closest('.site-head') ? more : '';
+    const wide = store.kept && node.closest('.site-head') ? more : '';
     node.hidden = text === '';
     if (node.textContent !== text + wide) fill(node, text, wide && h('span', { class: 'wide' }, wide));
   }

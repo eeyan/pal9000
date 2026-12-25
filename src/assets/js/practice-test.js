@@ -4,7 +4,7 @@
 import bank from './bank/all.js';
 import { keepOpenWhile, openWeeks, ready, savedLine, started, store, sync } from './app.js';
 import { addTest, sitting } from './doc.js';
-import { $, fill, goTo, h } from './dom.js';
+import { $, fill, goTo, h, put } from './dom.js';
 import { byWeek, draw, TEST_LENGTH, weakest, weeksFor } from './draw.js';
 import { lookBackAt } from './question.js';
 import { createQuiz } from './quiz.js';
@@ -55,15 +55,8 @@ function open(how) {
     if (position(s, questions).phase !== 'done') fill(above, offerNewOne(s));
     quiz.show(how);
   } else {
-    put(practiceTestOpen(set, openWeeks(), store.now()) ? start() : notYet(), earlier('h2', results(), s), others());
+    put(root, practiceTestOpen(set, openWeeks(), store.now()) ? start() : notYet(), earlier('h2', results(), s), others());
   }
-}
-
-// Only when it says something else: news from another device must not take the focus
-// off the button.
-function put(...content) {
-  const next = h('div', {}, content);
-  if (next.textContent !== root.textContent) fill(root, ...next.childNodes);
 }
 
 function start() {
