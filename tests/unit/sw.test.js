@@ -61,7 +61,7 @@ function browser() {
         // → the answer, or null when the worker leaves the request alone
         async get(path, { mode = 'navigate', method = 'GET', origin = ORIGIN } = {}) {
           let answer = null;
-          on.fetch({ request: { url: origin + path, method, mode }, respondWith: (p) => { answer = p; } });
+          on.fetch({ request: { url: origin + path, method, mode }, waitUntil() {}, respondWith: (p) => { answer = p; } });
           return answer && (await answer);
         },
       };
@@ -99,6 +99,44 @@ describe('without a connection', () => {
     const w = await b.update();
     b.network = network;
     expect(await text(await w.get('/week-1/'))).toBe(html('one', 'week-1/'));
+  });
+
+  // In a subway car between two stations. (A hundred times faster here.)
+  it('only the first page waits for a network that never answers, and pages are fresh again once it does', async () => {
+    const b = browser().publish('one');
+    const w = await b.update();
+    const { network } = b;
+    const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+    const time = async (path) => { const from = performance.now(); await w.get(path); return performance.now() - from; };
+    b.network = never;
+    expect(await time('/')).toBeGreaterThan(30);
+    expect(await time('/week-1/')).toBeLessThan(20);
+    b.publish('two');
+    b.network = async (path) => { await pause(5); return network(path); };
+    expect(await text(await w.get('/'))).toBe(html('one', 'home')); // finds out that the network is back
+    await pause(15);
+    expect(await text(await w.get('/'))).toBe(html('two', 'home'));
+  });
+
+  it('files without a build in their address are there at once', async () => {
+    const b = browser().publish('one');
+    b.site.files['/boot.js'] = 'boot';
+    const w = await b.update();
+    b.network = never;
+    const from = performance.now();
+    expect(await text(await w.get('/boot.js', { mode: 'no-cors' }))).toBe('boot');
+    expect(performance.now() - from).toBeLessThan(20);
+  });
+
+  it('a script that never comes fails in the end, so that the page can start over with the stored build', async () => {
+    const b = browser().publish('one');
+    const w = await b.update();
+    b.publish('two');
+    const page = await w.get('/');
+    expect(await text(page)).toBe(html('two', 'home'));
+    b.network = never;
+    await expect(w.get('/assets/two/js/app.js', { mode: 'no-cors' })).rejects.toThrow('too slow');
+    expect(await text(await w.get('/'))).toBe(html('one', 'home'));
   });
 });
 
@@ -145,6 +183,19 @@ describe('when the site is updated', () => {
     b.publish('two');
     b.site.files['/assets/one/js/app.js'] = 'app one';
     await expect(w.install()).rejects.toThrow(/another build/);
+  });
+
+  it('a sign-in page that answers for every file is not stored as one of them', async () => {
+    const b = browser().publish('one');
+    const { network } = b;
+    const portal = async () => new Response('<h1>Sign in to the Wi-Fi</h1>', { headers: { 'Content-Type': 'text/html' } });
+    b.network = portal;
+    await expect(b.worker().install()).rejects.toThrow();
+    expect([...b.caches.get('pal9000-one').keys()]).toEqual([]);
+    b.network = network;
+    const w = await b.update();
+    b.network = portal;
+    expect(await text(await w.get('/assets/one/js/app.js', { mode: 'no-cors' }))).toBe('app one');
   });
 
   it('an install that was cut off goes on where it stopped', async () => {

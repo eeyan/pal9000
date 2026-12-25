@@ -24,7 +24,9 @@ functions are pure; the browser, the API and the tests share them. Everything fr
 Unreadable data is moved aside, never overwritten.
 
 **On the server** (`sync.js` → `server/api.js`): every change is sent within a few seconds, and again until the server has
-confirmed it. "Saved" is shown only after checking that the document that came back contains everything that was sent.
+confirmed it. "Saved" is shown only after checking that the document that came back contains everything that was sent. A
+device with nothing on it waits for the server before it shows a page, and asks a second time before it believes that there
+is nothing: that is what a cleared browser looks like.
 
 **Getting back in**, from the most to the least automatic:
 
@@ -40,13 +42,24 @@ confirmed it. "Saved" is shown only after checking that the document that came b
 pairing code, by the recovery key. There is no master key and nothing in the environment that could open one. A completion record handed in
 on the LMS has the student's name; nothing on the server does.
 
-`SERVER_COPY = false` in `term.js` turns the whole site device-only, wording included.
+`SERVER_COPY = false` in `term.js` turns the whole site device-only, wording included. The API then takes no progress in
+and gives none out; feedback goes on.
+
+**What is sent without saying whose it is**, all of it from `outbox.js`, where it waits until the server has it:
+
+- *Feedback* and reports about a question (`report.js` → `server/feedback.js`).
+- *Class totals* (`stats.js` → `server/stats.js`): the first time a student finishes a week, their answers are added to
+  counts. Not from a device that keeps everything to itself. The instructor sees a number only once it rests on ten students.
+
+Visits are counted by `count.js`: the page's address and nothing else, and not if the browser asks sites not to track.
 
 ## What the student does
 
 A **sitting** (`doc.open`) is one pass through a list of questions: a week, a review session or a practice test. It lives in
 the document like everything else, so it survives a reload and moves between devices. `sitting.js` reads it; `quiz.js` is
-the one engine that shows it.
+the one engine that shows it. A page can have several unfinished ones: a week begun on the phone, and again on a laptop that
+hadn't heard of that yet. They are read as one, so that no answer is given twice, and when every question has one the
+result goes on record, on whichever device finds that out.
 
 - **Week**: every question once, then a second try at each one missed. Counts as complete at `GOAL` (70%) or better on
   first tries; the best score is kept. First time in the bank's order, after that mixed.
@@ -111,6 +124,7 @@ started();                // drawn; without this, boot.js says after 12 s that t
 | `question.js` | the parts a question is drawn from; `lookBackAt()` for one to look back at |
 | `sitting.js`, `status.js` | pure: where a student is in a sitting; how they stand with a week and a test, what to do next |
 | `sheet.js` | the answer sheet |
+| `outbox.js`, `report.js`, `stats.js`, `count.js` | what is sent without a name: see above |
 | `completion.js` | the completion record and its codes |
 | `dom.js`, `words.js`, `browser.js` | building elements, wording numbers and dates, what kind of browser this is |
 | `bank/index.js`, `bank/all.js` | made by the build: `[{ week, title, draft, ids }]`, and the same with all questions |

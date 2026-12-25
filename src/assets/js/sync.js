@@ -1,7 +1,7 @@
 // Keeps the server's copy of the student's progress up to date.
 //
 // There is no save button and nothing to turn on. Every change goes to the
-// server within a few seconds, at once when a set is finished or the page is
+// server within a few seconds, at once when a week is finished or the page is
 // put away, and again until the server has confirmed it. A device whose storage
 // was cleared asks for its copy back when the site opens.
 //
@@ -17,7 +17,7 @@ const LONGEST_WAIT_MS = 15_000; // but no longer than this
 const FRESH_MS = 60_000; //     how long a look at the server stays good
 const SECOND_LOOK_MS = 1_000;
 const RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 300_000];
-const KEEPALIVE_MAX = 60_000; // browsers cap what may be sent from a closing page
+const KEEPALIVE_MAX = 60_000; // bytes; browsers cap what may be sent from a closing page
 
 export class NotTheApi extends Error {}
 
@@ -31,7 +31,7 @@ export async function post(path, body, { keepalive = false, timeout = 15_000, cr
       headers: { 'Content-Type': 'application/json' },
       credentials,
       body: payload,
-      keepalive: keepalive && payload.length < KEEPALIVE_MAX,
+      keepalive: keepalive && new Blob([payload]).size < KEEPALIVE_MAX,
       signal: abort.signal,
     });
     // A Wi-Fi sign-in page, or a host without the API, answers in HTML.

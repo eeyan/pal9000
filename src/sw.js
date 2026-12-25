@@ -14,7 +14,8 @@ const BUILD = null; // { stamp, files }, filled in by the build
 
 const PREFIX = 'pal9000-';
 const CACHE = `${PREFIX}${BUILD.stamp}`;
-const PATIENCE_MS = 3500;
+const PATIENCE_MS = 3500; //        for a page, before the stored copy is shown
+const FILE_PATIENCE_MS = 10_000; // for a script or style that isn't stored
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -32,9 +33,15 @@ self.addEventListener('install', (event) => {
 async function store(cache, path) {
   const res = await fetch(new Request(path, { cache: 'reload' })); // past the browser's own cache
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-  // The site may have been updated a second ago. A page from the next build asks
-  // for scripts that this one doesn't have.
-  if (path.endsWith('/') && !(await res.clone().text()).includes(`/assets/${BUILD.stamp}/`)) throw new Error(`${path}: from another build`);
+  if (path.endsWith('/')) {
+    // The site may have been updated a second ago. A page from the next build asks
+    // for scripts that this one doesn't have.
+    if (!(await res.clone().text()).includes(`/assets/${BUILD.stamp}/`)) throw new Error(`${path}: from another build`);
+  } else if (/text\/html/.test(res.headers.get('content-type'))) {
+    // A Wi-Fi sign-in page answers to any name. Stored as a script, it would leave
+    // the site broken until the next build.
+    throw new Error(`${path}: not the file`);
+  }
   await cache.put(path, res);
 }
 
@@ -50,53 +57,55 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-const stored = (url) => caches.open(CACHE).then((c) => c.match(url));
+const stored = (request) => caches.open(CACHE).then((c) => c.match(request, { ignoreVary: true }));
 
-function withinPatience(promise) {
-  let timer;
-  const tooLate = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('too slow')), PATIENCE_MS); });
-  return Promise.race([promise, tooLate]).finally(() => clearTimeout(timer));
-}
+// Between two stations a phone counts as connected, but nothing comes through. Once
+// something has been waited for in vain, stored pages open at once, until an answer
+// arrives again.
+let stalled = false;
 
-// The whole page has to arrive in time, not just its first bytes: a connection
+// The whole answer has to be here in time, not just its first bytes: a connection
 // that stalls halfway would otherwise leave half a page.
+async function fromNetwork(answer, patience) {
+  const arrival = (async () => {
+    const res = await answer;
+    if (res.type === 'opaqueredirect') return res;
+    const body = await res.arrayBuffer();
+    stalled = false;
+    return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  })();
+  let timer;
+  const tooLate = new Promise((_, reject) => {
+    timer = setTimeout(() => { stalled = true; reject(new Error('too slow')); }, patience);
+  });
+  return Promise.race([arrival, tooLate]).finally(() => clearTimeout(timer));
+}
+
 async function page(event) {
+  const answer = Promise.resolve(event.preloadResponse).then((res) => res ?? fetch(event.request));
+  event.waitUntil(answer.catch(() => {})); // it may still arrive, and tell that the connection is back
   const { pathname } = new URL(event.request.url);
-  const path = pathname.endsWith('/') || pathname.includes('.') ? pathname : `${pathname}/`;
+  const copy = await stored(pathname.endsWith('/') || pathname.includes('.') ? pathname : `${pathname}/`);
   try {
-    return await withinPatience((async () => {
-      const res = (await event.preloadResponse) ?? await fetch(event.request);
-      if (res.type === 'opaqueredirect') return res;
-      if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
-      const body = await res.arrayBuffer();
-      return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers });
-    })());
+    const res = await fromNetwork(answer, copy && stalled ? 0 : PATIENCE_MS);
+    if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
+    return res;
   } catch (err) {
-    const copy = await stored(path) ?? await stored('/offline/');
-    if (copy) return copy;
+    const instead = copy ?? await stored('/offline/');
+    if (instead) return instead;
     throw err;
   }
 }
 
-async function asset(request) {
-  return await caches.match(request, { ignoreVary: true }) ?? fetch(request);
-}
-
-async function other(request) {
-  try {
-    return await withinPatience(fetch(request));
-  } catch (err) {
-    const copy = await stored(request);
-    if (copy) return copy;
-    throw err;
-  }
+// Scripts, styles and fonts, and the few files that have no build in their address.
+// If one doesn't come, the page starts over (boot.js), with a stored copy.
+async function file(request) {
+  return await stored(request) ?? await caches.match(request, { ignoreVary: true }) ?? fromNetwork(fetch(request), FILE_PATIENCE_MS);
 }
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
-  if (request.mode === 'navigate') event.respondWith(page(event));
-  else if (url.pathname.startsWith('/assets/')) event.respondWith(asset(request));
-  else event.respondWith(other(request));
+  event.respondWith(request.mode === 'navigate' ? page(event) : file(request));
 });

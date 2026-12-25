@@ -17,9 +17,11 @@
   dark.addEventListener('change', paint);
   addEventListener('storage', function (event) { if (event.key === 'pal9000.theme') paint(); });
 
+  var said = false;
   function say(text) {
     var box = document.getElementById('notices');
-    if (!box || root.dataset.ready !== undefined || box.querySelector('.notice')) return;
+    if (said || !box || root.dataset.ready !== undefined) return;
+    said = true;
     var p = document.createElement('p');
     p.className = 'notice';
     var reload = document.createElement('button');
@@ -36,11 +38,13 @@
     else fn();
   }
 
-  // A script of ours failed. Usually the site was updated a moment ago, and
-  // loading the page again gets the new one. Once; after that, the student decides.
+  // A script or style of ours failed. Usually the site was updated a moment ago, or
+  // the connection stalled, and loading the page again helps. Once; after that, the
+  // student decides.
   addEventListener('error', function (event) {
-    var src = event.target && event.target.tagName === 'SCRIPT' && event.target.src;
-    if (!src || src.indexOf(location.origin + '/') !== 0) return;
+    var el = event.target;
+    var url = el && (el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && el.rel === 'stylesheet' && el.href);
+    if (!url || url.indexOf(location.origin + '/') !== 0) return;
     var again = false;
     try {
       again = navigator.onLine !== false && Date.now() - Number(sessionStorage.getItem('pal9000.reloaded')) > 60000;

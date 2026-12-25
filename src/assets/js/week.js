@@ -1,6 +1,6 @@
 // A week's page: its questions, one at a time, and how it went.
 
-import { dueNow, keepOpenWhile, openWeeks, outbox, ready, savedLine, started, store } from './app.js';
+import { dueNow, keepOpenWhile, openWeeks, outbox, ready, savedLine, started, store, sync } from './app.js';
 import { addAttempt, bestAttempt, sitting } from './doc.js';
 import { $, fill, goTo, h } from './dom.js';
 import { keyCard } from './key-card.js';
@@ -42,6 +42,7 @@ const begin = (how) => quiz.begin({ ids: [...questions.keys()], mix: Boolean(bes
 function finish(box, s, { arriving }) {
   const { right, total, missed } = tally(s, questions);
   results(box, { right, total, missed, s, arriving });
+  if (!arriving) sync.run(); // now, not after the usual wait for more
 }
 
 // `s` is null for a week whose answers aren't kept, only its result (restored
