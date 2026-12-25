@@ -65,8 +65,11 @@ async function play({ engine, scenario }) {
     for (const url of LEFT_OUT) await context.route(url, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     context.on('weberror', (e) => errors.push(e.error().stack ?? String(e.error())));
     // ("Unexpected error" is Firefox for what was still loading when a page was left. When
-    // the worker does fail, Firefox says that it rejected.)
-    context.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|NetworkError|due to access control checks|downloadable font: download failed|intercepted the request and encountered an unexpected error/.test(m.text())) errors.push(m.text()); });
+    // the worker does fail, Firefox says that it rejected. And on a preview, that toolbar has
+    // a style and a frame, which our policy blocks as well.)
+    const isOurs = (text) => !/Failed to load resource|NetworkError|due to access control checks|downloadable font: download failed|intercepted the request and encountered an unexpected error/.test(text)
+      && !(remote && /style-src|\/cdp\//.test(text));
+    context.on('console', (m) => { if (m.type() === 'error' && isOurs(m.text())) errors.push(m.text()); });
     return context.newPage();
   }
   async function ownLine() {
