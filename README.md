@@ -1,44 +1,69 @@
-# PAL 9000 — Practice And Learn
+# PAL 9000
 
-Practice-quiz site for **CIS 9000: IT Strategy** (Baruch College). Weekly scenario-question sets that mirror the exam's case-based reasoning, plus a spaced review queue for missed questions. A HAL 9000 backronym — but PAL is on your side.
+Practice questions for CIS 9000: IT Strategy, a graduate course at Baruch College. PAL stands for Practice And Learn.
+The site is at [pal9000.netlify.app](https://pal9000.netlify.app).
 
-Built on **Groundwork**: a grounded generate → curate → measure pipeline for LLM-authored practice questions.
+Each week has about a dozen questions, most of them about a case. After each answer, students see why it is right or
+wrong. A question they miss comes back after 1, 3 and 7 days. Two weeks before a test there is a practice test, and
+before the test students submit a completion record on the course site. It works on a phone, without a connection, and
+without an account.
 
-## How it works
+Two promises shape how it is built:
 
-- **Students** open a link — no account needed. Weekly sets of ~10 questions with immediate per-distractor feedback and self-explanation prompts. Missed questions come due again after 1, 3, then 7 days (SM-2-lite; ts-fsrs is the upgrade path). Weeks are grouped into two **sets**, each closing at a checkpoint (Test 1, then the final): finish a week and it's stamped with a short completion code tied to the name entered on the device, and you hand in the whole set's log once from the `/systems/` page instead of screenshotting every week. Progress lives in localStorage only, with self-serve backup/restore. The site is an installable PWA built for subway commutes: the full app shell precaches on first visit, sets keep working offline, and an interrupted quiz resumes where it left off.
-- **The instructor** drops each week's materials into `content/sources/week-NN/` (gitignored — course/publisher content never enters git), runs `npm run generate <week>`, and curates the over-generated candidates into `content/questions/week-NN.yaml`. Accept/reject stats per prompt version are logged in `docs/EVAL-LOG.md` — the eval loop is the point.
+1. **Students keep their work.** It is saved on the device at once, and online a few seconds later. If the device is
+   lost or the browser cleared, the student's recovery key or another device of theirs brings it back.
+2. **The server can't say whose work it has.** There are no names, no email addresses and no accounts. What it keeps is
+   locked, and only a student's own devices or recovery key can open it.
 
-## Commands
+The questions come from **Groundwork**: a language model writes candidates from the week's readings, automatic checks
+and a second reader go over them, and the instructor accepts, edits or rejects each one.
+[docs/EVAL-LOG.md](docs/EVAL-LOG.md) has the results for every version of the prompt.
+
+## Run it
+
+You need Node 22 or newer.
 
 ```sh
-npm run dev            # local dev server
-npm run build          # build to _site/
-npm test               # vitest (schema lint + scheduler + built-site checks)
-npm run generate 5     # generate week-05 candidates from content/sources/week-05/
-npm run verify logs.txt  # check pasted completion logs in bulk (--set N, --csv)
+npm ci --ignore-scripts
+npm run dev
 ```
 
-Generation runs locally only (Claude API; needs `ANTHROPIC_API_KEY` or an `ant auth login` profile). Sources: `.md`/`.txt` read as text, `.pdf` sent natively — export PPTX decks to PDF first.
+That is the site with its API, on http://localhost:8080. `npm run dev -- --drafts` also shows the weeks that aren't
+published yet.
 
-## Question lifecycle
+`npm test` takes seconds. `npm run e2e` plays students in three browsers, which `npx playwright install` gets.
 
-`candidate` → curated to `accepted` / `edited` / `rejected: <reason>` (`hallucination` | `leakage` | `trivia` | `ambiguous` | `duplicate`). Only accepted/edited questions build into the site; the schema lint in `tests/unit/bank.test.js` enforces citations, per-distractor feedback, and self-explanation prompts.
+## Where things are
+
+| | |
+|---|---|
+| `src/` | The pages (Eleventy), and in `src/assets/js/` the scripts, which go to the browser as they are |
+| `src/assets/js/term.js` | Everything that changes from one semester to the next: name, weeks, tests, dates |
+| `server/`, `netlify/functions/` | The API, and how the host runs it |
+| `content/questions/` | The questions, a file for each week |
+| `scripts/` | The commands below |
+| `docs/RUNBOOK.md` | How to run a semester, week by week, and what to do when something goes wrong |
+| `docs/ARCHITECTURE.md` | How it is put together, and why |
+| `docs/PRIVACY-FACTS.md` | What makes each sentence on the Privacy page true |
+| `docs/SPEC.md` | The plan it was started with, and what became of it |
+
+For the instructor:
+
+| | |
+|---|---|
+| `npm run new-term -- FA2027` | Sets the files up for the next semester |
+| `npm run digest -- 4` | The evening before class: what was hard in week 4, and what students wrote |
+| `npm run verify -- <zip>` | Checks the completion records, and fills in the gradebook |
+| `npm run pal` | Looks after what the site stores: is it well, how much is it used, save a copy, put it back |
+| `.claude/skills/question-pipeline` | From the readings to new questions |
 
 ## Deploying
 
-Netlify, gated: production builds run only when the commit subject contains `[deploy]` (see `netlify.toml`).
-
-## Status
-
-Live at [pal9000.netlify.app](https://pal9000.netlify.app) (August 2026): app, scheduler, pipeline, offline/PWA support, storage management, per-set checkpoints with name-bound completion codes, and tests are built and deployed. Question content is still hand-authored **sample material** (`promptVersion: sample-v0`) pending the first real generation run against fall course materials.
-
-Completion codes are tamper-*evidence*, not proof — the salt ships in public source, and there's no backend to check against. The bar is "harder than doing the set"; the credit at stake is a small test bonus and stays honor-system. Names never leave the browser except when a student pastes their own log into the LMS.
-
-Testing tip: to exercise the review queue without waiting a day, temporarily shrink `INTERVALS_DAYS` in `src/assets/js/scheduler.js`.
+Netlify builds the site again only when the last commit on `main` has `[deploy]` in its first line. Every pull request
+gets a preview, with a storage of its own. `digest` and `pal` need the site's `PAL_ADMIN_TOKEN`: it is set at the host,
+and in your terminal.
 
 ## License
 
-Code is [MIT](LICENSE). The question content under `content/` is **not** MIT — see [content/LICENSE](content/LICENSE) (all rights reserved; instructors interested in reuse, get in touch).
-
-Full spec: [docs/SPEC.md](docs/SPEC.md).
+The code is under the [MIT license](LICENSE). The questions in `content/` are not: all rights reserved, see
+[content/LICENSE](content/LICENSE). If you teach a course and would like to use them, get in touch.

@@ -14,9 +14,9 @@ is kept as it was written. After the first semester the site was rebuilt. How it
 how a semester is run is in `RUNBOOK.md`.
 
 **What the first semester taught.** Students do use it. What went wrong was almost all one thing: progress lived only in
-the browser, and browsers forget. Safari clears a site's storage after seven days without a visit, a link opened inside
-another app has a storage of its own, and a home-screen app has yet another. The second thing was that students couldn't
-tell what counted: some finished every week and never submitted the log.
+one browser. A link opened inside another app has a storage of its own, a home-screen app has yet another, and Safari
+clears a site's storage when nobody has used the site for a while. The second thing was that students couldn't tell what
+counted: some finished every week and never submitted the log.
 
 **Still true**
 
@@ -37,6 +37,7 @@ tell what counted: some finished every week and never submitted the log.
 | Weekly sets, checkpoints, systems, review queue | Weeks, Test 1, Progress, Review: the words students used |
 | "Friendly HAL" cockpit look | A plain exam paper with an answer sheet; the eye is the one thing left of HAL |
 | No telemetry about answers | Anonymous totals per question ("6 of 10 got this right"), shown only from ten answers up |
+| About 30 candidates a week, two thirds of them rejected | 20 at most. A second reader corrects them before the instructor decides. The steps are in the `question-pipeline` skill |
 
 # The plan of July 2026
 
