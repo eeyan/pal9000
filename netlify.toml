@@ -18,3 +18,22 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Content-Security-Policy = "default-src 'self'; script-src 'self' https://stats.ianjoshua.com; connect-src 'self' https://stats.ianjoshua.com; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+
+# The site's old address sends everybody on to the new one. A browser keeps progress for
+# one address only, so what a student began at the old one would be missing at the new one.
+# 302, because browsers remember a 301 for good, and then there is no way back.
+#
+# The first rule is the exception, and has to stay first. A browser accepts no service
+# worker that comes by way of a redirect: the old one would stay for good, and open its old
+# pages whenever the connection is slow. What it gets here removes the pages and itself.
+[[redirects]]
+  from = "https://pal9000.netlify.app/sw.js"
+  to = "/sw-gone.js"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "https://pal9000.netlify.app/*"
+  to = "https://pal9000.app/:splat"
+  status = 302
+  force = true

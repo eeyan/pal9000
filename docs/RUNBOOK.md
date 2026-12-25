@@ -518,10 +518,18 @@ progress along.
 4. Deploy. `npm run pal -- health` then asks the new address.
 5. The links in Brightspace and in the announcements.
 
-**The old address goes on working**, `pal9000.netlify.app` too. It shows the same site, but what a student does there is
-not in the browser's storage for the new one: to them it looks lost. So send visitors on, with a redirect in
-`netlify.toml` that has `force = true` and the status 302. (Browsers remember a 301 for good, and then there is no way
-back.) That file also needs a change if the visit counter moves: its address is in the security policy.
+**The old address sends everybody on**, since what a student did there would look lost at the new one. That is two rules
+at the end of `netlify.toml`, and another old address needs the same two:
+
+- `/sw.js` is answered with `src/sw-gone.js`, which removes the pages that a browser has stored for that address, and
+  then itself. Without this rule they would stay for good and open whenever the connection is slow, because a browser
+  takes no service worker from a redirect. (Tried with the fall's version in three browsers.)
+- Everything else is redirected, with `force = true` and the status 302. (Browsers remember a 301 for good, and then
+  there is no way back.)
+
+Previews have addresses of their own and stay as they are. To undo it, remove both rules and deploy.
+
+That file also needs a change if the visit counter moves: its address is in the security policy.
 
 If it has to be in the middle of a semester, leave the old address working next to the new one, and don't send anybody
 on. Both show the same site and the same storage. Each student then connects the new one once: Settings → "Show code" at

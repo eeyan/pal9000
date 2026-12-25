@@ -264,7 +264,9 @@ the scripts it was built with. (In the fall a new page once ran old scripts, and
 The service worker (`src/sw.js`) stores a whole build when a student first visits, or nothing of it. Pages come from the
 network if it answers within 3.5 seconds, else from the store. After one such wait, stored pages open at once until an
 answer gets through again. It never touches `/api/`, nor what the host keeps under `/.netlify/`. When a new build has been
-stored, open pages reload at a moment when nobody is in the middle of something.
+stored, open pages reload at a moment when nobody is in the middle of something. `src/sw-gone.js` takes such a worker away
+again, with what it stored: the dev server hands it out as `/sw.js`, and so does the host at the site's old address, which
+sends everything else on to the new one (`netlify.toml`).
 
 All pages, scripts and styles of a build come to it as one file, `site.json` (`src/lib/site-build.js`). A class behind one
 campus address looks like one very busy visitor to the host, and the host shuts such an address out for some minutes:
