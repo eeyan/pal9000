@@ -1,6 +1,7 @@
 // npm run e2e                            everything, in every browser
 // npm run e2e -- review "two tabs"       scenarios whose file or name has one of these in it
 // npm run e2e -- week --browser webkit   chromium | webkit | firefox, may be repeated
+// npm run e2e -- --url https://…         against a site on the host, such as a deploy preview
 //
 // Each *.e2e.js file exports a list of scenarios:
 //
@@ -8,6 +9,7 @@
 //     name: 'what would go wrong for a student',
 //     browsers: ['webkit'],               default: all three
 //     serve: { rewrite, clock },          options for scripts/lib/serve.js
+//     local: true,                        does things to `t.site` that no real host lets one do
 //     async run(t) {
 //       const phone = await t.phone();    a new device, with a page open; t.laptop() likewise
 //       await t.open(phone, '/week-1/');  and wait until it is drawn
@@ -15,7 +17,8 @@
 //   }]
 //
 // A scenario gets a site and a store of its own, so they run at the same time. It
-// fails on anything it throws (use node:assert), and on any error in a page.
+// fails on anything it throws (use node:assert), and on any error in a page. With
+// `--url`, those that need `serve` or `local` are left out.
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -27,22 +30,24 @@ const AT_ONCE = 6;
 const LIMIT_MS = 60_000;
 const COUNTER = 'https://stats.'; // the visit counter: never asked for from here
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { browser: { type: 'string', multiple: true, default: ['chromium', 'webkit', 'firefox'] } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { browser: { type: 'string', multiple: true, default: ['chromium', 'webkit', 'firefox'] }, url: { type: 'string' } } });
+const remote = values.url?.replace(/\/$/, '');
 
 const jobs = [];
 for (const file of readdirSync(import.meta.dirname).filter((f) => f.endsWith('.e2e.js')).sort()) {
   for (const scenario of (await import(join(import.meta.dirname, file))).default) {
     const title = `${file.replace('.e2e.js', '')}: ${scenario.name}`;
+    if (remote && (scenario.serve || scenario.local)) continue;
     if (positionals.length && !positionals.some((p) => title.toLowerCase().includes(p.toLowerCase()))) continue;
     for (const engine of scenario.browsers ?? ['chromium', 'webkit', 'firefox']) if (values.browser.includes(engine)) jobs.push({ title, engine, scenario });
   }
 }
 
-const site = build();
+const site = remote ? null : build();
 const browsers = Object.fromEntries(await Promise.all([...new Set(jobs.map((j) => j.engine))].map(async (e) => [e, await playwright[e].launch()])));
 
 async function play({ engine, scenario }) {
-  const host = await serve(site.dir, scenario.serve);
+  const host = site ? await serve(site.dir, scenario.serve) : { url: remote, close() {} };
   const contexts = [];
   const errors = [];
   async function device(shape, options = {}) {
@@ -84,6 +89,6 @@ await Promise.all(Array.from({ length: AT_ONCE }, async () => {
 }));
 
 await Promise.all(Object.values(browsers).map((b) => b.close()));
-site.remove();
+site?.remove();
 console.log(`\n${total - failed.length} of ${total} passed in ${Math.round((Date.now() - started) / 1000)} s`);
 process.exitCode = failed.length || !total ? 1 : 0;
