@@ -12,17 +12,27 @@
 //      wiped before the device was online again;
 //   3. and nothing of the other student's is.
 //
+// "Whatever" is weeks finished, and answers given in one that is too long to
+// finish, begun wherever the student happens to be.
+//
 // (Checked by sabotage, like server-chaos.test.js. Each of these makes it fail:
 // going by the cookie after a hand-over; dropping what a tab holds when it finds
 // that the device has changed hands; writing without merging what another tab
-// wrote; forgetting the pass. sync.test.js catches those too, and three more.)
+// wrote; forgetting the pass; keeping only the latest of two half-done weeks.
+// sync.test.js catches the first four too, and three more.)
 import { describe, it, expect } from 'vitest';
-import { addAttempt } from '../../src/assets/js/doc.js';
+import { addAttempt, pickInSitting, sitting, startSitting } from '../../src/assets/js/doc.js';
 import { browser } from './client-kit.js';
 import { world } from './server-kit.js';
 
 const DAY = 86_400_000;
-const attempts = (doc) => Object.entries(doc.done).flatMap(([week, list]) => list.map((a) => `${week}@${a.at}`));
+// Each student has their own long week, so that it shows whose answers those are.
+const LONG = { Jordan: 'week-12', Sam: 'week-13' };
+const QUESTIONS = Object.fromEntries(Object.values(LONG).map((key) => [key, Array.from({ length: 40 }, (_, i) => `w${key.slice(5)}-q${String(i + 10)}`)]));
+const work = (doc) => [
+  ...Object.entries(doc.done).flatMap(([week, list]) => list.map((a) => `${week}@${a.at}`)),
+  ...Object.values(LONG).flatMap((key) => Object.keys(sitting(doc, key)?.picks ?? {})),
+];
 
 function rng(seed) {
   let s = Math.imul(seed, 2654435761) >>> 0;
@@ -55,20 +65,29 @@ async function semester(seed, diary) {
     b.live = [b.open()];
     await b.live[0].sync.start();
   }
-  const finish = (b, tab) => {
+  const finish = (b, tab, how = r()) => {
     const week = 1 + Math.floor(r() * 11);
+    const key = LONG[b.who.name];
     let id;
-    tab.store.update((d, now) => { id = `${week}@${now}`; return addAttempt(d, week, { at: now, score: 1, total: 2 }, now); });
+    tab.store.update((d, now) => {
+      if (how < 0.5) {
+        id = `${week}@${now}`;
+        return addAttempt(d, week, { at: now, score: 1, total: 2 }, now);
+      }
+      const begun = sitting(d, key) ? d : startSitting(d, key, { ids: QUESTIONS[key] }, now);
+      id = QUESTIONS[key].find((q) => !sitting(begun, key).picks[q]);
+      return pickInSitting(begun, key, id, 'A', now);
+    });
     if (!id) return; // the tab learned just now that the device has changed hands; the page reloads
     b.who.finished.add(id);
     note(`${b.who.name} finishes ${id} on ${b.name}${b.online ? '' : ' offline'}`);
     w.now += 1;
   };
   const [laptop, phone, sams] = browsers.map((b) => b.live[0]);
-  finish(browsers[1], phone);
+  finish(browsers[1], phone, 0);
   jordan.key = (await phone.sync.recoveryKey()).key;
   await laptop.sync.connect((await phone.sync.pair()).code);
-  finish(browsers[2], sams);
+  finish(browsers[2], sams, 0);
   sam.key = (await sams.sync.recoveryKey()).key;
   laptop.store.setName(jordan.name);
   await laptop.sync.switchTo();
@@ -78,7 +97,7 @@ async function semester(seed, diary) {
 
   // Whose turn it is on a device is whoever's progress it shows.
   const seeWho = (b, tab) => {
-    const shown = students.find((s) => attempts(tab.store.doc).some((a) => s.finished.has(a)));
+    const shown = students.find((s) => work(tab.store.doc).some((a) => s.finished.has(a)));
     if (shown) b.who = shown;
   };
   const look = () => {
@@ -86,13 +105,13 @@ async function semester(seed, diary) {
       if (b.live[0]) seeWho(b, b.live[0]);
       for (const t of b.live) {
         // (Without `kept` the page adds that this browser won't find its way back by itself.)
-        if (t.sync.state.status === 'saved' && !t.store.dirty && t.store.kept) for (const a of attempts(t.store.doc)) b.who.saved.add(a);
+        if (t.sync.state.status === 'saved' && !t.store.dirty && t.store.kept) for (const a of work(t.store.doc)) b.who.saved.add(a);
       }
     }
   };
   // Whatever only existed here is lost, if no page had called it saved.
   const lose = ({ who }, docs) => {
-    for (const doc of docs) for (const a of attempts(doc)) if (who.finished.has(a) && !who.saved.has(a)) who.doomed.add(a);
+    for (const doc of docs) for (const a of work(doc)) if (who.finished.has(a) && !who.saved.has(a)) who.doomed.add(a);
   };
   const close = async (b, tab) => {
     tab.sync.flush();
@@ -109,7 +128,7 @@ async function semester(seed, diary) {
   const reconnect = async (b, tab) => {
     const { who } = b;
     await tab.sync.run();
-    if (attempts(tab.store.doc).some((a) => !who.finished.has(a))) await tab.sync.switchTo();
+    if (work(tab.store.doc).some((a) => !who.finished.has(a))) await tab.sync.switchTo();
     const res = await tab.sync.connect(who.key);
     note(`${who.name} types the key on ${b.name}: ${res.error ?? 'ok'}`);
     if (!res.error) Object.assign(b, { who, lostTrack: false });
@@ -133,7 +152,7 @@ async function semester(seed, diary) {
       note(`a tab opens on ${b.name}`);
       const tab = b.open();
       b.live.push(tab);
-      await tab.sync.start({ patience: 0 });
+      await Promise.all([tab.sync.start({ patience: 0 }), tab.wait(0)]);
     } else if (roll < 0.48) {
       const tab = pick(b.live);
       finish(b, tab);
@@ -213,7 +232,7 @@ async function semester(seed, diary) {
     // from a time when the browser refused storage has a record of its own, or
     // none: that takes the key.)
     for (const aside of tab.store.asides()) {
-      const owner = students.find((s) => attempts(aside.doc).some((a) => s.finished.has(a)));
+      const owner = students.find((s) => work(aside.doc).some((a) => s.finished.has(a)));
       if (owner === b.who) {
         await tab.sync.takeIn(aside);
       } else {
@@ -227,7 +246,7 @@ async function semester(seed, diary) {
   for (const s of students) {
     const phoneNow = browser(w).open();
     expect((await phoneNow.sync.connect(s.key)).error, `seed ${seed}`).toBeUndefined();
-    const have = new Set(attempts(phoneNow.store.doc));
+    const have = new Set(work(phoneNow.store.doc));
     for (const a of s.saved) expect(have.has(a), `seed ${seed}: ${s.name}'s ${a} was shown as saved, then lost`).toBe(true);
     for (const a of s.finished) if (!s.doomed.has(a)) expect(have.has(a), `seed ${seed}: ${s.name}'s ${a} is missing`).toBe(true);
     for (const a of have) expect(s.finished.has(a), `seed ${seed}: ${s.name} has someone else's ${a}`).toBe(true);

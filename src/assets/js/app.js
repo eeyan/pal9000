@@ -8,7 +8,7 @@ import { dueIds, isEmpty } from './doc.js';
 import { $, $$, fill, h } from './dom.js';
 import { createStore, DOC_KEY } from './store.js';
 import { createSync } from './sync.js';
-import { isOpen } from './term.js';
+import { isOpen, SERVER_COPY } from './term.js';
 import { moment } from './words.js';
 
 // ---------- the student's progress ----------
@@ -24,12 +24,14 @@ const storage = {
 };
 
 export const store = createStore({ storage });
-export const sync = createSync({ store });
+// A browser that keeps neither storage nor cookies would never find its way back
+// to a copy on the server, so none is made, and nothing is called saved.
+export const sync = createSync({ store, serverCopy: SERVER_COPY && (store.kept || navigator.cookieEnabled) });
 
 // Resolves once it is known what this student has done. With nothing on this
 // device that takes the server's answer: the browser may have cleared it. With
 // something, wait only a moment for what other devices have added.
-export const ready = sync.start({ patience: isEmpty(store.doc) ? 6_000 : 1_200 });
+export const ready = sync.start({ patience: !isEmpty(store.doc) ? 1_200 : navigator.onLine ? 6_000 : 0 });
 
 export const openWeeks = () => weeks.filter((w) => isOpen(w.week, store.now()));
 export const openIds = () => openWeeks().flatMap((w) => w.ids);
@@ -126,9 +128,11 @@ function drawNotices() {
   const { status } = sync.state;
   const work = !isEmpty(store.doc);
   const waiting = work && store.dirty && store.kept;
+  // Nothing here, and the server hasn't said yet whether it has something.
+  const unknown = !store.syncedAt && 'If you have been here before, your earlier answers are not lost. They will be added as soon as the site can reach them.';
   notice('saving', {
-    offline: waiting && 'You are offline. Your answers are kept on this device and will be saved online when you reconnect.',
-    unreachable: waiting && 'Saving online is not working right now. Your answers are kept on this device, and the site keeps trying.',
+    offline: [waiting && 'You are offline. Your answers are kept on this device and will be saved online when you reconnect. ', unknown],
+    unreachable: [waiting && 'Saving online is not working right now. Your answers are kept on this device, and the site keeps trying. ', unknown],
     outdated: ['This page is out of date. ', h('button', { type: 'button', class: 'link', onclick: () => location.reload() }, 'Reload it to continue')],
     disconnected: ['Another of your devices disconnected this one. Your work here is not being saved online. ', link('/settings/#saving', 'Choose what to do')],
     erased: ['Your progress was deleted online, from another device. What is on this one is still here. ', link('/settings/#saving', 'Choose what to do')],
@@ -162,8 +166,9 @@ let busy = () => false;
 // A page where reloading would interrupt someone says when that is.
 export function keepOpenWhile(fn) { busy = fn; }
 
+// (Nor may it take away what this browser can't store and the server hasn't got.)
 function reloadIfNewer() {
-  if (newer && !busy()) location.reload();
+  if (newer && !busy() && (store.kept || !store.dirty)) location.reload();
 }
 
 if ('serviceWorker' in navigator) {

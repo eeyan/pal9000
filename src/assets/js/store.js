@@ -4,8 +4,8 @@
 // two open tabs can't overwrite each other.
 //
 // If the browser won't store anything (cookies blocked, a full disk), everything
-// lives in memory and `kept` turns false, so the page can say so. Such a browser
-// won't find the server's copy again either: only a recovery key does.
+// lives in memory and `kept` is false, so the page can say so. Such a browser
+// may not find the server's copy again either: only a recovery key does.
 //
 // createStore takes its storage and clock as arguments; app.js makes the one
 // the site uses.
@@ -13,8 +13,10 @@
 import { TERM } from './term.js';
 import { emptyDoc, isEmpty, merge, parseDoc, same } from './doc.js';
 
-export const DOC_KEY = `pal9000.doc.${TERM.id}`;
-const ASIDE_PREFIX = `pal9000.aside.${TERM.id}.`;
+const OURS = 'pal9000'; // what every key of this site starts with
+export const DOC_KEY = `${OURS}.doc.${TERM.id}`;
+const ASIDES = `${OURS}.aside.`;
+const ASIDE_PREFIX = `${ASIDES}${TERM.id}.`;
 const NAME_MAX = 60;
 // A device clock this far off gets corrected by the server's.
 const SKEW_MIN = 2 * 60_000;
@@ -104,6 +106,19 @@ export function createStore({ storage, clock = Date.now }) {
   });
   let state = read() ?? blank();
 
+  // With nothing here yet, find out whether anything would stay: better to say so
+  // before the first answer than after it.
+  if (kept && isEmpty(state.doc)) {
+    const probe = `${DOC_KEY}.probe`;
+    try {
+      storage.setItem(probe, '1');
+      kept = storage.getItem(probe) === '1';
+      storage.removeItem(probe);
+    } catch {
+      kept = false;
+    }
+  }
+
   // Take in what another tab has written. → false if the device changed hands.
   let disk = null; // what was there
   function catchUp() {
@@ -170,7 +185,9 @@ export function createStore({ storage, clock = Date.now }) {
     // Does this device hold anything the server hasn't confirmed?
     get dirty() { return !(isEmpty(state.doc) && state.synced === null) && fingerprint(state.doc) !== state.synced; },
     get syncedAt() { return state.syncedAt; },
-    now() { return clock() + (Math.abs(state.skew) > SKEW_MIN ? state.skew : 0); },
+    // The time, corrected if this device's clock is wrong. (A clock that is behind
+    // the moment of the last save has been set right since.)
+    now() { return clock() + (Math.abs(state.skew) > SKEW_MIN && clock() >= state.syncedAt ? state.skew : 0); },
 
     subscribe(fn) {
       listeners.add(fn);
@@ -229,6 +246,16 @@ export function createStore({ storage, clock = Date.now }) {
       state = { ...blank(Math.max(clock(), state.gen + 1)), skew: state.skew, fresh: true, doc, name, pass, localOnly };
       write();
       tell({ switched: true });
+    },
+
+    // Take everything of this student's off this device, whatever part of the site
+    // or earlier semester it is from. What others have set aside stays.
+    forgetAll() {
+      try {
+        const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+        for (const key of keys) if (key?.startsWith(OURS) && key !== DOC_KEY && !key.startsWith(ASIDES)) storage.removeItem(key);
+      } catch { /* blocked: then there is nothing */ }
+      api.handOver();
     },
 
     // Before a hand-over, on a device that is shared: what is here, with the

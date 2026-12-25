@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addAttempt, emptyDoc, pickInSitting, recordAnswer, setHanded, startSitting } from '../../src/assets/js/doc.js';
+import { addAttempt, emptyDoc, fileSitting, pickInSitting, recordAnswer, setHanded, startSitting } from '../../src/assets/js/doc.js';
 import { isComplete, markOf, nextStep, practiceTestOpen, setStatus, weekStatus } from '../../src/assets/js/status.js';
 import { OPENS, SETS } from '../../src/assets/js/term.js';
 
@@ -56,6 +56,17 @@ describe('a week', () => {
     let d = finish(doc(), w.week);
     d = startSitting(d, `week-${w.week}`, { ids: w.ids }, FEB + 5000);
     d = pickInSitting(d, `week-${w.week}`, w.ids[0], 'A', FEB + 6000);
+    expect(weekStatus(d, w, FEB).state).toBe('complete');
+  });
+
+  // The page was closed between the last answer and the result. Nothing is left
+  // to answer, but the week is not on record either: "new" would hide the work.
+  it('with every answer in but no result yet is started, with nothing left to answer', () => {
+    const key = `week-${w.week}`;
+    let d = startSitting(doc(), key, { ids: w.ids }, FEB);
+    w.ids.forEach((id, i) => { d = pickInSitting(d, key, id, 'A', FEB + 1 + i); });
+    expect(weekStatus(d, w, FEB)).toMatchObject({ state: 'started', answered: 10, total: 10 });
+    d = fileSitting(addAttempt(d, w.week, { at: FEB + 20, score: 9, total: 10 }, FEB + 20), key);
     expect(weekStatus(d, w, FEB).state).toBe('complete');
   });
 

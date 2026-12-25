@@ -4,10 +4,10 @@
 // It keeps no state of its own. What was asked and answered is a sitting in the
 // student's progress (doc.js), written with every answer. So a reload, a dead
 // battery or picking up the phone after the laptop all continue at the same
-// question, and two open tabs never disagree.
+// question.
 
 import { lampText } from './app.js';
-import { moveOnInSitting, pickInSitting, recordAnswer, recordGuess, sitting, startSitting } from './doc.js';
+import { fileSitting, moveOnInSitting, pickInSitting, recordAnswer, recordGuess, sitting, startSitting } from './doc.js';
 import { $, fill, goTo, h, say } from './dom.js';
 import { answersOf, explanation, mark, reflection, sourceOf, starButton, stemOf } from './question.js';
 import { reportProblem } from './report.js';
@@ -24,21 +24,27 @@ const DOUBLE_TAP_MS = 400;
 //   mode,       'week' | 'review' | 'practice', for the review schedule (doc.js)
 //   back,       { href, text }: the way out
 //   complete,   (doc, sitting, now) → doc: what to record, in the same write,
-//               when every question has a first answer
+//               once every question has a first answer. `now` is when the last
+//               was given
 //   finish,     (root, sitting, { arriving }) draws the end
+//   note,       () → something to say above the first question, or nothing
 // })
 // → { show, begin, busy }
 //   show()       go on with the sitting there is
 //   begin(setup) start a new one: { ids, label, atEnd, mix } (startSitting)
 // Both move the focus to what they show, except with `{ arriving: true }`, for a
 // page that has just been opened.
-export function createQuiz(root, { store, key, questions, mode, back, complete = (doc) => doc, finish }) {
-  let shown = null; //   what is on screen, so that news from elsewhere redraws only if it matters
+export function createQuiz(root, { store, key, questions, mode, back, complete = (doc) => doc, finish, note = () => null }) {
+  let shown = { name: null, phase: null, answered: 0 }; // what is on screen
   let drawnAt = 0;
+  let mine = null; //    the sitting on screen, by its start
   let planned = null; // { setup, s, after }: begun on this page, but nothing answered yet
   let open = false; //   until the page asks for it, the root is the page's own
+  let acting = false; // the change being made is this page's own
 
-  const nameOf = (s, at) => `${s.at} ${at.phase} ${at.id} ${at.again}`;
+  // (A sitting that shows its answers in the bank's order looks the same as any
+  // other at that question; one with an order of its own doesn't.)
+  const nameOf = (s, at) => `${at.phase} ${at.id} ${at.again} ${s.mix || at.again ? s.at : ''}`;
   // A double tap must not go through to the button that takes the first one's place.
   const tooSoon = () => performance.now() - drawnAt < DOUBLE_TAP_MS;
 
@@ -46,9 +52,23 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
   // week hasn't started it. And should an earlier one still turn up, from another
   // device or from before the browser was cleared, then that is the one to go on
   // with, and the one planned here is dropped.
-  const stored = (doc = store.doc) => sitting(doc, key);
+  const stored = (doc = store.doc) => sitting(doc, key, mine);
   const stillPlanned = (doc) => planned !== null && (stored(doc)?.at ?? 0) === planned.after;
   const current = () => (stillPlanned() ? planned.s : stored());
+
+  function change(fn) {
+    acting = true;
+    try { store.update(fn); } finally { acting = false; }
+  }
+
+  // Every question has a first answer: the result goes on record. That is usually
+  // when the last one is given. But it can also turn out when a page opens: two
+  // devices had half each, or the one question left has been taken out of the bank.
+  const unrecorded = (s) => s && !s.filed && tally(s, questions).complete;
+  function recorded(doc) {
+    const s = stored(doc);
+    return unrecorded(s) ? complete(fileSitting(doc, key, mine), s, s.t) : doc;
+  }
 
   function begin(setup, how) {
     open = true;
@@ -57,22 +77,36 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
   }
 
   function draw({ arriving = false } = {}) {
+    if (!stillPlanned()) {
+      if (unrecorded(stored())) change(recorded);
+      mine = stored()?.at ?? null;
+    }
     const s = current();
     if (!s) return;
     const at = position(s, questions);
     const name = nameOf(s, at);
-    if (name === shown) return;
-    shown = name;
+    if (name === shown.name) return;
+    // More answers than were given here? Then the place has moved because of them.
+    const { answered } = tally(s, questions);
+    const added = !arriving && shown.name !== null && answered > shown.answered;
+    shown = { name, phase: at.phase, answered };
     drawnAt = performance.now();
     if (at.phase === 'done') { finish(root, s, { arriving }); return; }
     const q = questions.get(at.id);
     const options = arrange(q, s, at.again);
     if (at.phase === 'result') { result(s, at, q, options); return; }
-    ask(s, at, q, options);
+    ask(s, at, q, options, added ? 'Your earlier answers have been added.' : (arriving || !answered) && note());
     if (arriving) return;
     goTo($('.quiz-n', root), { scroll: false });
     $('.quiz', root).scrollIntoView({ block: 'start' });
   }
+
+  // Answers have come in from another tab or another device. A question that has
+  // been answered there gives way to the next one; but an explanation or a result
+  // stays until the student has read it.
+  store.subscribe(() => {
+    if (open && !acting && (shown.phase === 'ask' || shown.phase === null)) draw();
+  });
 
   function drawBar(s, at) {
     return h('div', { class: 'quiz-bar' },
@@ -96,7 +130,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     }));
   }
 
-  function ask(s, at, q, options) {
+  function ask(s, at, q, options, words) {
     const label = !s.atEnd ? 'Check answer' : at.n === at.of ? 'Finish' : 'Next question';
     const problem = h('p', { class: 'problem', role: 'alert' });
     const form = h('form', { novalidate: true },
@@ -110,22 +144,20 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
       if (!pick) { problem.textContent = 'Choose an answer first.'; return; }
       answer(s, at, q, pick);
     });
-    fill(root, h('section', { class: 'quiz' }, drawBar(s, at), form));
+    fill(root, h('section', { class: 'quiz' }, drawBar(s, at), words && h('p', { class: 'quiz-note' }, words), form));
   }
 
   function answer(s, at, q, pick) {
-    store.update((was, now) => {
+    change((was, now) => {
       const doc = stillPlanned(was) ? startSitting(was, key, planned.setup, s.at) : was;
       // Answered a moment ago in another tab or on another device? Then that
       // counts, and this page catches up.
       const here = stored(doc);
       if (!here || nameOf(here, position(here, questions)) !== nameOf(s, at)) return was;
-      const picked = pickInSitting(doc, key, q.id, pick, now);
-      const next = recordAnswer(picked, q.id, {
+      shown.answered = tally(here, questions).answered + (at.again ? 0 : 1);
+      return recorded(recordAnswer(pickInSitting(doc, key, q.id, pick, now, mine), q.id, {
         correct: pick === q.answer, pick, mode: at.again ? 'retry' : mode, test: testFor(q.week, now),
-      }, now);
-      const after = stored(next);
-      return !at.again && tally(after, questions).complete ? complete(next, after, now) : next;
+      }, now));
     });
     draw();
   }
@@ -139,7 +171,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     const verdict = h('h3', { class: right ? 'verdict right' : 'verdict wrong' }, mark(right), right ? 'Correct' : 'Not correct');
     const goOn = () => {
       if (tooSoon()) return;
-      store.update((doc, now) => moveOnInSitting(doc, key, now));
+      change((doc, now) => moveOnInSitting(doc, key, now, mine));
       draw();
     };
     // The heading has the focus now, so Enter there goes on.
@@ -181,8 +213,6 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     });
     return button;
   }
-
-  store.subscribe(() => { if (open) draw(); });
 
   return {
     show(how) {

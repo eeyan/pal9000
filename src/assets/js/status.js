@@ -16,7 +16,7 @@ export const isComplete = (attempt) => Boolean(attempt) && attempt.score >= goal
 // → { state, answered, total, best, needed, opens }
 //   'soon'      not open yet
 //   'new'       nothing answered
-//   'started'   some questions answered, some left
+//   'started'   some questions answered, no result yet
 //   'below'     finished, but under the score that completes a week
 //   'complete'  finished
 export function weekStatus(doc, w, now) {
@@ -26,7 +26,7 @@ export function weekStatus(doc, w, now) {
   const answered = s ? s.ids.filter((id) => w.ids.includes(id) && s.picks[id]).length : 0;
   const state = isComplete(best) ? 'complete'
     : !isOpen(w.week, now) ? 'soon'
-      : answered > 0 && answered < total ? 'started'
+      : answered > 0 && !s.filed ? 'started'
         : best ? 'below' : 'new';
   return { state, answered, total, best, needed: goalFor(best?.total ?? total), opens: opensAt(w.week) };
 }

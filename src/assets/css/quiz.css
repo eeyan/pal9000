@@ -37,6 +37,7 @@
   margin-bottom: var(--s4); background: var(--page); border-bottom: 1px solid var(--rule); font-size: var(--ui);
 }
 .quiz-bar > a { display: inline-flex; align-items: center; min-height: 48px; }
+.quiz-note { color: var(--quiet); }
 .quiz-n { margin: 0 0 0 auto; font-size: var(--ui); }
 .quiz-bar .lamp { min-width: 3.2em; text-align: right; }
 

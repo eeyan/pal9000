@@ -28,6 +28,10 @@ const quiz = createQuiz(root, {
     return addAttempt(doc, week, { at: now, score: right, total }, now);
   },
   finish,
+  note() {
+    const best = bestAttempt(store.doc, week);
+    return best && `You have finished this week before, with ${best.score} of ${best.total}. Your best score is kept.`;
+  },
 });
 
 // The first time in the bank's order, the same for everyone; after that mixed.

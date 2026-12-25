@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   GRADUATED, NOTE_MAX, addAttempt, addTest, adopt, bestAttempt, clearAll, clearReview, dueAt, dueIds, emptyDoc,
-  endSitting, isEmpty, merge, missedIds, moveOnInSitting, nextDueAt, parseDoc, pickInSitting, progressOf, queuedIds, recordAnswer, recordGuess,
+  endSitting, fileSitting, isEmpty, merge, missedIds, moveOnInSitting, nextDueAt, parseDoc, pickInSitting, progressOf, queuedIds, recordAnswer, recordGuess,
   reviewDays, same, setHanded, setNote, setStar, sitting, starredIds, startSitting,
   studyDay,
 } from '../../src/assets/js/doc.js';
@@ -42,7 +42,7 @@ function randomDoc(r) {
         const key = r.pick(['week-1', 'review']);
         if (r.int(3) === 0) d = startSitting(d, key, { ids: IDS }, now);
         for (let k = r.int(4); k > 0; k -= 1) d = pickInSitting(d, key, r.pick(IDS), r.pick(['A', 'B', 'C']), now);
-        if (r.int(4) === 0) d = r.int(2) ? endSitting(d, key, now) : moveOnInSitting(d, key, now);
+        if (r.int(4) === 0) d = r.pick([(x) => endSitting(x, key), (x) => fileSitting(x, key), (x) => moveOnInSitting(x, key, now)])(d);
         break;
       }
       case 7: if (r.int(3) === 0) d = clearReview(d, now); else d = setHanded(d, r.pick([1, 2]), r.pick(['a', 'b', null]), now); break;
@@ -67,7 +67,7 @@ function randomFamily(r, n) {
       const key = r.pick(['week-1', 'review']);
       const now = T0 + 10_000 + r.int(5) * 1000;
       d = r.int(5) === 0 ? clearAll(d, now) : pickInSitting(sitting(d, key) ? d : startSitting(d, key, { ids: IDS }, now), key, r.pick(IDS), r.pick(['A', 'B']), now);
-      if (r.int(5) === 0) d = endSitting(d, key, now);
+      if (r.int(5) === 0) d = r.int(2) ? endSitting(d, key) : fileSitting(d, key);
     }
     return d;
   });
@@ -394,7 +394,7 @@ describe('parseDoc', () => {
     raw.done.x = [REC];
     raw.stars = 7;
     raw.notes = { 'w01-q01': { text: 5, t: 1 } };
-    raw.open = { 'week-1': { at: 5, t: 5, s: { nonsense: true } }, 'week-2': { s: null } };
+    raw.open = { 'week-1': { over: 5, starts: { 6: { nonsense: true }, x: {} } }, 'week-2': { starts: null } };
     raw.extra = 'ride along';
     const d = parseDoc(raw, TERM);
     expect(Object.keys(d.review)).toEqual(['w01-q01']);
@@ -402,7 +402,7 @@ describe('parseDoc', () => {
     expect(Object.keys(d.done)).toEqual(['1', '2']);
     expect(d.stars).toEqual({});
     expect(d.notes).toEqual({});
-    expect(d.open).toEqual({ 'week-1': { at: 5, t: 5, s: null } });
+    expect(d.open).toEqual({ 'week-1': { over: 5, gone: [], starts: {} } });
     expect(d.extra).toBeUndefined();
   });
 
@@ -446,23 +446,115 @@ describe('sittings in progress', () => {
     expect(sitting(merge(x, y), KEY).picks).toEqual({ [Q[0]]: 'A', [Q[1]]: 'D' });
   });
 
-  it('an old tab cannot reopen a finished sitting, or an older one replace a newer', () => {
+  it('an old tab cannot bring back what the student has put behind them', () => {
     const d = begin();
-    const done = endSitting(d, KEY, T0 + 1);
+    const left = endSitting(d, KEY);
     const stale = pickInSitting(d, KEY, Q[0], 'A', T0 + 60_000);
-    expect(sitting(merge(done, stale), KEY)).toBeNull();
-    const next = startSitting(done, KEY, { ids: Q }, T0 + 5);
+    expect(sitting(merge(left, stale), KEY)).toBeNull();
+    const next = startSitting(d, KEY, { ids: Q }, T0 + 5);
     expect(sitting(merge(next, stale), KEY).picks).toEqual({});
   });
 
   it('starting again always counts as newer, even on a slow clock', () => {
-    const d = startSitting(endSitting(begin(), KEY, T0), KEY, { ids: Q }, T0 - DAY);
+    const d = startSitting(endSitting(begin(), KEY), KEY, { ids: Q }, T0 - DAY);
     expect(sitting(merge(d, begin()), KEY)).toMatchObject({ at: T0 + 1 });
+  });
+
+  // answers(start time, 'AB'): a sitting begun then, with these answers to the first questions.
+  const answers = (at, picks, { ids = Q, from = emptyDoc(TERM) } = {}) => [...picks]
+    .reduce((d, pick, i) => pickInSitting(d, KEY, ids[i], pick, at + i + 1), startSitting(from, KEY, { ids }, at));
+
+  it('the same week begun twice, before the devices heard of each other: every answer counts', () => {
+    const phone = answers(T0, 'BC');
+    const laptop = answers(T0 + DAY, 'A');
+    const both = merge(phone, laptop);
+    expect(sitting(both, KEY)).toMatchObject({ at: T0, picks: { [Q[0]]: 'B', [Q[1]]: 'C' } }); // on the first question, the first answer
+    const third = merge(both, answers(T0 + 2 * DAY, 'DDD'));
+    expect(sitting(third, KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C', [Q[2]]: 'D' });
+    // Going on from there, on either device, keeps adding up.
+    const [x, y] = [pickInSitting(both, KEY, Q[2], 'A', T0 + 3 * DAY), moveOnInSitting(both, KEY, T0 + 3 * DAY)];
+    expect(sitting(merge(x, y), KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C', [Q[2]]: 'A' });
+  });
+
+  it('a week finished on one device leaves the half-done one on another alone, and the other way around', () => {
+    const phone = fileSitting(answers(T0, 'BCD'), KEY);
+    const laptop = answers(T0 + 60_000, 'A');
+    const both = merge(phone, laptop);
+    expect(sitting(both, KEY)).toMatchObject({ at: T0 + 60_000, filed: 0, picks: { [Q[0]]: 'A' } });
+    // The phone still has its results on screen.
+    expect(sitting(both, KEY, T0)).toMatchObject({ at: T0, filed: T0 + 3, picks: { [Q[2]]: 'D' } });
+    // Finishing that one too leaves the latest.
+    expect(sitting(fileSitting(both, KEY), KEY).at).toBe(T0 + 60_000);
+  });
+
+  it('a week that was wiped from the browser after it was finished, and begun anew, goes on', () => {
+    const server = fileSitting(answers(T0, 'BCD'), KEY);
+    const afresh = answers(T0 + DAY, 'AA');
+    expect(sitting(merge(server, afresh), KEY).picks).toEqual({ [Q[0]]: 'A', [Q[1]]: 'A' });
+  });
+
+  it('of two practice tests with other questions, the one further along comes first, then the other', () => {
+    const [long, short] = [answers(T0, 'AAA', { ids: ['w02-q01', 'w02-q02', 'w02-q03', 'w02-q04'] }), answers(T0 + DAY, 'B')];
+    const both = merge(long, short);
+    expect(sitting(both, KEY)).toMatchObject({ at: T0, ids: ['w02-q01', 'w02-q02', 'w02-q03', 'w02-q04'] });
+    const later = fileSitting(both, KEY);
+    expect(sitting(later, KEY)).toMatchObject({ at: T0 + DAY, picks: { [Q[0]]: 'B' } });
+  });
+
+  it('a second round after the first is a new start, for whoever knows of the first', () => {
+    const first = fileSitting(answers(T0, 'BCD'), KEY);
+    const [phone, laptop] = [answers(T0 + DAY, 'A', { from: first }), answers(T0 + DAY + 5000, 'CC', { from: first })];
+    expect(sitting(phone, KEY).picks).toEqual({ [Q[0]]: 'A' });
+    expect(sitting(merge(phone, laptop), KEY).picks).toEqual({ [Q[0]]: 'A', [Q[1]]: 'C' }); // one second round, on two devices
+    expect(sitting(merge(phone, first), KEY, T0).picks).toEqual({ [Q[0]]: 'A' }); // the first is gone, though it was on screen
+  });
+
+  it('two devices that find the same week complete put the same on record', () => {
+    const [phone, laptop] = [answers(T0, 'BC'), answers(T0 + 60_000, 'BCD')];
+    const both = merge(phone, laptop);
+    const [x, y] = [fileSitting(both, KEY), fileSitting(JSON.parse(JSON.stringify(both)), KEY)];
+    expect(sitting(x, KEY)).toMatchObject({ at: T0, filed: T0 + 60_003, picks: { [Q[0]]: 'B', [Q[1]]: 'C', [Q[2]]: 'D' } });
+    expect(x).toEqual(y);
+    expect(fileSitting(x, KEY)).toEqual(x);
+    // The laptop's answers are in that result: its own sitting isn't left over, whatever it still sends.
+    const more = pickInSitting(laptop, KEY, Q[0], 'A', T0 + 90_000);
+    expect(sitting(merge(x, more), KEY, T0 + 60_000)).toMatchObject({ at: T0, filed: T0 + 60_003 });
+  });
+
+  it('second tries go to the sitting on screen, not to one that has turned up since', () => {
+    const both = merge(fileSitting(answers(T0, 'BCD'), KEY), answers(T0 + DAY, 'A'));
+    const d = moveOnInSitting(pickInSitting(both, KEY, Q[1], 'A', T0 + 2 * DAY, T0), KEY, T0 + 2 * DAY + 1, T0);
+    expect(sitting(d, KEY, T0)).toMatchObject({ again: { [Q[1]]: 'A' }, on: null });
+    expect(sitting(d, KEY)).toMatchObject({ at: T0 + DAY, picks: { [Q[0]]: 'A' }, again: {} });
+  });
+
+  forAll('no answer given in an unfinished sitting disappears when copies meet', (r) => {
+    const docs = randomFamily(r, 3);
+    const m = docs.reduce(merge);
+    for (const [key, page] of docs.flatMap((d) => Object.entries(d.open))) {
+      const now = m.open[key];
+      for (const [at, was] of Object.entries(page.starts)) {
+        if (Number(at) <= Math.max(now?.over ?? 0, m.cleared.all) || now.gone.includes(Number(at))) continue; // put behind, or cleared
+        for (const id of Object.keys(was.picks)) expect(now.starts[at].picks[id], `${key} ${id}`).toBeTruthy();
+      }
+      const s = sitting(m, key);
+      if (s && !s.filed) for (const x of Object.values(now.starts)) if (!x.filed) for (const id of Object.keys(x.picks)) expect(s.picks[id]).toBeTruthy();
+    }
+  });
+
+  it('a restored copy brings a half-done week back, also after a clear', () => {
+    const copy = answers(T0, 'BC');
+    expect(sitting(adopt(emptyDoc(TERM), copy, T0 + DAY), KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
+    const back = adopt(clearAll(copy, T0 + DAY), copy, T0 + DAY + 1);
+    expect(sitting(back, KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
+    expect(sitting(merge(back, clearAll(copy, T0 + DAY)), KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
+    // One that was put behind since stays there.
+    expect(sitting(adopt(endSitting(copy, KEY), copy, T0 + DAY), KEY)).toBeNull();
   });
 
   it('drops picks for unknown questions and invalid letters', () => {
     const raw = JSON.parse(JSON.stringify(begin()));
-    raw.open[KEY].s = { ids: [Q[0], Q[0], 'nope'], picks: { [Q[0]]: 'E', 'w09-q09': 'A' }, on: 'w09-q09' };
+    raw.open[KEY].starts[T0] = { t: T0, ids: [Q[0], Q[0], 'nope'], picks: { [Q[0]]: 'E', 'w09-q09': 'A' }, on: 'w09-q09' };
     expect(sitting(parseDoc(raw), KEY)).toMatchObject({ ids: [Q[0]], picks: {}, on: null });
   });
 });

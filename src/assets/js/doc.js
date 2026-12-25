@@ -8,8 +8,8 @@
 // only things that remove data are an explicit clear (doc.cleared) and erasing
 // the server's copy. tests/unit/doc.test.js holds these as properties.
 //
-// It says nothing about who the student is. The name on a completion log is
-// kept separately, on the device only (me.js), and never sent.
+// It says nothing about who the student is. The name on a completion record is
+// kept separately, on the device only (store.js), and never sent.
 //
 // Shared by the browser, the API (server/) and the tests: pure functions, no
 // DOM, no storage, no Node.
@@ -49,14 +49,14 @@ export function emptyDoc(term) {
     stars: {}, //      question id → { on, t }
     notes: {}, //      question id → { text, t }
     handed: {}, //     set → { mark, t }: what the record looked like when the student marked it handed in
-    open: {}, //       page key → { at, t, s }: the latest sitting (s null once finished)
+    open: {}, //       page key → { over, gone, starts }: the sittings of a page (see "a sitting in progress")
     cleared: { review: 0, all: 0 },
   };
 }
 
 export function isEmpty(doc) {
   return ['done', 'tests', 'review', 'seen', 'days', 'stars', 'notes', 'handed'].every((k) => Object.keys(doc[k]).length === 0)
-    && !Object.values(doc.open).some((o) => o.s);
+    && !Object.values(doc.open).some((o) => Object.keys(o.starts).length > 0);
 }
 
 // ---------- merge ----------
@@ -100,19 +100,28 @@ function mergeSeen(a, b) {
   return { last: lastA ? a.last : b.last, lastOk: lastA ? a.lastOk : b.lastOk, wrong: mergeWrong(a.wrong, b.wrong) };
 }
 
-// A sitting is known by when it was started. A newer one replaces an older one;
-// a finished one stays finished, whatever an old tab still shows; and two tabs
-// in the same one add up to whatever has been answered in either.
-function mergeSitting(a, b) {
+// The sittings of a page. Two tabs, or two devices, in the same one add up to
+// whatever has been answered in either. Different ones are all kept, and read
+// together (sitting() below). Dropped is only what the student has put behind
+// them: everything up to `over`, and the ones in `gone`.
+const NO_SITTINGS = { over: 0, gone: [], starts: {} };
+function mergeOpen(a = NO_SITTINGS, b = NO_SITTINGS, clearedAll = 0) {
+  const over = Math.max(a.over, b.over);
+  const live = (at) => Number(at) > Math.max(over, clearedAll);
+  const gone = [...new Set([...a.gone, ...b.gone])].filter(live).sort((x, y) => x - y);
+  const starts = Object.entries(mergeMap(a.starts, b.starts, mergeStart, Boolean));
+  return { over: over > clearedAll ? over : 0, gone, starts: Object.fromEntries(starts.filter(([at]) => live(at) && !gone.includes(Number(at)))) };
+}
+
+function mergeStart(a, b) {
   if (!a || !b) return a ?? b;
-  if (a.at !== b.at) return a.at > b.at ? a : b;
-  const t = Math.max(a.t, b.t);
-  if (!a.s || !b.s) return { at: a.at, t, s: null };
-  const setup = (x) => JSON.stringify([x.s.ids, x.s.label, x.s.atEnd, x.s.mix]);
-  const { ids, label, atEnd, mix } = (setup(a) >= setup(b) ? a : b).s;
+  const setup = (x) => JSON.stringify([x.ids, x.label, x.atEnd, x.mix]);
+  const { ids, label, atEnd, mix } = setup(a) >= setup(b) ? a : b;
   const either = (x, y) => mergeMap(x, y, (p, q) => (p && q ? (p < q ? p : q) : p ?? q), Boolean);
-  const on = a.t === b.t ? [a.s.on, b.s.on].sort((x, y) => (String(x) < String(y) ? 1 : -1))[0] : (a.t > b.t ? a : b).s.on;
-  return { at: a.at, t, s: { ids, picks: either(a.s.picks, b.s.picks), again: either(a.s.again, b.s.again), on, label, atEnd, mix } };
+  const on = a.t === b.t ? [a.on, b.on].sort((x, y) => (String(x) < String(y) ? 1 : -1))[0] : (a.t > b.t ? a : b).on;
+  return {
+    t: Math.max(a.t, b.t), ids, picks: either(a.picks, b.picks), again: either(a.again, b.again), on, label, atEnd, mix, filed: Math.max(a.filed, b.filed),
+  };
 }
 
 export function merge(a, b) {
@@ -140,7 +149,7 @@ export function merge(a, b) {
     stars: mergeMap(a.stars, b.stars, later, live),
     notes: mergeMap(a.notes, b.notes, later, live),
     handed: mergeMap(a.handed, b.handed, later, live),
-    open: mergeMap(a.open, b.open, mergeSitting, (x) => x.at > cleared.all),
+    open: mergeMap(a.open, b.open, (x, y) => mergeOpen(x, y, cleared.all), (x) => x.over > 0 || x.gone.length > 0 || Object.keys(x.starts).length > 0),
     cleared,
   };
 }
@@ -261,36 +270,77 @@ export function setHanded(doc, set, mark, now) {
 //
 //   atEnd  right and wrong are shown at the end only, as in a test
 //   mix    the answers are shown in another order than the bank's
+//   filed  when its result was put on record, 0 until then
+//
+// A sitting is known by the moment it was started, and a page can have several:
+// a week begun on the phone, and again on a laptop that hadn't heard of that
+// yet; or begun anew because the browser had forgotten the first, and the server
+// couldn't be reached. Answers given in any of them count.
 
-export function startSitting(doc, key, { ids, label = '', atEnd = false, mix = false }, now) {
-  const at = Math.max(now, doc.cleared.all + 1, (doc.open[key]?.at ?? 0) + 1);
-  const s = { ids: [...ids], picks: {}, again: {}, on: null, label, atEnd, mix };
-  return { ...doc, open: { ...doc.open, [key]: { at, t: at, s } } };
+const startsOf = (doc, key) => Object.entries(doc.open[key]?.starts ?? {}).map(([at, s]) => ({ at: Number(at), ...s })).sort((a, b) => a.at - b.at);
+
+// The sitting a student is in on this page, or else the last one they finished:
+// → { at, t, ids, picks, again, on, label, atEnd, mix, filed } or null
+//
+// Those without a result are read as one. With the same questions, that adds up
+// their answers. With other questions, as in two practice tests, the one that is
+// further along comes first, and the other after it. `mine` is the one on
+// screen: once finished, that one stays, whatever else turns up.
+export function sitting(doc, key, mine = null) {
+  const all = startsOf(doc, key);
+  const going = all.filter((s) => !s.filed);
+  const shown = all.find((s) => s.filed && s.at === mine);
+  if (shown || !going.length) return shown ?? all.at(-1) ?? null;
+  const find = (what, id) => going.find((s) => s[what][id])?.[what][id];
+  const answered = (s) => s.ids.filter((id) => find('picks', id)).length;
+  const base = going.reduce((a, b) => (answered(b) > answered(a) ? b : a));
+  const latest = going.reduce((a, b) => (b.t > a.t ? b : a));
+  const both = (what) => Object.fromEntries([...base.ids].sort().map((id) => [id, base[what][id] ?? find(what, id)]).filter(([, pick]) => pick));
+  return { ...base, t: latest.t, picks: both('picks'), again: both('again'), on: base.ids.includes(latest.on) ? latest.on : null };
 }
 
-function withSitting(doc, key, change, now) {
-  const o = doc.open[key];
-  if (!o?.s) return doc;
-  return { ...doc, open: { ...doc.open, [key]: { at: o.at, t: Math.max(now, o.t + 1), s: change(o.s) } } };
+// Put behind everything that is known of on this page. What another device has
+// and this one hasn't heard of yet stays.
+const behind = (doc, key) => Math.max(doc.open[key]?.over ?? 0, ...startsOf(doc, key).map((s) => s.at));
+
+export function startSitting(doc, key, { ids, label = '', atEnd = false, mix = false }, now) {
+  const over = behind(doc, key);
+  const at = Math.max(now, doc.cleared.all + 1, over + 1);
+  const s = { t: at, ids: [...ids], picks: {}, again: {}, on: null, label, atEnd, mix, filed: 0 };
+  return { ...doc, open: { ...doc.open, [key]: { over, gone: [], starts: { [at]: s } } } };
+}
+
+// The student has left the results: the page starts afresh next time.
+export function endSitting(doc, key) {
+  return { ...doc, open: { ...doc.open, [key]: { ...NO_SITTINGS, over: behind(doc, key) } } };
+}
+
+function withSitting(doc, key, mine, change) {
+  const s = sitting(doc, key, mine);
+  if (!s) return doc;
+  const { at, ...next } = { ...s, ...change(s) };
+  const page = doc.open[key];
+  return { ...doc, open: { ...doc.open, [key]: { ...page, starts: { ...page.starts, [at]: next } } } };
 }
 
 // `on` is the question whose explanation is on screen, so that a reload brings
 // it back; null once the student has moved on.
-export function pickInSitting(doc, key, id, pick, now) {
+export function pickInSitting(doc, key, id, pick, now, mine = null) {
   const add = (x) => Object.fromEntries(Object.entries({ ...x, [id]: pick }).sort(([p], [q]) => (p < q ? -1 : 1)));
-  return withSitting(doc, key, (s) => ({ ...s, on: id, ...(s.picks[id] ? { again: add(s.again) } : { picks: add(s.picks) }) }), now);
+  return withSitting(doc, key, mine, (s) => ({ t: Math.max(now, s.t + 1), on: id, ...(s.picks[id] ? { again: add(s.again) } : { picks: add(s.picks) }) }));
 }
-export function moveOnInSitting(doc, key, now) {
-  return withSitting(doc, key, (s) => ({ ...s, on: null }), now);
+export function moveOnInSitting(doc, key, now, mine = null) {
+  return withSitting(doc, key, mine, (s) => ({ t: Math.max(now, s.t + 1), on: null }));
 }
-export function endSitting(doc, key, now) {
-  return withSitting(doc, key, () => null, now);
-}
-
-// → { at, ids, picks, again, on, label, atEnd, mix } or null
-export function sitting(doc, key) {
-  const o = doc.open[key];
-  return o?.s ? { at: o.at, ...o.s } : null;
+// Its result is on record, dated to the last answer. (Two devices that find it
+// complete at different times write the same.) Others that have nothing more to
+// add to it are done with, too.
+export function fileSitting(doc, key, mine = null) {
+  const s = sitting(doc, key, mine);
+  if (!s || s.filed) return doc;
+  const used = startsOf(doc, key).filter((x) => !x.filed && x.at !== s.at && Object.keys(x.picks).every((id) => s.ids.includes(id)));
+  const filed = withSitting(doc, key, mine, () => ({ filed: s.t }));
+  return { ...filed, open: { ...filed.open, [key]: mergeOpen(filed.open[key], { ...NO_SITTINGS, gone: used.map((x) => x.at) }) } };
 }
 
 export function clearReview(doc, now) {
@@ -302,7 +352,7 @@ export function clearAll(doc, now) {
   const stamped = [doc.done, doc.tests, doc.review, doc.days, doc.stars, doc.notes, doc.handed]
     .flatMap((x) => Object.values(x).flat()).map((x) => x.t);
   const answered = Object.values(doc.seen).map((x) => x.last);
-  const started = Object.values(doc.open).map((x) => x.at);
+  const started = Object.keys(doc.open).map((key) => behind(doc, key));
   return normal({ ...doc, cleared: { ...doc.cleared, all: Math.max(now, 0, ...stamped, ...answered, ...started) } });
 }
 
@@ -318,9 +368,16 @@ export function adopt(doc, incoming, now) {
   const fresh = (v) => ({ ...v, t });
   const done = { ...doc.done };
   for (const [week, list] of Object.entries(incoming.done)) done[week] = mergeAttempts(doc.done[week], list.map(fresh));
+  // Sittings that were put behind since the copy was made stay behind.
+  const open = { ...doc.open };
+  for (const key of Object.keys(incoming.open)) {
+    const starts = Object.fromEntries(startsOf(incoming, key).map(({ at, ...s }, i) => [Math.max(at, after + i), s]));
+    open[key] = mergeOpen(doc.open[key], { ...NO_SITTINGS, starts });
+  }
   return normal({
     ...doc,
     done,
+    open,
     tests: fill(doc.tests, incoming.tests, fresh),
     review: fill(doc.review, incoming.review, fresh),
     seen: fill(doc.seen, incoming.seen, (v) => ({
@@ -413,24 +470,21 @@ function parseAttempt(r) {
   return { at: r.at, score: r.score, total: r.total, t: isTime(r.t) ? r.t : r.at };
 }
 
-function parseSitting(o) {
-  if (!isTime(o.at) || !isTime(o.t)) return null;
-  if (!isObj(o.s) || !Array.isArray(o.s.ids)) return { at: o.at, t: o.t, s: null };
-  const ids = [...new Set(o.s.ids)].filter((x) => QID_RE.test(x)).slice(0, MAX_ENTRIES);
-  if (!ids.length) return { at: o.at, t: o.t, s: null };
+function parseStart(s) {
+  if (!isTime(s.t) || !Array.isArray(s.ids)) return null;
+  const ids = [...new Set(s.ids)].filter((x) => QID_RE.test(x)).slice(0, MAX_ENTRIES);
+  if (!ids.length) return null;
   const picks = (raw) => Object.fromEntries([...ids].sort().filter((id) => PICK_RE.test(raw?.[id])).map((id) => [id, raw[id]]));
   return {
-    at: o.at,
-    t: o.t,
-    s: {
-      ids,
-      picks: picks(o.s.picks),
-      again: picks(o.s.again),
-      on: ids.includes(o.s.on) ? o.s.on : null,
-      label: String(o.s.label ?? '').slice(0, 80),
-      atEnd: o.s.atEnd === true,
-      mix: o.s.mix === true,
-    },
+    t: s.t,
+    ids,
+    picks: picks(s.picks),
+    again: picks(s.again),
+    on: ids.includes(s.on) ? s.on : null,
+    label: String(s.label ?? '').slice(0, 80),
+    atEnd: s.atEnd === true,
+    mix: s.mix === true,
+    filed: isTime(s.filed) ? s.filed : 0,
   };
 }
 
@@ -464,7 +518,11 @@ export function parseDoc(raw, expectedTerm) {
     stars: parseMap(raw.stars, QID_RE, stamped((x) => (typeof x.on === 'boolean' ? { on: x.on, t: x.t } : null))),
     notes: parseMap(raw.notes, QID_RE, stamped((x) => (typeof x.text === 'string' ? { text: x.text.slice(0, NOTE_MAX), t: x.t } : null))),
     handed: parseMap(raw.handed, WEEK_RE, stamped((x) => ({ mark: typeof x.mark === 'string' ? x.mark.slice(0, 400) : null, t: x.t }))),
-    open: parseMap(raw.open, OPEN_KEY_RE, parseSitting),
+    open: parseMap(raw.open, OPEN_KEY_RE, (x) => ({
+      over: isTime(x.over) ? x.over : 0,
+      gone: (Array.isArray(x.gone) ? x.gone : []).filter(isTime).slice(0, MAX_ENTRIES),
+      starts: parseMap(x.starts, TIME_KEY_RE, parseStart),
+    })),
     cleared: { review: isTime(raw.cleared?.review) ? raw.cleared.review : 0, all: isTime(raw.cleared?.all) ? raw.cleared.all : 0 },
   });
 }

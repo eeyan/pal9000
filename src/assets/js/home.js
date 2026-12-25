@@ -21,7 +21,8 @@ function drawNext() {
     && h('p', { class: 'next-review' }, h('a', { href: '/review/' }, `Review ${count(step.due, 'question')} due today`));
   const parts = {
     submit: () => [`Submit for ${step.set.test}`, `Your completion record is ready. Hand it in on ${TERM.lms}.`, button(`/progress/#${testKey(step.set)}`, 'Open your record')],
-    resume: () => [`Next: finish week ${step.week}`, [titleOf(step.week), h('br'), `${count(step.left, 'question')} to go.`], button(`/week-${step.week}/`, `Continue week ${step.week}`)],
+    resume: () => [`Next: finish week ${step.week}`, [titleOf(step.week), h('br'), step.left ? `${count(step.left, 'question')} to go.` : 'Every question is answered. Open it to see your result.'],
+      button(`/week-${step.week}/`, `Continue week ${step.week}`)],
     start: () => [`Next: week ${step.week}`, titleOf(step.week), button(`/week-${step.week}/`, `Start week ${step.week}`)],
     again: () => [`Next: week ${step.week} again`, [titleOf(step.week), h('br'), 'It is not complete yet. Your best score is kept.'], button(`/week-${step.week}/`, `Open week ${step.week}`)],
     practice: () => [`Next: practice for ${step.set.test}`, `All ${count(step.set.weeks.length, 'week')} done. A practice test shows what to go over again.`, button(`/practice-test/#${testKey(step.set)}`, `Practice test for ${set}`)],

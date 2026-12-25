@@ -41,15 +41,26 @@ export function answersOf(q, { options, pick }) {
   return h('dl', { class: 'answers' }, chosen !== right && row('Your answer', chosen, 'wrong'), row('Correct answer', right, 'right'));
 }
 
-// A question to think about, and a place to write the answer down. The note is
-// saved while typing and comes back wherever the question does.
+// Notes are saved while typing, and at the latest when the page goes away: before
+// app.js sends what is left, hence `true`.
+const unsaved = new Set();
+const saveNotes = () => { for (const save of unsaved) save(); };
+addEventListener('visibilitychange', saveNotes, true);
+addEventListener('pagehide', saveNotes, true);
+
+// A question to think about, and a place to write the answer down. The note comes
+// back wherever the question does.
 export function reflection(q, store) {
   const note = store.doc.notes[q.id]?.text ?? '';
   const field = h('textarea', { rows: 3, maxlength: 600, id: `${q.id}-note`, 'aria-describedby': `${q.id}-note-hint` });
   field.value = note;
   let timer = null;
-  const save = () => { clearTimeout(timer); store.update((d, now) => setNote(d, q.id, field.value, now)); };
-  field.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 800); });
+  const save = () => {
+    clearTimeout(timer);
+    unsaved.delete(save);
+    store.update((d, now) => setNote(d, q.id, field.value, now));
+  };
+  field.addEventListener('input', () => { unsaved.add(save); clearTimeout(timer); timer = setTimeout(save, 800); });
   field.addEventListener('change', save);
   return [
     q.reflect && [h('h4', {}, 'Reflection question'), h('p', {}, q.reflect)],

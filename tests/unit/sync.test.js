@@ -106,12 +106,16 @@ describe('the device\'s own copy', () => {
     expect(weeks(later)).toEqual(['1', '2']);
   });
 
-  it('a browser that accepts a write and drops it is not believed', () => {
+  it('a browser that accepts a write and drops it is not believed, from before the first answer', () => {
     const b = browser(world());
     b.storage.setItem = () => {};
-    const tab = b.open();
-    tab.store.update(finish(1));
-    expect(tab.store.kept).toBe(false);
+    expect(b.open().store.kept).toBe(false);
+  });
+
+  it('looking around leaves nothing behind', () => {
+    const b = browser(world());
+    expect(b.open().store.kept).toBe(true);
+    expect(b.storage.length).toBe(0);
   });
 });
 
@@ -231,6 +235,47 @@ describe('saving to the server', () => {
     tab.sync.flush();
     await tab.settle();
     expect(weeks(await wiped(b))).toEqual(['1']);
+  });
+
+  it('a page that comes up empty asks a second time before it believes that', async () => {
+    const w = world();
+    const { b } = await student(w, 1);
+    b.storage.clear();
+    const { call } = b.wire;
+    b.wire.call = async (...request) => { b.wire.call = call; throw new Error('HTTP 500'); };
+    const tab = b.open();
+    const ready = tab.sync.start({ patience: 6_000 });
+    await tab.settle();
+    expect(isEmpty(tab.store.doc)).toBe(true);
+    await tab.wait(1_000);
+    await ready;
+    expect(weeks(tab)).toEqual(['1']);
+    // With no answer at all it doesn't wait for one forever.
+    b.storage.clear();
+    b.online = false;
+    const offline = b.open();
+    const opened = offline.sync.start({ patience: 6_000 });
+    await offline.wait(6_000);
+    await opened;
+    expect(status(offline)).toBe('offline');
+  });
+
+  it('a clock that was ahead and is set right does not hide what other devices have added', async () => {
+    const w = world();
+    const b = browser(w, { clockOff: 400 * DAY });
+    const tab = b.open();
+    tab.store.update(finish(1));
+    await tab.sync.run();
+    expect(Math.abs(tab.store.now() - w.now)).toBeLessThan(1000);
+    const other = browser(w).open();
+    await other.sync.connect((await tab.sync.pair()).code);
+    other.store.update(finish(2));
+    await other.sync.run();
+    // The same browser, with the right date from now on.
+    const right = Object.assign(browser(w), { storage: b.storage, wire: b.wire }).open();
+    expect(right.store.now()).toBe(w.now);
+    await right.sync.start();
+    expect(weeks(right)).toEqual(['1', '2']);
   });
 
   it('a device with the wrong date uses the server\'s time from then on', async () => {
@@ -362,6 +407,34 @@ describe('more than one device', () => {
     await tab.settle();
     expect(status(tab)).toBe('saved');
     expect(weeks(await wiped(b))).toEqual(['1', '2']);
+  });
+
+  it('deleting everything takes all of this student\'s off the device, and nothing of anyone else\'s', async () => {
+    const w = world();
+    for (const mode of ['online', 'offline', 'device only']) {
+      const { b, tab } = await student(w, 1);
+      tab.store.setName('Jordan Rivera');
+      await tab.sync.switchTo(); // Sam's turn on a shared laptop
+      tab.store.update(finish(2));
+      tab.store.setName('Sam Ortiz');
+      await tab.sync.run();
+      b.storage.setItem('pal9000.name.v1', 'Sam Ortiz'); // from the fall
+      b.storage.setItem(`${DOC_KEY}.damaged`, '{"name":"Sam Ortiz"');
+      b.storage.setItem('something.else', 'Sam Ortiz');
+      if (mode === 'device only') await tab.sync.setLocalOnly(true);
+      if (mode !== 'online') b.online = false;
+      const res = await tab.sync.erase();
+      if (mode === 'offline') { // what is online would stay, so nothing is said to be deleted
+        expect(res.error).toBe('offline');
+        expect(weeks(tab)).toEqual(['2']);
+        continue;
+      }
+      expect(res).toEqual({ ok: true });
+      const next = b.open();
+      expect(isEmpty(next.store.doc)).toBe(true);
+      expect(next.store.asides().map((a) => a.name)).toEqual(['Jordan Rivera']);
+      expect([...b.storage.map].filter(([, value]) => value.includes('Sam')).map(([key]) => key)).toEqual(['something.else']);
+    }
   });
 
   it('an earlier version of the record can be brought back', async () => {
@@ -524,4 +597,36 @@ describe('a shared device', () => {
     expect(weeks(tab)).toEqual([]);
     expect(weeks(await wiped(b))).toEqual([]);
   });
+});
+
+it('the name for the completion record is in nothing that is sent', async () => {
+  const w = world();
+  const bodies = [];
+  const watched = () => {
+    const b = browser(w);
+    const { call } = b.wire;
+    b.wire.call = (path, body) => { bodies.push([path, JSON.stringify(body)]); return call(path, body); };
+    return b;
+  };
+  const [laptop, phone] = [watched().open(), watched().open()];
+  laptop.store.setName('Jordan Rivera');
+  laptop.store.update(finish(1));
+  await laptop.sync.run();
+  const { key } = await laptop.sync.recoveryKey();
+  phone.store.setName('Jordan Rivera');
+  await phone.sync.connect((await laptop.sync.pair()).code);
+  await phone.sync.copies();
+  await phone.sync.leaveOthers();
+  await phone.sync.switchTo();
+  phone.store.setName('Sam Ortiz');
+  phone.store.update(finish(2));
+  await phone.sync.run();
+  await phone.sync.connect(key);
+  await phone.sync.leave();
+  laptop.sync.startOver();
+  await laptop.settle();
+  await laptop.sync.erase();
+  expect(new Set(bodies.map(([path]) => path))).toEqual(new Set(['sync', 'key', 'pair', 'join', 'copies', 'leave', 'erase']));
+  for (const [path, body] of bodies) expect(body, path).not.toMatch(/Jordan|Rivera|Sam|Ortiz/);
+  for (const [key_, row] of w.store.rows) expect(row.json, key_).not.toMatch(/Jordan|Rivera|Sam|Ortiz/);
 });

@@ -15,6 +15,7 @@ import { isEmpty, merge, parseDoc, same } from './doc.js';
 const QUIET_MS = 4_000; //      wait this long after a change for the next one
 const LONGEST_WAIT_MS = 15_000; // but no longer than this
 const FRESH_MS = 60_000; //     how long a look at the server stays good
+const SECOND_LOOK_MS = 1_000;
 const RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 300_000];
 const KEEPALIVE_MAX = 60_000; // browsers cap what may be sent from a closing page
 
@@ -96,6 +97,9 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     turn = mine.catch(() => {});
     return mine;
   }
+
+  // Asked a moment ago? A look "in the future" was at a clock set wrong, and says nothing.
+  const justLooked = () => { const ago = clock() - store.syncedAt; return ago >= 0 && ago < FRESH_MS; };
 
   const outgoing = () => (isEmpty(store.doc) && !store.doc.cleared.all && !store.doc.cleared.review ? null : store.doc);
 
@@ -268,10 +272,11 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
 
   // Delete the record. What is on this device goes too, unless `keepHere`.
   const erase = ({ keepHere = false } = {}) => inTurn(async () => {
-    const res = await ask('erase', { confirm: true });
+    // (Kept on this device only? Then there is nothing online.)
+    const res = halted?.status === 'device' ? {} : await ask('erase', { confirm: true });
     // Nothing there to delete is as good as deleted.
     if (res.error && !['no-record', 'erased', 'term-over'].includes(res.error)) return res;
-    if (!keepHere) store.handOver();
+    if (!keepHere) store.forgetAll();
     return { ok: true };
   });
 
@@ -306,14 +311,22 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     run,
 
     // Look at the server when a page opens. Resolves once there is an answer,
-    // or after `patience` ms so that a bad connection never holds up a quiz.
+    // or after `patience` ms so that a bad connection never holds up a quiz. With
+    // nothing on this device it asks twice: someone who finds the page empty may
+    // believe that their work is gone.
     start({ patience = 3_000 } = {}) {
       if (halted) return Promise.resolve();
-      if (!store.dirty && !isEmpty(store.doc) && store.pass && clock() - store.syncedAt < FRESH_MS) {
+      if (!store.dirty && !isEmpty(store.doc) && store.pass && justLooked()) {
         set({ status: 'saved' });
         return Promise.resolve();
       }
-      return Promise.race([run(), new Promise((r) => { setTimer(r, patience); })]);
+      const pause = (ms) => new Promise((r) => { setTimer(r, ms); });
+      const looked = run().then(async () => {
+        if (!failures || !isEmpty(store.doc)) return;
+        await pause(SECOND_LOOK_MS);
+        await run();
+      });
+      return Promise.race([looked, pause(patience)]);
     },
 
     // The page is being put away: send what's left with a request that outlives
@@ -327,7 +340,7 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     wake() {
       store.refresh();
       failures = 0;
-      if (store.dirty || clock() - store.syncedAt > FRESH_MS) run();
+      if (store.dirty || !justLooked()) run();
     },
 
     close() {
