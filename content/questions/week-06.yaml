@@ -1,7 +1,8 @@
 week: 6
 # Provenance: promptVersion gen-v4 · model claude-opus-5-5 · promoted 2026-10-27 (10 of 24 accepted candidates)
-published: true
-title: "Technical Debt, Runaway Projects, and Tech as Differentiator"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "Technical debt, runaway projects, and tech as differentiator"
 questions:
   - id: w06-q01
     week: 6
@@ -46,6 +47,7 @@ questions:
     source:
       doc: southwest case.pdf
       loc: Section 2, Risk Management (pp. 61–62)
+      label: Southwest Airlines Winter Meltdown teaching case
   - id: w06-q02
     week: 6
     type: scenario-mcq
@@ -55,16 +57,17 @@ questions:
       Scenario 3 of the Southwest Airlines Winter Meltdown teaching case covers April 18, 2023, when
       a failed vendor-supplied firewall blocked access to operational data and grounded every
       Southwest flight. Southwest's published analysis named that single third-party component as
-      the cause. What should an analyst applying the case's root cause analysis conclude?
+      the cause. Using the root cause analysis described in the case, what should an analyst
+      conclude?
     options:
       - key: A
         text: It names a partial cause; ask why one part could stop everything
       - key: B
         text: It moves responsibility to the vendor, so the risk is transferred
       - key: C
-        text: It matches 'cancellation waves' from the March action plan
+        text: It names the root cause; replace the part and end the analysis
       - key: D
-        text: It fits the Justice Department's probe of flight scheduling
+        text: It describes bad luck; no change to the systems is needed
     answer: A
     feedback:
       correct: >-
@@ -77,13 +80,11 @@ questions:
         passengers were the ones grounded. In the case's terms, transfer means another party carries
         the risk, and here no one else did.
       C: >-
-        Southwest's March 30 action plan named winter operations, cancellation waves and cross-team
-        collaboration as root causes, but the case says it does not address the technology issues to
-        any substantive level. Matching the plan's own list doesn't end the why chain.
+        Replacing the part treats a symptom. The method keeps asking why until it reaches the most
+        basic cause.
       D: >-
-        The Justice Department joined the investigation on April 21 to look at unrealistic flight
-        scheduling and whether refunds were timely. That probe doesn't explain why one firewall
-        could ground the airline.
+        The case notes that many blamed both this failure and the winter breakdown on technical
+        debt. That is a problem in the systems, not bad luck.
     selfExplainPrompt: >-
       The case's own root cause example ends at a lack of investment in mission-critical IT. What
       evidence from Scenario 2's capital spending and staffing figures would you use to connect the
@@ -91,14 +92,15 @@ questions:
     source:
       doc: southwest case.pdf
       loc: Scenario 3 (p. 65); Section 2, Root Cause Analysis (p. 61)
+      label: Southwest Airlines Winter Meltdown teaching case
   - id: w06-q03
     week: 6
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      The Southwest Airlines Winter Meltdown teaching case reports that Southwest got its SkySolver
-      crew-scheduling software from GE's Aviation Services unit and then heavily modified it.
+      The Southwest Airlines Winter Meltdown teaching case tells how Southwest got its SkySolver
+      crew-scheduling software from GE's Aviation Services unit and what it then did with it.
       Chapter 7 of The Adventures of an IT Leader lists success factors from Cisco's enterprise
       resource planning (ERP) implementation. Which of those factors does Southwest's approach run
       against?
@@ -136,16 +138,18 @@ questions:
       loc: >-
         Section 4, Outsourcing, Customizing Software, and Technical Debt (p. 68); Chapter 7,
         Exhibit: Excerpt from Consultant's Report (Cisco success factors)
+      label: Southwest Airlines Winter Meltdown teaching case; The Adventures of an IT Leader, chapter 7
   - id: w06-q04
     week: 6
     type: scenario-mcq
-    status: accepted
+    status: edited
+    dated: Built on a 2026 interview about United's plans and spending.
     promptVersion: gen-v4
     stem: >-
-      In Ben Thompson's Stratechery interview, United CEO Scott Kirby says United spent several
+      In Ben Thompson's 2026 Stratechery interview, United CEO Scott Kirby says United spent several
       hundred million dollars moving off SHARES, a Fortran-based mainframe system written in the
-      1960s, and that he knows of no other airline that has done the same. Why does he think rivals
-      haven't followed?
+      1960s, and that he knows of no other airline that has done the same. Why does Kirby think
+      rivals haven't followed?
     options:
       - key: A
         text: Air traffic regulators can't ingest modern data yet
@@ -160,11 +164,12 @@ questions:
       correct: >-
         Kirby says a legacy rewrite has no calculable return (the only pitch is that future work
         will be easier) and that short-term, finance-driven cultures won't approve what they can't
-        prove has an ROI. He calls the rewrite a key unlock that United's later customer features
-        depended on.
+        prove has a return on investment (ROI). He calls the rewrite a key unlock that United's
+        later customer features depended on.
       A: >-
-        Kirby does say the FAA can't ingest United's airspace data, but that limits one AI project.
-        It isn't his explanation for why rivals stay on old systems.
+        Kirby does say the Federal Aviation Administration (FAA) can't ingest United's airspace
+        data, but that limits one AI project. It isn't his explanation for why rivals stay on old
+        systems.
       C: >-
         Union contract terms came up in Kirby's story about phoning reassigned crews, which United
         replaced with robocalls. He doesn't offer them as why other airlines keep their mainframes.
@@ -180,15 +185,20 @@ questions:
         Thompson - An Interview with United CEO Scott Kirby About Tech Transformation (2026,
         Stratechery).md
       loc: United's Tech Advantage; Competing Internationally (closing exchange on ROI)
+      label: >-
+        Thompson, "An Interview with United CEO Scott Kirby About Tech Transformation" (Stratechery,
+        2026)
   - id: w06-q05
     week: 6
     type: scenario-mcq
     status: edited
+    dated: Built on a 2026 interview about United's plans and spending.
     promptVersion: gen-v4
     stem: >-
-      In Ben Thompson's Stratechery interview, Scott Kirby says AI could do almost everything in
-      United's network operations center better than humans, even though he doubts today's models
-      will reach general intelligence. What makes the operations center a good fit, in his view?
+      In Ben Thompson's 2026 Stratechery interview, United CEO Scott Kirby says AI could do almost
+      everything in United's network operations center better than humans, even though he doubts
+      today's models will reach general intelligence. In Kirby's view, what makes the operations
+      center a good fit for AI?
     options:
       - key: A
         text: Massive datasets and an objective easy to define
@@ -215,27 +225,32 @@ questions:
         AI in operations rests on the data and the objective, not the tone of the output.
     selfExplainPrompt: >-
       Kirby credits the mainframe rewrite with giving United the data architecture that makes AI
-      useful. How does that connect a no-ROI infrastructure decision to the operations-center
-      opportunity he describes?
+      useful. How does that connect an infrastructure decision with no return on investment (ROI) to
+      the operations-center opportunity he describes?
     source:
       doc: >-
         Thompson - An Interview with United CEO Scott Kirby About Tech Transformation (2026,
         Stratechery).md
       loc: AI & Starlink
+      label: >-
+        Thompson, "An Interview with United CEO Scott Kirby About Tech Transformation" (Stratechery,
+        2026)
   - id: w06-q06
     week: 6
     type: scenario-mcq
-    status: accepted
+    status: edited
+    dated: Built on a 2026 interview about United's plans and spending.
     promptVersion: gen-v4
     stem: >-
-      In Ben Thompson's Stratechery interview, Scott Kirby describes ending each budget cycle by
-      adding money purely for customers, including an extra $100 million on wine, the opposite of
-      the usual order to cut. How does he justify spending that lowers this year's profit?
+      Most companies end a budget cycle by cutting costs. In Ben Thompson's 2026 Stratechery
+      interview, United CEO Scott Kirby says he ends each one by adding money purely for customers,
+      including an extra $100 million on wine. How does Kirby justify spending that lowers this
+      year's profit?
     options:
       - key: A
         text: The tech rewrite lowered United's marginal costs
       - key: B
-        text: Loyal frequent flyers move their business to it
+        text: Frequent flyers move their business to United
       - key: C
         text: Credit card fees fund the onboard upgrades
       - key: D
@@ -264,6 +279,9 @@ questions:
         Thompson - An Interview with United CEO Scott Kirby About Tech Transformation (2026,
         Stratechery).md
       loc: The Customer Experience (end-of-year customer budget, wine)
+      label: >-
+        Thompson, "An Interview with United CEO Scott Kirby About Tech Transformation" (Stratechery,
+        2026)
   - id: w06-q07
     week: 6
     type: definitional
@@ -271,19 +289,20 @@ questions:
     promptVersion: gen-v4
     stem: >-
       In Chapter 7 of The Adventures of an IT Leader, IVK's consultants find middle and back-end
-      systems patched with a growing number of kludges, poorly integrated, and unable to support
-      flexible pricing, and they recommend a replacement costing 3% of revenues. In the terms of the
-      Southwest Airlines Winter Meltdown teaching case, what has IVK accumulated?
+      systems that are poorly integrated and patched with a growing number of kludges (quick,
+      makeshift fixes). The systems can't support flexible pricing, and the recommended replacement
+      would cost 3% of revenues. In the terms of the Southwest Airlines Winter Meltdown teaching
+      case, what has IVK accumulated?
     options:
       - key: A
         text: Residual risk
       - key: B
-        text: Technical debt
-      - key: C
         text: Scope creep
+      - key: C
+        text: Technical debt
       - key: D
         text: Analysis paralysis
-    answer: B
+    answer: C
     feedback:
       correct: >-
         The Southwest case calls deferred maintenance in computer systems technical debt and lists
@@ -293,7 +312,7 @@ questions:
       A: >-
         Residual risk is the risk a firm knowingly accepts after mitigation. IVK's problem is years
         of patches and gaps, not a deliberate decision to accept a risk.
-      C: >-
+      B: >-
         Scope creep, from Chapter 6, is delivering more than was originally agreed because
         requirements weren't pinned down. It describes a project, not the state of IVK's systems.
       D: >-
@@ -307,14 +326,15 @@ questions:
       loc: >-
         Exhibit: Excerpt from Consultant's Report; Southwest case, Section 2, Technical Debt (pp.
         60–61)
+      label: The Adventures of an IT Leader, chapter 7; Southwest Airlines Winter Meltdown teaching case
   - id: w06-q08
     week: 6
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 7 of The Adventures of an IT Leader, Barton asks Tyra Gordon whether IVK's stalled
-      infrastructure replacement project could simply be split into smaller chunks. What does she
+      infrastructure replacement project could simply be split into smaller chunks. What does Gordon
       say makes that so hard?
     options:
       - key: A
@@ -346,15 +366,16 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch07 The Runaway Project.md
       loc: Friday, April 20 (Gordon on chunking)
+      label: The Adventures of an IT Leader, chapter 7
   - id: w06-q09
     week: 6
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 7 of The Adventures of an IT Leader, Tyra Gordon explains that soon after IVK hired
       the systems integrator NetiFects, it pushed IVK to move its next-generation back office from
-      Microsoft technologies to Java and Oracle. What does she think is mainly behind the push?
+      Microsoft technologies to Java and Oracle. What does Gordon think is mainly behind the push?
     options:
       - key: A
         text: Java and Oracle are better than IVK's Microsoft stack
@@ -387,20 +408,21 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch07 The Runaway Project.md
       loc: Friday, April 20 (Barton and Gordon)
+      label: The Adventures of an IT Leader, chapter 7
   - id: w06-q10
     week: 6
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 7 of The Adventures of an IT Leader, Barton asks Tyra Gordon whether the IT
       department should be in charge of IVK's infrastructure replacement project, which the
-      consultants had put under a business leader. What trade-off does she describe?
+      consultants had put under a business leader. What trade-off does Gordon describe?
     options:
       - key: A
         text: A switch to Java retrains staff but suits the vendor
       - key: B
-        text: IT control is decisive but risks perceived failure
+        text: Business owners move faster but ignore the budget
       - key: C
         text: Detailed plans clarify scope but swamp the team
       - key: D
@@ -416,8 +438,8 @@ questions:
         Gordon's platform concern is about NetiFects's push to Java and Oracle, which she thinks
         serves the vendor's staffing. It isn't her answer on who should lead.
       B: >-
-        Ruben makes this point a week later, when Barton proposes that IT take over: decisive
-        action, but a good chance of failure or perceived failure.
+        The project is stalled, so speed is not a strength she could point to. Her worry is the
+        team's lack of technical expertise, not the budget.
       C: >-
         Gordon does describe the detailed current-versus-desired-state work as overwhelming, part of
         the analysis paralysis, but that answers what stalled the project, not who should lead it.
@@ -427,3 +449,4 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch07 The Runaway Project.md
       loc: 'Friday, April 20 (Gordon on who should lead); Exhibit: Excerpt from Consultant''s Report'
+      label: The Adventures of an IT Leader, chapter 7

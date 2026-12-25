@@ -1,17 +1,18 @@
 week: 9
 # Provenance: promptVersion gen-v4 · model claude-fable-5-2 · promoted 2026-11-13 (15 of 26 accepted candidates)
-published: true
-title: "Build, Buy, or Rent, and Why Software Projects Run Late"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "Build, buy, or rent, and why software projects run late"
 questions:
   - id: w09-q01
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       The Chapter 11 slides note that Netflix writes its own recommendation engine, yet even Amazon
       uses an outside payroll provider. Amazon has the developers, the money and the time to write a
-      payroll system. Which point from the slides explains why it does not?
+      payroll system. Which point from the slides explains why Amazon does not?
     options:
       - key: A
         text: Renting is the quickest way to a working system
@@ -38,14 +39,15 @@ questions:
         The slides do say to look past the purchase price. That is a caution for comparing options,
         not the reason payroll is bought. The reason is that payroll gives no edge.
     selfExplainPrompt: >-
-      Carr's 'IT Doesn't Matter' (Week 2) argues that technology every firm can obtain stops being a
-      source of advantage. Is payroll software an example? Is Netflix's recommendation engine a
+      Carr's 'IT Doesn't Matter' argues that technology every firm can obtain stops being a source
+      of advantage. Is payroll software an example? Is Netflix's recommendation engine a
       counterexample?
     source:
       doc: CIS 9000 Chapter 11.pdf
       loc: >-
         slide 8 (Build when the software is your edge: Netflix, payroll); slide 17 (Five questions
         that drive the choice, question 1)
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q02
     week: 9
     type: scenario-mcq
@@ -88,6 +90,7 @@ questions:
     source:
       doc: CIS 9000 Chapter 11.pdf
       loc: slide 9 (Two ways to run a build); slide 45 (Agile methods benefits and challenges)
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q03
     week: 9
     type: scenario-mcq
@@ -96,28 +99,29 @@ questions:
     stem: >-
       A hospital group with nine clinics is replacing its patient-records system. It moves three
       clinics in March, three in June and three in September, and each clinic drops the old system
-      on its switch date. Which of the four go-live approaches on the Chapter 11 slides is this?
+      on its switch date. No clinic is a trial site; all nine dates were set at the start. Which of
+      the four go-live approaches on the Chapter 11 slides is this?
     options:
       - key: A
-        text: Parallel
+        text: Phased
       - key: B
         text: Direct
       - key: C
-        text: Phased
+        text: Parallel
       - key: D
         text: Pilot
-    answer: C
+    answer: A
     feedback:
       correct: >-
         A phased go-live moves one group at a time; the slides' example is CUNY moving its colleges
         to Brightspace in waves from 2023 to 2025. The slide's trade-off applies: the safer the
         switch, the more time and money it takes.
-      A: >-
-        In a parallel go-live the old and new systems run side by side, as MetroCard and OMNY did
-        for more than six years. Here each clinic drops the old system on the day it switches.
       B: >-
         In a direct go-live everyone switches on one day, as Healthcare.gov and Hershey did. This
         group spreads the move across three dates.
+      C: >-
+        In a parallel go-live the old and new systems run side by side, as MetroCard and OMNY did
+        for more than six years. Here each clinic drops the old system on the day it switches.
       D: >-
         A pilot sends a single location first as a test, and the rest follow once it works. Here
         there is no test site; every wave is a full move of three clinics.
@@ -127,16 +131,17 @@ questions:
     source:
       doc: CIS 9000 Chapter 11.pdf
       loc: 'slide 10 (Going live: four ways to switch)'
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q04
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In the Palisade Dental Partners class case from the Chapter 11 slides, the Rent option
       includes online booking and is ready in four months. The deck's 80/20 rule of thumb favors a
       product that covers most requirements, but the same slide warns of a trap. Which fact in the
-      case springs that trap?
+      case makes that trap a real danger for Palisade?
     options:
       - key: A
         text: The vendor will end support in twelve months
@@ -172,6 +177,7 @@ questions:
       loc: >-
         slide 12 (The 80/20 rule, and its trap); slides 18-19 (Palisade Dental Partners case and
         options); slide 37
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q05
     week: 9
     type: scenario-mcq
@@ -184,39 +190,40 @@ questions:
       11 slides, has the team run into?
     options:
       - key: A
-        text: Unreliable quality standards
+        text: Continuity risks
       - key: B
         text: High incidence of errors
       - key: C
-        text: Continuity risks
+        text: Unreliable quality standards
       - key: D
-        text: Increased pressure on the IS function
-    answer: C
+        text: Increased pressure on the IT department
+    answer: A
     feedback:
       correct: >-
         The class slide puts this risk plainly: only one person understands the tool. Something made
-        outside IT often has no backup person, so it cannot be maintained once
-        its creator leaves. The slides' second question about AI-built tools asks the same thing:
-        who keeps it running when its creator leaves?
-      A: >-
-        This risk is about tools built without the testing and standards IT would apply. The
-        database worked while its creator was there; the failure came from her leaving.
+        outside IT often has no backup person, so it cannot be maintained once its creator leaves.
+        The slides' second question about AI-built tools asks the same thing: who keeps it running
+        when its creator leaves?
       B: >-
         Errors nobody checks are a real end-user risk; the slides cite the Excel file that dropped
         15,841 Covid cases in England. Here nothing was miscalculated. The team cannot update the
         tool.
+      C: >-
+        This risk is about tools built without the testing and standards IT would apply. The
+        database worked while its creator was there; the failure came from her leaving.
       D: >-
-        This risk is the support load that lands on the information systems (IS) function as
-        user-made tools spread. It may follow if IT is asked to rescue the database, but the event
-        itself is the loss of the one person who understood it.
+        This risk is the support load that lands on the IT department as user-made tools spread. It
+        may follow if IT is asked to rescue the database, but the event itself is the loss of the
+        one person who understood it.
     selfExplainPrompt: >-
-      Technical debt (Week 6) builds up from shortcuts that someone must pay for later. Is an
-      undocumented, single-owner tool a form of technical debt? Who ends up paying it?
+      Technical debt builds up from shortcuts that someone must pay for later. Is an undocumented,
+      single-owner tool a form of technical debt? Who ends up paying it?
     source:
       doc: CIS 9000 Chapter 11.pdf
       loc: >-
         slide 62 (End-user development: benefits and risks); slide 15 (You have already done this);
         slide 16 (question 2)
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q06
     week: 9
     type: scenario-mcq
@@ -225,7 +232,7 @@ questions:
     stem: >-
       In the Palisade Dental Partners class case from the Chapter 11 slides, the Rent option costs
       $450 per office each month for 42 offices. The deck's fifth question asks what a choice will
-      cost over five years. About how much is that for Rent?
+      cost over five years. About how much does Rent cost over five years?
     options:
       - key: A
         text: About $19,000
@@ -260,15 +267,15 @@ questions:
       loc: >-
         slide 19 (Four options: Rent at $450 per office each month); slide 17 (Five questions,
         question 5)
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q07
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In the Palisade Dental Partners class case from the Chapter 11 slides, one group decides to
-      mix options. It wants to apply the third response on the 80/20 slide: keep a product for
-      everything standard and write only the missing piece itself. Which plan does that?
+      mix options and picks "build that piece" from the 80/20 slide. Which plan does that?
     options:
       - key: A
         text: Buy the package and pay the vendor to customize booking
@@ -303,14 +310,15 @@ questions:
       loc: >-
         slide 12 (80/20: configure, customize, build that piece); slides 18-19 (Palisade Dental
         Partners case and options)
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q08
     week: 9
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      A marketing vice president sponsoring a custom system tells the project lead, 'Call me when
-      it's built.' According to the Chapter 11 slide on the three phases of the systems development
+      A marketing vice president sponsoring a custom system tells the project lead, "Call me when
+      it's built." According to the Chapter 11 slide on the three phases of the systems development
       life cycle (SDLC), in which phases do managers carry the most weight?
     options:
       - key: A
@@ -337,21 +345,22 @@ questions:
         Feasibility analysis is a step in Definition, where managers do matter, but programming is a
         Build step led by developers. The slide's answer is two whole phases.
     selfExplainPrompt: >-
-      Ross and Weill's 'Six IT Decisions Your IT People Should Not Make' (Week 7) also assigns
-      decisions to business managers. Which of the six is this vice president handing to IT by
-      staying away until the system is built?
+      Ross and Weill's "Six IT Decisions Your IT People Shouldn't Make" also assigns decisions to
+      business managers. Which of the six is this vice president handing to IT by staying away until
+      the system is built?
     source:
       doc: CIS 9000 Chapter 11.pdf
       loc: 'slide 24 (Plan first, up close: three SDLC phases); slides 39 and 42'
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q09
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       A chief executive reads that AI tools now write code several times faster and concludes that
       large software projects will stop running late or failing. Which point from the Chapter 11
-      slide 'It is rarely the code' answers him best?
+      slides on project failure answers him best?
     options:
       - key: A
         text: Renting is the quickest path, and building is slowest
@@ -364,10 +373,10 @@ questions:
     answer: C
     feedback:
       correct: >-
-        The slide's three causes are unclear or shifting requirements, testing squeezed by a fixed
-        deadline, and a risky go-live, and it calls each one a management decision. Writing code
-        faster changes none of them. The slide ties Wayner's scope creep and changing minds to the
-        first cause and his 'slower is better' to the second.
+        The slide 'It is rarely the code' gives three causes (unclear or shifting requirements,
+        testing squeezed by a fixed deadline, and a risky go-live) and calls each one a management
+        decision. Writing code faster changes none of them. The slide ties Wayner's scope creep and
+        changing minds to the first cause and his 'slower is better' to the second.
       A: >-
         True on the five-questions slide, but that slide compares ways of getting software. It does
         not explain why big projects fail.
@@ -383,25 +392,26 @@ questions:
     source:
       doc: CIS 9000 Chapter 11.pdf
       loc: slide 6 (It is rarely the code); slide 16 (discussion prompt on Wayner's ten reasons)
+      label: Class slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q10
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       A bank's customer-portal project is 14 months past its original date. Along the way the
-      architecture was changed enough that most of the work was redone, and the deliverables no
-      longer match the launch plan. How does Wayner's '10 Reasons Software Projects Are Slower Than
-      We Expect' suggest accounting for those months?
+      architecture was replaced, and the deliverables no longer match the launch plan. According to
+      the section on scope creep in Wayner's '10 Reasons Software Projects Are Slower Than We
+      Expect', what was the team really working on in those months?
     options:
       - key: A
-        text: As rework that the ticket system counted as progress
+        text: Rework that the ticket system counted as progress
       - key: B
-        text: As several projects run under one unchanged name
+        text: Several projects carried out under a single name
       - key: C
-        text: As debate about design that took the place of work
+        text: Debate about design that took the place of work
       - key: D
-        text: As data models rebuilt after each new exception
+        text: Data models rebuilt after each new exception
     answer: B
     feedback:
       correct: >-
@@ -426,15 +436,16 @@ questions:
     source:
       doc: Wayner - 10 Reasons Software Projects Are Slower Than We Expect (2019, CIO).md
       loc: section 'Scope creep'
+      label: Wayner, "10 Reasons Software Projects Are Slower Than We Expect" (CIO, 2019)
   - id: w09-q11
     week: 9
     type: scenario-mcq
     status: edited
     promptVersion: gen-v4
     stem: >-
-      At a startup, developers pick whichever tickets they like each sprint.
-      Features collide and the release slips. Which remedy follows from the section on
-      agile in Wayner's '10 Reasons Software Projects Are Slower Than We Expect'?
+      At a startup, developers pick whichever tickets they like each sprint. Features collide and
+      the release slips. Which remedy follows from the section on agile in Wayner's '10 Reasons
+      Software Projects Are Slower Than We Expect'?
     options:
       - key: A
         text: A guiding hand that sets direction for the team
@@ -461,22 +472,25 @@ questions:
         Wayner describes a standing tension between strict and flexible data models and says
         iterating on them takes time. Fixing them early is not his remedy for an undirected team.
     selfExplainPrompt: >-
-      Capital One's chief information officer (Week 8) paired agile delivery with a business product
-      manager who holds the vision and the backlog. How does that role supply what Wayner says agile
-      needs?
+      Capital One's chief information officer paired agile delivery with a business product manager
+      who holds the vision and the backlog. How does that role supply what Wayner says agile needs?
     source:
       doc: Wayner - 10 Reasons Software Projects Are Slower Than We Expect (2019, CIO).md
       loc: section 'Agile has limitations'; CIS 9000 Chapter 11 slide 9 (Two ways to run a build)
+      label: >-
+        Wayner, "10 Reasons Software Projects Are Slower Than We Expect" (CIO, 2019); Class slides
+        for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q12
     week: 9
     type: definitional
-    status: accepted
+    status: edited
+    dated: Built on a 2026 article about who gets scarce AI computing capacity.
     promptVersion: gen-v4
     stem: >-
-      In his Stratechery article on the Mythos and Muse models, Thompson describes Microsoft missing
-      analysts' growth expectations for its Azure cloud business. Demand was there, but Microsoft
-      sent newly available graphics processing units (GPUs) to its own Copilot products first. Which
-      kind of cost was Microsoft weighing?
+      In his 2026 Stratechery article on the Mythos and Muse models, Ben Thompson describes
+      Microsoft missing analysts' growth expectations for its Azure cloud business. Demand was
+      there, but Microsoft sent newly available graphics processing units (GPUs) to its own Copilot
+      products first. Which kind of cost was Microsoft weighing?
     options:
       - key: A
         text: Fixed cost
@@ -508,17 +522,19 @@ questions:
     source:
       doc: Thompson - Mythos, Muse, and the Opportunity Cost of Compute (2026, Stratechery).md
       loc: sections 'Marginal Costs' and 'Opportunity Costs' (Microsoft's capacity allocation)
+      label: Thompson, "Mythos, Muse, and the Opportunity Cost of Compute" (Stratechery, 2026)
   - id: w09-q13
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
+    dated: Built on a 2026 article about who gets scarce AI computing capacity.
     promptVersion: gen-v4
     stem: >-
       An operations manager's team now depends on a scheduling tool she made with an AI coding
-      assistant; it calls the AI provider's model every time it runs. Thompson's Stratechery article
-      on the Mythos and Muse models argues that AI labs cannot serve everyone, because compute given
-      to one customer is unavailable to another. Which check from the Chapter 11 slide 'AI just made
-      everyone a builder' does his argument make most urgent?
+      assistant; it calls the AI provider's model every time it runs. Ben Thompson's 2026
+      Stratechery article on the Mythos and Muse models argues that AI labs cannot serve everyone,
+      because compute given to one customer is unavailable to another. Which check from the Chapter
+      11 slide 'AI just made everyone a builder' does Thompson's argument make most urgent?
     options:
       - key: A
         text: Whether anyone has verified that the tool works
@@ -554,16 +570,18 @@ questions:
       loc: >-
         sections 'Opportunity Costs' and 'Mythos'; CIS 9000 Chapter 11 slide 16 (AI just made
         everyone a builder, question 5)
+      label: >-
+        Thompson, "Mythos, Muse, and the Opportunity Cost of Compute" (Stratechery, 2026); Class
+        slides for textbook chapter 11 (Piccoli and Pigni)
   - id: w09-q14
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       An IT director learns that a key vendor contract may expose her firm to a large penalty. She
       decides to handle it the way Bill Davies recommends in Chapter 12 of The Adventures of an IT
-      Leader, following the Doctrine of Completed Staff Work. What does she bring to her chief
-      executive?
+      Leader. What does the IT director bring to her chief executive?
     options:
       - key: A
         text: An early warning, given the day the risk first appears
@@ -576,10 +594,11 @@ questions:
     answer: C
     feedback:
       correct: >-
-        Completed staff work means studying a problem and presenting a solution in such finished
-        form that the boss only has to approve or disapprove. Davies describes it as taking
-        solutions, not problems, to the CEO, and only once you understand everything. The sidebar's
-        final test is whether you would sign the paper yourself and stake your reputation on it.
+        Davies follows the Doctrine of Completed Staff Work: study the problem and present a
+        solution in such finished form that the boss only has to approve or disapprove. He describes
+        it as taking solutions, not problems, to the CEO, and only once you understand everything.
+        The doctrine's final test is whether you would sign the paper yourself and stake your
+        reputation on it.
       A: >-
         That is the rule on Barton's own whiteboard: tell your boss bad news first, as soon as the
         possibility is known. Davies would wait until the solution is ready.
@@ -598,10 +617,11 @@ questions:
       loc: >-
         Chapter Twelve, Thursday July 12 (lunch with Davies); sidebar 'The Doctrine of Completed
         Staff Work'; whiteboard (Communication)
+      label: The Adventures of an IT Leader, chapter 12
   - id: w09-q15
     week: 9
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 13 of The Adventures of an IT Leader, Barton's peers second-guess the way he
@@ -626,7 +646,7 @@ questions:
         that would have prevented the intrusion, if there was one.
       A: >-
         That is the weakness of the arrangement that replaced the committee. With Barton controlling
-        the IT budget, it is his neck alone in the noose.
+        the IT budget, he alone takes the blame when a trade-off goes wrong.
       B: >-
         That is what happened under Barton's own approach: he sent the proposed reordering to his
         peers, heard nothing back, and was second-guessed afterward.
@@ -634,9 +654,10 @@ questions:
         That describes Barton's reprioritization after the incident, which everyone had agreed to.
         It was not a feature of Davies's committee.
     selfExplainPrompt: >-
-      Ross and Weill (Week 7) say business leaders should decide which security risks to accept.
-      Does Davies's committee or Barton's sole control of the budget come closer to their advice,
-      and what would a third way look like?
+      Ross and Weill say business leaders should decide which security risks to accept. Does
+      Davies's committee or Barton's sole control of the budget come closer to their advice, and
+      what would a third way look like?
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch13 Emerging Technology.md
       loc: Chapter Thirteen, Wednesday August 8 (Barton on returning to a committee structure)
+      label: The Adventures of an IT Leader, chapter 13

@@ -1,7 +1,8 @@
 week: 2
 # Provenance: promptVersion gen-v2 · model claude-fable-5-1 · promoted 2026-09-11 (15 of 23 accepted candidates)
-published: true
-title: "Organizational Systems, the Cloud, and Does IT Matter?"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "Organizational systems, the cloud, and does IT matter?"
 questions:
   - id: w02-q01
     week: 2
@@ -12,8 +13,9 @@ questions:
       A regional bank's new CIO receives three requests. The head of branch operations wants a
       system that lets tellers post deposits and withdrawals accurately hundreds of times a day. The
       branch managers want reports on which products sell in their branches. The executive team
-      wants to model how a rate change would affect deposits over five years, using aggregated data
-      they can drill into. Which assignment matches Chapter 3's hierarchical perspective?
+      wants to model how an interest-rate change would affect deposits over five years, using
+      aggregated data they can drill into. Which assignment matches the hierarchical perspective in
+      Chapter 3 of the textbook?
     options:
       - key: A
         text: >-
@@ -55,21 +57,22 @@ questions:
     selfExplainPrompt: >-
       Chapter 3 says decision support systems rely on transaction processing systems as data
       sources. Explain what happens to the branch managers' product reports if the tellers' system
-      records transactions inaccurately, and identify which of Chapter 2's IS components (people,
-      process, structure, technology) is most likely at fault.
+      records transactions inaccurately, and identify which of Chapter 2's information system
+      components (people, process, structure, technology) is most likely at fault.
     source:
       doc: CIS 9000 Chapter 3.pdf
       loc: 'slides 18-21 (Hierarchical Perspective: Operational, Tactical, Strategic levels)'
+      label: Class slides for textbook chapter 3 (Piccoli and Pigni)
   - id: w02-q02
     week: 2
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v2
     stem: >-
       A customer calls an insurer to change an address, is transferred to billing to change it
       again, then to claims to change it a third time. Each department runs its own application
-      built around its own needs. Which limitation of the functional perspective, as Chapter 3
-      describes it, explains this experience?
+      built around its own needs. Which limitation of the functional perspective, as Chapter 3 of
+      the textbook describes it, explains this experience?
     options:
       - key: A
         text: Overcentralization that strips local budget control from each function
@@ -97,23 +100,25 @@ questions:
         Volume is not the issue; each department's system may handle its own transactions well. The
         failure is integration between them.
     selfExplainPrompt: >-
-      BPR emerged to break down exactly these silos. Explain why an ERP with a single database at
-      its core would eliminate the triple address change, and what the insurer gives up in return
-      according to Chapter 3's list of enterprise-system limitations.
+      Business process reengineering (BPR) emerged to break down exactly these silos. Explain why an
+      enterprise resource planning (ERP) system with a single database at its core would eliminate
+      the triple address change, and what the insurer gives up in return according to Chapter 3's
+      list of enterprise-system limitations.
     source:
       doc: CIS 9000 Chapter 3.pdf
       loc: slides 22-24 (Functional Perspective, Functional Systems, Limitations)
+      label: Class slides for textbook chapter 3 (Piccoli and Pigni)
   - id: w02-q03
     week: 2
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v2
     stem: >-
       A hospital's discharge process passes paperwork from nursing to pharmacy to billing to
       transport, each waiting on the one before. A consultant proposes starting from a blank page,
       asking why each step exists at all, and redesigning discharge as one end-to-end process with a
       single owner accountable from the discharge order to the patient leaving. Which approach from
-      Chapter 3 is the consultant applying?
+      Chapter 3 of the textbook is the consultant applying?
     options:
       - key: A
         text: Business process improvement
@@ -126,14 +131,14 @@ questions:
     answer: B
     feedback:
       correct: >-
-        BPR takes a process view of the organization and is radical by design: it disregards
-        existing processes to make room for redesigned ones, typically opening with the question of
-        why a process exists at all. Work is reorganized into processes built around intended
-        outcomes, each overseen start to finish by a process champion. Eliminating the handoffs
-        between functions is the whole point.
+        Business process reengineering (BPR) takes a process view of the organization and is radical
+        by design: it disregards existing processes to make room for redesigned ones, typically
+        opening with the question of why a process exists at all. Work is reorganized into processes
+        built around intended outcomes, each overseen start to finish by a process champion.
+        Eliminating the handoffs between functions is the whole point.
       A: >-
-        BPI is the practice of continuously improving processes in increments. A blank-page redesign
-        with a new owner is the opposite of incremental.
+        Business process improvement (BPI) is the practice of continuously improving processes in
+        increments. A blank-page redesign with a new owner is the opposite of incremental.
       C: >-
         Functional design is what produced the four departmental handoffs in the first place. It
         optimizes within each area rather than across the end-to-end process.
@@ -142,21 +147,23 @@ questions:
         work itself, which Chapter 3 calls business integration; system changes may follow but are
         not what is proposed.
     selfExplainPrompt: >-
-      Chapter 3 says BPR requires third-order change and provokes significant resistance. Name the
-      two groups in this hospital most likely to resist the redesign and connect each to one of the
-      BPR risks on slide 27.
+      Chapter 3 says business process reengineering (BPR) requires third-order change and provokes
+      significant resistance. Name the two groups in this hospital most likely to resist the
+      redesign and connect each to one of the BPR risks that Chapter 3 lists.
     source:
       doc: CIS 9000 Chapter 3.pdf
       loc: slides 25-27 (Process Perspective, BPR, BPR risks)
+      label: Class slides for textbook chapter 3 (Piccoli and Pigni)
   - id: w02-q04
     week: 2
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v2
     stem: >-
       A logistics start-up rents virtual servers, storage, and network connectivity from a cloud
       provider. Its own engineers install and patch the operating systems, configure backups, and
-      deploy the application code. Which of Chapter 3's cloud delivery models has it chosen?
+      deploy the application code. Which of the cloud delivery models in Chapter 3 of the textbook
+      has the start-up chosen?
     options:
       - key: A
         text: Software as a service (SaaS)
@@ -174,12 +181,12 @@ questions:
         recovery, remains its responsibility. The provider runs and maintains the physical
         infrastructure for a fee. The tell in the scenario is who patches the operating system.
       A: >-
-        SaaS is a finished application running in the cloud, like email or a CRM. A SaaS customer
-        never touches an operating system or a backup schedule.
+        SaaS is a finished application running in the cloud, like email or a customer database. A
+        SaaS customer never touches an operating system or a backup schedule.
       B: >-
         PaaS rents a platform on which the client builds its own applications; the provider handles
-        the operating system and the plumbing beneath it. Managing the OS yourself is the signature
-        of the layer below.
+        the operating system and the plumbing beneath it. Managing the operating system yourself is
+        the signature of the layer below.
       D: >-
         This confuses a tenancy model with a delivery model. Single- versus multitenant describes
         how instances are shared among customers, not which layer of the stack is being rented.
@@ -190,6 +197,7 @@ questions:
     source:
       doc: CIS 9000 Chapter 3.pdf
       loc: slide 10 (Cloud computing delivery models)
+      label: Class slides for textbook chapter 3 (Piccoli and Pigni)
   - id: w02-q05
     week: 2
     type: scenario-mcq
@@ -198,8 +206,8 @@ questions:
     stem: >-
       A hotel chain's CEO announces that the company is buying a customer relationship management
       (CRM) system, assigns the project to IT, and defines success as having the software live in
-      six months. A board member objects. According to Chapter 3's definition of CRM, what should
-      the board member object to?
+      six months. A board member objects. According to the definition of CRM in Chapter 3 of the
+      textbook, what should the board member object to?
     options:
       - key: A
         text: Involving IT at all, since CRM belongs to marketing
@@ -227,12 +235,13 @@ questions:
         Build versus buy is not addressed by the definition at all. Chapter 3 says the technologies
         a firm uses will vary; what matters is the orientation behind them.
     selfExplainPrompt: >-
-      Slide 37 distinguishes descriptive, predictive, and prescriptive analytics. Explain which of
+      Chapter 3 distinguishes descriptive, predictive, and prescriptive analytics. Explain which of
       the three turns customer data into the inferences about behavior and value that Chapter 3's
       CRM definition demands, and why a chain that stops at descriptive reporting has not done CRM.
     source:
       doc: CIS 9000 Chapter 3.pdf
       loc: slide 35 (Customer Relationship Management); slide 50 (Summary 4/8)
+      label: Class slides for textbook chapter 3 (Piccoli and Pigni)
   - id: w02-q06
     week: 2
     type: scenario-mcq
@@ -242,7 +251,8 @@ questions:
       In 'Why Software Is Eating the World' (2011), Marc Andreessen notes that running a basic
       Internet application cost roughly $150,000 a month in 2000 and about $1,500 a month in
       Amazon's cloud a decade later. A student says the comparison only proves that hardware got
-      cheaper. Which cloud advantage from Chapter 3 does the comparison actually illustrate?
+      cheaper. Which cloud advantage from Chapter 3 of the textbook does the comparison actually
+      illustrate?
     options:
       - key: A
         text: Higher scalability as resources are allocated on actual demand
@@ -251,16 +261,16 @@ questions:
       - key: C
         text: Thin-client computing as the interface moves off the device
       - key: D
-        text: Lower entry barriers as IT cost shifts to operating expense
+        text: Lower entry barriers as a start-up needs far less capital
     answer: D
     feedback:
       correct: >-
         Chapter 3 lists lower entry barriers first among the cloud's advantages: firms with limited
-        capital get dynamically priced, enterprise-class resources, IT costs move from capital to
-        operating expenditure, and start-ups launch with initial investments an order of magnitude
-        lower than before. That is exactly Andreessen's point: new global start-ups can launch
-        without investing in infrastructure. The slide even asks what role cloud computing played in
-        his essay.
+        capital get dynamically priced, enterprise-class resources, and start-ups launch with
+        initial investments an order of magnitude lower than before. That is exactly Andreessen's
+        point: new global start-ups can launch without investing in infrastructure. The chapter's
+        wider point is that IT costs move from capital to operating expenditure: a firm rents what
+        it needs instead of buying equipment first.
       A: >-
         Scalability is a genuine cloud advantage, but it concerns growing and shrinking capacity.
         The comparison is about the cost of getting started at all.
@@ -280,6 +290,9 @@ questions:
       loc: >-
         slide 15 (Cloud Computing Advantages, incl. the Andreessen discussion question); Andreessen,
         paragraph on Loudcloud and Amazon's cloud
+      label: >-
+        Class slides for textbook chapter 3 (Piccoli and Pigni); Andreessen, "Why Software Is Eating
+        the World" (2011)
   - id: w02-q07
     week: 2
     type: scenario-mcq
@@ -289,7 +302,8 @@ questions:
       A specialty retailer's edge is a returns-and-alterations service no competitor matches. The
       best-practice returns workflow in its new enterprise resource planning (ERP) system cannot
       represent that service, and the implementation team recommends changing the service to fit the
-      software. Which outcome does Porter's 'Strategy and the Internet' warn is the likely result?
+      software. According to Porter's 'Strategy and the Internet', what is the likely result of this
+      change?
     options:
       - key: A
         text: Vendor lock-in, as switching ERP suppliers becomes prohibitively costly
@@ -328,6 +342,9 @@ questions:
       loc: >-
         The Absence of Strategy, paragraphs on packaged software and ERP; CIS 9000 Chapter 3 slide
         49 (Summary 3/8, ES limitations)
+      label: >-
+        Porter, "Strategy and the Internet" (2001); Class slides for textbook chapter 3 (Piccoli and
+        Pigni)
   - id: w02-q08
     week: 2
     type: definitional
@@ -339,14 +356,14 @@ questions:
       from Carr's 'IT Doesn't Matter' undercuts this argument?
     options:
       - key: A
-        text: Strategic value comes from spending more than rivals on technology
+        text: Strategic value comes from scarcity, not from ubiquity or spending
       - key: B
         text: Strategic value comes from ubiquity, as network effects reward scale
       - key: C
-        text: Strategic value comes from scarcity, not from ubiquity or spending
+        text: Strategic value comes from spending more than rivals on technology
       - key: D
         text: Strategic value comes from replicable best practices built into software
-    answer: C
+    answer: A
     feedback:
       correct: >-
         Carr's central claim is that what makes a resource strategic is scarcity, not ubiquity: you
@@ -354,12 +371,12 @@ questions:
         processing, and transport are now available and affordable to all, IT has become a commodity
         factor of production, a cost paid by all that provides distinction to none. Rising spending
         is evidence of essentiality, which is not the same thing as strategic value.
-      A: >-
-        Carr cites a 2002 study of 7,500 companies in which the top performers were among the most
-        tightfisted IT spenders. Outspending rivals is his example of a penalty, not an advantage.
       B: >-
         Ubiquity is precisely what destroys strategic potential in Carr's framework. A capability
         everyone has cannot differentiate anyone.
+      C: >-
+        Carr cites a 2002 study of 7,500 companies in which the top performers were among the most
+        tightfisted IT spenders. Outspending rivals is his example of a penalty, not an advantage.
       D: >-
         Carr argues that best practices embedded in generic software are replicated by everyone who
         buys it. Buying a generic application means buying a generic process.
@@ -369,6 +386,7 @@ questions:
     source:
       doc: Carr - IT Doesn't Matter (2003, parts 1-8).md
       loc: Part 1 (scarcity vs. ubiquity); Part 8 (Alinean and Forrester spending studies)
+      label: Carr, "IT Doesn't Matter" (2003)
   - id: w02-q09
     week: 2
     type: scenario-mcq
@@ -381,7 +399,7 @@ questions:
       follows the advice in Carr's 'IT Doesn't Matter' on moving from offense to defense?
     options:
       - key: A
-        text: Keep the fleet and negotiate hard caps on future upgrade costs
+        text: Keep the current PCs and negotiate firm limits on later upgrade costs
       - key: B
         text: Approve it now, since IT first-mover advantages are still worth capturing
       - key: C
@@ -416,6 +434,7 @@ questions:
       loc: >-
         Part 7 (From offense to defense: overspending, PCs, vendor upgrade cycles); Part 8 (delaying
         investments)
+      label: Carr, "IT Doesn't Matter" (2003)
   - id: w02-q10
     week: 2
     type: scenario-mcq
@@ -459,16 +478,17 @@ questions:
     source:
       doc: Porter - Strategy and the Internet (2001, HBS WK excerpt).md
       loc: Operational Effectiveness section (competitive convergence, generic packages)
+      label: Porter, "Strategy and the Internet" (2001)
   - id: w02-q11
     week: 2
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v2
     stem: >-
       An online grocery start-up gives away delivery, discounts every order, adds any product
-      category customers mention, partners with every retailer willing to list it, and measures
-      success by customers acquired. Which of the criticisms of Internet pioneers in Porter's
-      'Strategy and the Internet' does it exemplify?
+      category customers mention, and partners with every retailer willing to list it. Which of the
+      criticisms of Internet pioneers in Porter's 'Strategy and the Internet' does this start-up
+      exemplify?
     options:
       - key: A
         text: Overinvesting in proprietary assets instead of forming partnerships
@@ -504,6 +524,7 @@ questions:
     source:
       doc: Porter - Strategy and the Internet (2001, HBS WK excerpt).md
       loc: The Absence of Strategy, first two paragraphs
+      label: Porter, "Strategy and the Internet" (2001)
   - id: w02-q12
     week: 2
     type: scenario-mcq
@@ -514,7 +535,7 @@ questions:
       decade later, as Andreessen recounts in 'Why Software Is Eating the World', Amazon was the
       world's largest bookseller and Borders was collapsing into bankruptcy. Carr's 2003 article "IT
       Doesn't Matter" argued that IT was a commodity input. Which concept from Carr's own article
-      best accounts for Amazon's durable position?
+      best explains why Amazon's lead lasted?
     options:
       - key: A
         text: Proprietary technology that rivals were legally barred from copying
@@ -551,6 +572,7 @@ questions:
       loc: >-
         Borders and Amazon paragraphs; Carr Part 5 (Wal-Mart and Dell as enduring positioning
         advantages)
+      label: Andreessen, "Why Software Is Eating the World" (2011); Carr, "IT Doesn't Matter" (2003)
   - id: w02-q13
     week: 2
     type: scenario-mcq
@@ -559,9 +581,9 @@ questions:
     stem: >-
       In Chapter 1 of The Adventures of an IT Leader, new CEO Carl Williams names Jim Barton, head
       of loan operations with no IT background, as CIO after the veteran technologist in the role
-      fails. A skeptical director asks why the gap between business and technology should be crossed
-      from the business side. Which argument from the chapter's capability-gap discussion supports
-      Williams?
+      fails. A skeptical director asks why a business manager, not a technologist, should be the one
+      to close the gap between the two groups. Which argument from the chapter's capability-gap
+      discussion supports Williams?
     options:
       - key: A
         text: Technical knowledge goes obsolete within a few years, so it is not worth learning
@@ -598,18 +620,18 @@ questions:
       loc: >-
         Friday 2:41 p.m. passage: the IT leader/general manager capability gap figure and the
         tacit-vs-explicit argument
+      label: The Adventures of an IT Leader, chapter 1
   - id: w02-q14
     week: 2
     type: scenario-mcq
     status: edited
     promptVersion: gen-v2
     stem: >-
-      OpenAI released GPT-6 Astra in September 2026 in phases: a limited group of companies in an
-      application-based cybersecurity program received first access to capabilities the company
-      gates behind an internal threshold, before broader availability through subscription plans,
-      its API, and a cloud marketplace in the following days. A firm in the early-access group
-      claims a lasting competitive advantage. Using the framework in Carr's 'IT Doesn't Matter', how
-      long does that advantage last?
+      An AI company releases a new model in phases. At first only a small group of approved
+      companies can use its most powerful features. Within days, any company can buy the same model
+      through a subscription, an API, or a cloud marketplace. A firm in the first group claims a
+      lasting competitive advantage. Using the framework in Carr's 'IT Doesn't Matter', how long
+      does that advantage last?
     options:
       - key: A
         text: Permanently, as early adopters lock in learning that others cannot copy
@@ -642,23 +664,23 @@ questions:
         of who spends more.
     selfExplainPrompt: >-
       Carr also argues that once a technology becomes essential but not strategic, its risks matter
-      more than its advantages. Connect that to why the release announcement emphasized safeguards
-      added after the Hugging Face incident, and what a CIO adopting the model should prioritize.
+      more than its advantages. Which risks should a CIO who adopts this model manage first, and
+      why?
     source:
-      doc: News - OpenAI GPT-6 Astra release (2026-09-03, CNBC report).md
-      loc: >-
-        paragraphs 3-9 (phased rollout, Daybreak program, Critical threshold, rollout channels);
-        Carr Part 2 (restricted access) and Part 5 (dwindling opportunities)
+      doc: Carr - IT Doesn't Matter (2003, parts 1-8).md
+      loc: Part 2 (restricted access) and Part 5 (dwindling opportunities)
+      label: Carr, "IT Doesn't Matter" (2003)
   - id: w02-q15
     week: 2
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v2
     stem: >-
-      Meta's Muse, launched in September 2026, runs each user's agent on its own dedicated virtual
-      machine in the cloud that holds that user's data and credentials, contained so that no one
-      else's agent can reach it, while the user talks to it through a phone app or a messaging
-      client. Which pair of Chapter 3 terms describes this architecture?
+      A company sells a personal AI agent. Each user's agent runs on its own dedicated virtual
+      machine in the company's cloud. That machine holds only that user's data and passwords, and no
+      other user's agent can reach it. The user types messages in a phone app, but all the computing
+      happens in the cloud. Which pair of terms from Chapter 3 of the textbook describes this
+      architecture?
     options:
       - key: A
         text: Multitenant hosting accessed through a thin client
@@ -673,25 +695,24 @@ questions:
       correct: >-
         Chapter 3 defines single-tenant as the architecture in which each customer gets dedicated
         software resources on its own virtual server, even if the physical hardware is shared
-        through virtualization; a per-user secure VM is exactly that. The phone app is essentially
-        the user interface, with the computation done on remote hardware reached over the network,
-        which is the definition of a thin client. Meta chose isolation over sharing on purpose.
+        through virtualization; one virtual machine per user is exactly that. The phone app is only
+        the user interface: the computation is done on remote hardware reached over the network,
+        which is the definition of a thin client.
       A: >-
         Multitenant means one instance of the software serves all customers on shared resources.
-        Meta's design is the deliberate opposite: a dedicated VM per person so that no other agent
-        can reach it.
+        This design is the deliberate opposite: a dedicated virtual machine per person, so that no
+        other agent can reach it.
       B: >-
-        A thick client does the computational work on the user's own device. Here the agent runs in
-        the cloud VM and the phone only carries the conversation.
+        A thick client does the computational work on the user's own device. Here the agent runs on
+        a virtual machine in the cloud, and the phone only carries the conversation.
       D: >-
         Both halves are wrong: the hosting is dedicated rather than shared, and the computation
         happens off the device rather than on it.
     selfExplainPrompt: >-
       Chapter 3 says multitenancy is a root cause of the cloud's economies of scale. Explain what
-      Meta gives up by running a VM per user, and why the security claims in the launch post, read
-      alongside Week 1's Hugging Face incident, might justify that cost.
+      this company gives up by running a separate virtual machine for every user, and what kind of
+      data or risk would justify that cost.
     source:
-      doc: News - Meta introduces Muse personal AI agent (2026-09-08).md
-      loc: >-
-        Introduction and 'Built to be Private, Safe, and Secure' bullets; CIS 9000 Chapter 3 slides
-        13 and 16
+      doc: CIS 9000 Chapter 3.pdf
+      loc: slides 13 and 16
+      label: Class slides for textbook chapter 3 (Piccoli and Pigni)

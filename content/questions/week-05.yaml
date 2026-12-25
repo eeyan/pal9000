@@ -1,27 +1,28 @@
 week: 5
 # Provenance: promptVersion gen-v4 · model claude-opus-5-5 · promoted 2026-09-30 (15 of 25 accepted candidates)
-published: true
-title: "Project Management, AWS, and the Power of Platforms"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "Project management, AWS, and the power of platforms"
 questions:
   - id: w05-q01
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 6 of The Adventures of an IT Leader, Jorge Huerta tells Barton that IVK's projects
       run late because the team never pins down users' needs before building, and he prescribes more
-      up-front planning. Rebecca Calder says his diagnosis is flawed. What flaw does she see?
+      up-front planning. Rebecca Calder says his diagnosis is flawed. What flaw does Calder see?
     options:
       - key: A
         text: Padded estimates let work expand to fill the extra time
       - key: B
-        text: Users find their real needs only once they use a system
-      - key: C
         text: Function-point models don't fit IVK's integration projects
+      - key: C
+        text: Users find their real needs only once they use a system
       - key: D
         text: Both departments report the same share of red and yellow
-    answer: B
+    answer: C
     feedback:
       correct: >-
         Calder argues that important requirements are discovered only as the team starts building,
@@ -31,7 +32,7 @@ questions:
       A: >-
         This is Barton's observation the next day about Davies's marked-up estimates and Parkinson's
         Law. Calder never raises estimate padding in the meeting.
-      C: >-
+      B: >-
         Barton reaches this conclusion on his own while researching estimation: few IVK projects are
         software development, so there is no obvious size to feed the models. It is not part of
         Calder's argument.
@@ -46,15 +47,16 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch06 Project Management.md
       loc: Chapter Six, Wednesday April 11 2:35 p.m. (Huerta vs. Calder debate)
+      label: The Adventures of an IT Leader, chapter 6
   - id: w05-q02
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 6 of The Adventures of an IT Leader, Huerta objects that Calder's rapid prototypes
       are impossible on most IVK projects. Calder concedes that a large vendor package can take nine
-      months just to install and configure. What does she propose for a project like that?
+      months just to install and configure. What does Calder propose for a project like that?
     options:
       - key: A
         text: Detailed walkthroughs of how the package handles key processes
@@ -87,16 +89,17 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch06 Project Management.md
       loc: Chapter Six, Wednesday April 11 (Calder on vendor packages and paper prototyping)
+      label: The Adventures of an IT Leader, chapter 6
   - id: w05-q03
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 6 of The Adventures of an IT Leader, Barton finds Davies's old project status
       reviews, in which Davies marked up his staff's time estimates by 25 to 100 percent, more when
       the estimate confidence was low. Barton sees why Davies did it but also sees a problem. What
-      is the problem?
+      problem does Barton see in Davies's approach?
     options:
       - key: A
         text: Estimating models carry error ranges of plus or minus 50 percent
@@ -130,103 +133,105 @@ questions:
       loc: >-
         Chapter Six, Thursday April 12 5:49 p.m. (Davies's project status review; Parkinson's Law);
         Exhibit 2
+      label: The Adventures of an IT Leader, chapter 6
   - id: w05-q04
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      In the September 29 class on Chapter 6 of The Adventures of an IT Leader, the instructor
-      described Amazon's senior-leadership (S-Team) goal reviews: there are too many goals to
-      review, so only yellow and red ones get discussed, and owners of struggling goals are tempted
-      to mark them green to avoid questions. Which remedy from Chapter 6 targets this incentive most
-      directly?
+      At a large company, every goal is rated green, yellow, or red. Senior executives have too many
+      goals to review, so they discuss only the yellow and red ones. Teams whose goals are in
+      trouble are tempted to mark them green to avoid questions. Which remedy from Chapter 6 of The
+      Adventures of an IT Leader targets this incentive most directly?
     options:
       - key: A
-        text: Marking up each estimate according to its confidence rating
+        text: Managers who talk often with staff and welcome bad news
       - key: B
         text: More up-front planning and a firmer agreement on scope
       - key: C
         text: Critical-path scheduling of every dependent project task
       - key: D
-        text: Managers who talk often with staff and welcome bad news
-    answer: D
+        text: Marking up each estimate according to its confidence rating
+    answer: A
     feedback:
       correct: >-
-        The kid tells Barton that the managers who get early warning are the ones who talk with him
-        a lot and want to understand his work. The S-Team incentive is the same death-march problem:
-        people learn what they're not supposed to tell their managers. The fix is to make bad news
-        safe and welcome.
-      A: >-
-        Davies's markups add slack to schedules. They don't change whether people report problems
-        honestly, and Barton finds that teams simply consume the slack.
+        In Chapter 6, the young technologist known as 'the kid' tells Barton that the managers who
+        get early warning are the ones who talk with him a lot and want to understand his work. When
+        trouble brings only hard questions, people learn what they're not supposed to tell their
+        managers. The fix is to make bad news safe and welcome.
       B: >-
         Huerta's prescription targets scope creep. A better plan doesn't stop someone from calling a
         struggling goal green.
       C: >-
         Critical-path analysis in Barton's old textbook identifies which delays matter. It depends
         on accurate status reports and does nothing to make them accurate.
+      D: >-
+        Davies's markups add slack to schedules. They don't change whether people report problems
+        honestly, and Barton finds that teams simply consume the slack.
     selfExplainPrompt: >-
       Barton sends Calder and Huerta back to make their reds, yellows, and greens 'accurate and
-      honest' and rejects a negotiated settlement. Why might an order like that fail on its own,
-      given the incentives described in class?
+      honest' and rejects a negotiated settlement. Why might an order like that fail on its own if
+      people still have a reason to hide bad news?
     source:
-      doc: GMT20260929-220432_Recording.transcript.vtt
-      loc: >-
-        class discussion 2026-09-29, status reports and Amazon S-Team goal reviews; Chapter Six,
-        Friday April 13 (the kid on upward information flow)
+      doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch06 Project Management.md
+      loc: Chapter Six, Friday April 13 (the kid on upward information flow)
+      label: The Adventures of an IT Leader, chapter 6
   - id: w05-q05
     week: 5
     type: scenario-mcq
     status: edited
     promptVersion: gen-v4
     stem: >-
-      Closing the September 29 discussion of Chapter 6 of The Adventures of an IT Leader and Yegge's
-      'Google Platforms Rant,' the instructor said neither waterfall nor agile, and neither
-      monoliths nor service architectures, are better in general. The closing example was a $10
-      billion aircraft carrier; earlier, the example had been a factory that can't start work until
-      its designs are final. What principle did the instructor offer for choosing?
+      A startup revises its phone app every week, as Calder would advise in Chapter 6 of The
+      Adventures of an IT Leader. A shipyard fully designs an aircraft carrier before it starts to
+      build, as Huerta would advise. Users of both will find new needs later. Which difference
+      between the two projects best explains why each approach fits?
     options:
       - key: A
-        text: Match the approach to how much control leadership wants
+        text: How much control senior leaders want over the work
       - key: B
-        text: Match the approach to the cost of changing course later
+        text: How much it costs to change course after work starts
       - key: C
-        text: Match the approach to how firmly scope can be agreed
+        text: How firmly the users have agreed on the project scope
       - key: D
-        text: Match the approach to each estimate's confidence rating
+        text: How confident each team is in its own time estimates
     answer: B
     feedback:
       correct: >-
-        The instructor's rule was to match the decision to the cost of changing course. Waterfall
-        suits an aircraft carrier because changing direction halfway is so expensive that iterating
-        buys nothing. The same logic made Amazon's service mandate a top-down effort.
+        Match the approach to the cost of changing course. The app can be changed again the
+        following week at little cost, so building early and learning pays off. Changing the design
+        of a half-built ship costs so much that iterating buys little, so the design has to be
+        settled first. Neither approach is better in general.
       A: >-
-        The instructor did note that very agile teams leave leadership little control, but offered
-        it as a trade-off, not as the rule for choosing.
+        Leaders do have less control over a very agile team. That is a trade-off to weigh; it
+        doesn't explain why a ship can't be revised every week.
       C: >-
-        Firm scope agreements are Huerta's prescription in Chapter 6. The class's closing principle
-        was about the cost of reversing course, not how well requirements can be pinned down.
+        A firm scope agreement is Huerta's prescription in Chapter 6. Here the users of both
+        products will find new needs later, so firm agreement isn't what separates the two projects.
       D: >-
-        Using estimate confidence to pick between traditional and agile methods is Barton's idea
-        from Davies's documents, not the principle the instructor closed class with.
+        Using estimate confidence to choose between traditional and agile methods is an idea Barton
+        takes from Davies's documents. Either team could be unsure of its estimates, so that doesn't
+        explain why only one of them can afford to change direction.
     selfExplainPrompt: >-
-      The instructor noted that a purely software project has 'no excuse' not to be agile. Using the
-      cost-of-changing-course principle, explain why software and a factory land on opposite sides.
+      Why does a purely software project have little excuse not to be agile, while a factory project
+      does? Explain it with the cost of changing course, then describe a software project where
+      changing course would be expensive.
     source:
-      doc: GMT20260929-220432_Recording.transcript.vtt
+      doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch06 Project Management.md
       loc: >-
-        class discussion 2026-09-29, closing remarks on matching decisions to the cost of changing
-        course; waterfall vs. agile for hardware
+        Chapter Six, Wednesday April 11 (Huerta vs. Calder debate); principle from class discussion
+        2026-09-29
+      label: The Adventures of an IT Leader, chapter 6
   - id: w05-q06
     week: 5
     type: scenario-mcq
     status: edited
     promptVersion: gen-v4
     stem: >-
-      In 'The AWS IPO,' his 2015 article on Amazon Web Services (AWS), Thompson revisits Brad
-      Stone's account of why Jeff Bezos started Amazon with books. Which feature of the book
-      business let Amazon sell at a discount and still make money on every sale?
+      In 'The AWS IPO' (Stratechery, 2015), an article about Amazon Web Services (AWS), Ben Thompson
+      revisits Brad Stone's account of why Jeff Bezos started Amazon with books. Which feature of
+      the book business let Amazon sell at a discount and still make money on every sale?
     options:
       - key: A
         text: Two big distributors spared dealing with every publisher
@@ -260,16 +265,16 @@ questions:
     source:
       doc: Thompson - The AWS IPO (2015, Stratechery).md
       loc: Why Amazon Started with Books (Stone quote and Thompson's added factor)
+      label: Thompson, "The AWS IPO" (Stratechery, 2015)
   - id: w05-q07
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      In 'The AWS IPO,' his article on Amazon Web Services (AWS), Thompson notes that Amazon builds
-      data centers with capital leases instead of paying billions up front. In the September 29
-      class, the instructor explained the logic: a building lasts about 30 years and its hardware
-      five to ten, while customers pay by the second. What does the leasing approach achieve?
+      In 'The AWS IPO' (Stratechery, 2015), Ben Thompson notes that Amazon pays for its Amazon Web
+      Services (AWS) data centers with capital leases instead of spending billions up front. What
+      does the leasing approach achieve?
     options:
       - key: A
         text: Lower per-customer costs than Microsoft or Google from scale
@@ -282,10 +287,10 @@ questions:
     answer: C
     feedback:
       correct: >-
-        Thompson says capital leases let Amazon pay for data centers as it uses them, approximating
-        the negative cash conversion cycle trick. In class the instructor framed it as matching the
-        timing of expenses to the timing of revenue, and noted that getting out of a lease is easier
-        than selling a data center if the business fails.
+        Thompson says capital leases let Amazon pay for data centers as it uses them. That comes
+        close to the negative cash conversion cycle of its retail business, where customers pay
+        Amazon before Amazon pays its suppliers. AWS customers pay for what they use, so the lease
+        payments fall due as the revenue comes in, not years ahead of it.
       A: >-
         Thompson does credit AWS's scale with lower per-customer costs, but that advantage comes
         from size, not from how the data centers are financed.
@@ -296,14 +301,13 @@ questions:
         Thompson says AWS's profitability can replace 'Media' as the cash source for new businesses.
         That comes from AWS's margins, not from leasing.
     selfExplainPrompt: >-
-      Thompson calls capital leases a riskier strategy that 'presumes growth,' while the class
-      stressed lower risk if AWS failed. Explain how both can be true: which risk goes up and which
-      goes down?
+      Thompson calls capital leases a riskier strategy that 'presumes growth.' What happens to
+      Amazon if AWS stops growing while the lease payments continue, and why might it accept that
+      risk?
     source:
       doc: Thompson - The AWS IPO (2015, Stratechery).md
-      loc: >-
-        A New Foundation for Amazon (capital leases); class discussion 2026-09-29, leasing vs.
-        building data centers
+      loc: A New Foundation for Amazon (capital leases)
+      label: Thompson, "The AWS IPO" (Stratechery, 2015)
   - id: w05-q08
     week: 5
     type: scenario-mcq
@@ -327,37 +331,34 @@ questions:
       correct: >-
         In Chamath's telling, Gates defined a platform as something where the economic value of
         everybody using it exceeds the value of the company that creates it. Thompson notes
-        Microsoft used to brag about capturing only a minority of the Windows ecosystem's value.
-        (The instructor doubts Gates ever said it but calls it a useful heuristic.)
+        Microsoft used to brag about capturing only a minority of the Windows ecosystem's value. The
+        story is secondhand, but it gives a useful test.
       A: >-
         That describes Apple's App Store, which intermediates developers' relationships with
         customers. Thompson says that control is what pushes the App Store under the line.
       B: >-
-        In class, the instructor credited Windows's backward compatibility (and AWS's long support
-        for old services) for developer trust. It helps a platform keep builders, but it isn't the
-        Gates definition, which is about who earns more.
+        Keeping old software running earns developers' trust, which helps a platform hold on to the
+        businesses built on it. It isn't the Gates definition, which is about who earns more.
       C: >-
         Using your own services, 'eating your own dogfood,' is Yegge's Golden Rule of platforms. It
         helps build a good platform, but it isn't the Gates definition of one.
     selfExplainPrompt: >-
-      Thompson names Amazon Web Services and Microsoft Azure as Windows's successors. Using 'The AWS
-      IPO,' explain how AWS lets startups create more value than Amazon captures while still paying
-      Amazon handsomely.
+      Thompson names Amazon Web Services (AWS) and Microsoft Azure as Windows's successors. Using
+      his article 'The AWS IPO,' explain how AWS lets startups create more value than Amazon
+      captures while still paying Amazon handsomely.
     source:
       doc: Thompson - The Bill Gates Line (2018, Stratechery).md
-      loc: >-
-        The Bill Gates Line (Chamath anecdote; Windows, AWS, Azure); class discussion 2026-09-29 on
-        the definition
+      loc: The Bill Gates Line (Chamath anecdote; Windows, AWS, Azure)
+      label: Thompson, "The Bill Gates Line" (Stratechery, 2018)
   - id: w05-q09
     week: 5
     type: scenario-mcq
     status: edited
     promptVersion: gen-v4
     stem: >-
-      In 'The Bill Gates Line,' Thompson says Apple's App Store 'has all of the trappings of a
-      platform' but falls under the line, because Apple captures most of the ecosystem's value
-      through iPhone profits and control of App Store economics. What consequence does Thompson
-      draw?
+      In 'The Bill Gates Line,' Thompson says Apple's App Store looks like a platform but falls
+      under the line. Apple captures most of the ecosystem's value through iPhone profits and its
+      control of App Store economics. What consequence does Thompson draw?
     options:
       - key: A
         text: Developers ship new apps on Android before Apple's store
@@ -374,23 +375,23 @@ questions:
         outgrowth of Apple capturing the vast majority of the ecosystem's value. Once a platform
         dips under the line, the long-term potential of businesses built on it declines.
       A: >-
-        The instructor said the opposite happens: developers still release on the App Store first
-        despite Apple's treatment of them. Thompson doesn't discuss release order.
+        Thompson doesn't discuss where developers release first. His point is about what kind of
+        business can last on the App Store, not about which store gets an app sooner.
       C: >-
-        In class, the instructor said platforms fall mainly in paradigm shifts, as Windows did with
-        mobile. That is how any platform loses power, not what Thompson says follows from being
-        under the line.
+        Platforms do lose power when technology shifts, as Windows did with mobile. That can happen
+        to any platform, and it isn't what Thompson says follows from being under the line.
       D: >-
         Thompson ties enforced interoperability to the Microsoft antitrust battles of the 2000s and
         argues regulators should now focus on companies that control end users. He doesn't predict
         it for the App Store.
     selfExplainPrompt: >-
       Thompson says Apple's control comes from intermediating developers' relationships with
-      customers. In class, how did the instructor show the same thing by comparing buying software
-      for Windows with buying an app from the App Store?
+      customers. Compare buying a Windows program directly from its maker with buying an app from
+      the App Store: who handles the payment, and who knows the customer?
     source:
       doc: Thompson - The Bill Gates Line (2018, Stratechery).md
       loc: The Bill Gates Line (App Store under the line; figure caption on intermediation)
+      label: Thompson, "The Bill Gates Line" (Stratechery, 2018)
   - id: w05-q10
     week: 5
     type: scenario-mcq
@@ -399,28 +400,27 @@ questions:
     stem: >-
       Steve Yegge's 'Google Platforms Rant' lists the provisions of Jeff Bezos's service mandate at
       Amazon from around 2002. Years later, the infrastructure built for selling books could be
-      turned into Amazon Web Services. Which provision of the mandate made that repurposing
+      turned into Amazon Web Services. Which provision of the mandate did the most to make that
       possible?
     options:
       - key: A
         text: No team may read another team's data store directly
       - key: B
-        text: Interfaces designed from the ground up to be externalizable
-      - key: C
         text: Teams may use any technology, from web protocols to pub/sub
+      - key: C
+        text: Interfaces designed from the ground up to be externalizable
       - key: D
         text: Anyone who does not follow the mandate will be fired
-    answer: B
+    answer: C
     feedback:
       correct: >-
         Provision 5 required every service interface to be designed from the ground up to be
-        externalizable, so the team could expose it to outside developers, no exceptions. In class
-        the instructor noted that a service-oriented architecture is therefore close to ready for
-        public use.
+        externalizable, so the team could expose it to outside developers, no exceptions. Services
+        built that way for Amazon's own teams were already close to ready for outside customers.
       A: >-
         Provision 3 bans back doors between teams and forces all communication through service
         calls. That creates the interfaces, but provision 5 is what made them fit for outsiders.
-      C: >-
+      B: >-
         Provision 4 says Bezos doesn't care about the technology. That freedom lowered the cost of
         compliance but didn't prepare services for outside use.
       D: >-
@@ -433,16 +433,19 @@ questions:
     source:
       doc: Stevey's Google Platforms Rant.pdf
       loc: lines 24–41 (Bezos's mandate); lines 79–84 (infrastructure repurposed as AWS)
+      label: Yegge, "Google Platforms Rant"
   - id: w05-q11
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
+    check: >-
+      Look at lines 85-102 of the Yegge PDF: does he use "Accessibility" for more than support for
+      users with disabilities? The new question says so, from the reviewer's memory of the article.
     promptVersion: gen-v4
     stem: >-
-      In the September 29 class, the instructor pointed out that an iPhone comes with a calculator
-      app, and anyone who dislikes it can pick from a thousand others. Yegge's 'Google Platforms
-      Rant' says platforms solve Accessibility, which he calls the most important thing in
-      computing. Why do platforms solve it?
+      Yegge's 'Google Platforms Rant' calls Accessibility the most important thing in computing, and
+      he means more by it than support for users with disabilities. Why does Yegge say platforms
+      solve Accessibility?
     options:
       - key: A
         text: Launching early and iterating quickly shows what users want
@@ -457,8 +460,8 @@ questions:
       correct: >-
         Yegge says Bezos realized he can't build one product that is right for everyone. He just
         needed to enable third-party developers to build interfaces people like, and it would happen
-        automatically. In class: Apple won't build every calculator, but its platform lets others do
-        it.
+        automatically. The iPhone works the same way: anyone who dislikes its calculator app can
+        pick one of many others that Apple never had to build.
       A: >-
         Yegge mentions Amazon's bias for launching early and iterating, and calls it arguable either
         way. He says platforms work because nobody can reliably predict what users want.
@@ -469,23 +472,22 @@ questions:
         Externalizable interfaces are provision 5 of Bezos's mandate, the groundwork that makes a
         platform possible. Yegge's point about Accessibility is what third parties then do with it.
     selfExplainPrompt: >-
-      Yegge calls Security Accessibility's 'evil twin,' and in class the instructor compared perfect
-      security to a loan officer who makes no loans. Why does Yegge still rank Accessibility above
-      Security?
+      Yegge calls Security Accessibility's 'evil twin.' A loan officer who approves no loans never
+      has a bad loan, and never has a customer either. How does that comparison help explain why
+      Yegge ranks Accessibility above Security?
     source:
       doc: Stevey's Google Platforms Rant.pdf
-      loc: >-
-        lines 85–102, 122–133 (Accessibility; platforms solve accessibility); class discussion
-        2026-09-29, accessibility
+      loc: lines 85–102, 122–133 (Accessibility; platforms solve accessibility)
+      label: Yegge, "Google Platforms Rant"
   - id: w05-q12
     week: 5
     type: scenario-mcq
     status: edited
     promptVersion: gen-v4
     stem: >-
-      Yegge's 'Google Platforms Rant' calls Google+ a knee-jerk reaction and a study in short-term
-      thinking, and says that from executives down, Google doesn't 'get' platforms. What deeper
-      cause does he give for Google's blind spot?
+      Yegge's 'Google Platforms Rant' calls Google+ a hasty, short-term reaction and says that
+      Google, from its executives down, does not understand platforms. What deeper cause does Yegge
+      give?
     options:
       - key: A
         text: Its founders micromanaged every pixel of its core product
@@ -499,9 +501,8 @@ questions:
     feedback:
       correct: >-
         Yegge says Google is a product company because it built one successful product with broad
-        appeal, search, and that success biased it. In class the instructor added that Google
-        'tripped and fell into a gold mine,' so it never had to learn to compete the way Facebook
-        did.
+        appeal, search, and that success biased it. Nothing forced it to learn platforms, the way
+        evaporating margins forced Amazon.
       A: >-
         Yegge says this about Jeff Bezos micromanaging Amazon's retail site, not about Google's
         leaders.
@@ -517,20 +518,22 @@ questions:
       gradual migration?
     source:
       doc: Stevey's Google Platforms Rant.pdf
-      loc: >-
-        lines 113–121, 163–172 (Google+; product company; Amazon's margins; Microsoft); class
-        discussion 2026-09-29
+      loc: lines 113–121, 163–172 (Google+; product company; Amazon's margins; Microsoft)
+      label: Yegge, "Google Platforms Rant"
   - id: w05-q13
     week: 5
     type: definitional
-    status: accepted
+    status: edited
+    check: >-
+      No reading uses the phrase "shipping the org chart"; the only source is the class of September
+      29, 2026. Keep the question only if you will teach the phrase again, or add a short reading
+      that uses it.
+    dated: The key phrase was only taught in the class of September 29, 2026.
     promptVersion: gen-v4
     stem: >-
-      In the September 29 class discussion of Yegge's 'Google Platforms Rant,' the instructor said
-      that on Facebook's desktop site, each item in the left-hand menu (Marketplace, Groups, and so
-      on) belongs to a different internal team, and would match the team structure whether or not
-      that made sense for users. What term describes a product whose structure mirrors how the
-      company is organized?
+      Yegge's 'Google Platforms Rant' describes how Amazon made every team offer its work through a
+      service. A bank copies the idea. Its website soon has one menu section for each department,
+      and customers can't find what they need. Which phrase names the problem with this website?
     options:
       - key: A
         text: Eating your own dogfood
@@ -543,10 +546,10 @@ questions:
     answer: B
     feedback:
       correct: >-
-        Shipping the org chart means users can tell how you are organized internally from your
-        product. The instructor tied it to service-oriented architecture: when every team owns a
-        service, the architecture and the org chart shape each other, so an architecture decision is
-        also an organizational and strategic one.
+        Shipping the org chart means users can tell from your product how your company is organized
+        inside. A service architecture makes this more likely: when every team owns a service, the
+        architecture and the org chart (the diagram of departments and teams) shape each other. An
+        architecture decision is therefore also an organizational and strategic one.
       A: >-
         Dogfooding means using your own products and services internally. It is about who uses the
         product, not about how the product's structure reflects the organization.
@@ -557,25 +560,30 @@ questions:
         Working backwards is Amazon's practice of starting from the customer experience. If
         anything, it is meant to prevent products that mirror internal structure.
     selfExplainPrompt: >-
-      The instructor warned that because every service needs someone on call, a service architecture
-      sets a minimum team size and investment per service. How does that make the architecture
-      decision an IT strategy decision rather than a purely technical one?
+      Every service needs someone on call to keep it running, so a service architecture sets a
+      minimum team size and investment per service. How does that make the architecture decision an
+      IT strategy decision rather than a purely technical one?
     source:
       doc: GMT20260929-220432_Recording.transcript.vtt
       loc: >-
         class discussion 2026-09-29, closing remarks: architecture as strategy, shipping the org
         chart
+      label: Class discussion of Yegge, "Google Platforms Rant"
   - id: w05-q14
     week: 5
     type: scenario-mcq
-    status: accepted
+    status: edited
+    check: >-
+      Two things. Is it still true that Meta has no platform of its own and is spending on headsets,
+      glasses and AI agents? And what does Yegge say about Facebook: the fall feedback said he
+      counts it as a product company, and the reviewer remembers the opposite (that claim is now
+      out).
+    dated: Describes Meta's products and spending as of 2026.
     promptVersion: gen-v4
     stem: >-
-      In the September 29 news discussion, the instructor endorsed Ben Thompson's read of Meta
-      Connect: Meta's AI glasses and its new keychain device are best seen as delivery vehicles for
-      Muse, its personal AI agent. Later, discussing Yegge's 'Google Platforms Rant,' the instructor
-      explained what Mark Zuckerberg has spent 20 years pursuing, frustrated by Apple's App Store
-      policies. What does Meta lack?
+      In 'The Bill Gates Line,' Thompson says Apple controls the economics of its App Store. Most
+      people use Facebook and Instagram through phone apps, and their owner, Meta, has spent heavily
+      on headsets, smart glasses, and AI agents. What is Meta trying to get that it lacks today?
     options:
       - key: A
         text: Control of a platform others build on
@@ -588,31 +596,36 @@ questions:
     answer: A
     feedback:
       correct: >-
-        The instructor said Zuckerberg realized he wasn't in control because Facebook didn't own a
-        platform, and that this explains the AI push and Reality Labs. Muse might become that
-        platform. Yegge's rant makes the same point: Facebook started as a product, and it is very
-        hard to bolt a platform on later.
+        Meta's apps run on phones whose rules Apple and Google set, so Meta doesn't control its own
+        terms. Headsets, glasses, and AI agents are attempts to own the next platform, so that other
+        companies build on Meta instead of Meta building on Apple.
       B: >-
         Yegge says Facebook started off as a product and rode that success pretty far. Broad
         consumer appeal is what Meta already has.
       C: >-
-        Data flywheels came up in class about OpenAI's free Dot agent. Meta's scale of usage isn't
-        what the instructor said it was missing.
+        In a data flywheel, heavy use produces data that improves the product, which brings more
+        use. Meta's apps already have heavy daily use, so this isn't what it lacks.
       D: >-
-        Dogfooding is Yegge's Golden Rule for building platforms well. The class story about
-        Zuckerberg was about not owning a platform at all.
+        Dogfooding, using your own services internally, is Yegge's Golden Rule for building
+        platforms well. Meta's problem comes before that: its apps run on a platform someone else
+        owns.
     selfExplainPrompt: >-
-      By the Bill Gates Line, what would have to be true of the businesses built on Muse for it to
-      count as a platform rather than a product with add-ons?
+      By the Bill Gates Line, what would have to be true of the businesses built on Meta's glasses
+      or AI agents before those count as a platform rather than a product with add-ons?
     source:
-      doc: GMT20260929-220432_Recording.transcript.vtt
+      doc: Thompson - The Bill Gates Line (2018, Stratechery).md
       loc: >-
-        class discussion 2026-09-29, Facebook and platforms (Yegge rant discussion); News - Class
-        news-of-the-week discussion (2026-09-29), Meta Connect
+        The Bill Gates Line (Apple's control of App Store economics); class discussion 2026-09-29,
+        Facebook and platforms
+      label: Thompson, "The Bill Gates Line" (Stratechery, 2018); Yegge, "Google Platforms Rant"
   - id: w05-q15
     week: 5
     type: scenario-mcq
-    status: edited
+    status: rejected
+    note: >-
+      Retired for Spring 2027: Asks which of two true reasons the instructor called the main one:
+      the fall feedback itself says he agreed that another option was "definitely part of it". It is
+      also about one product launch from September 2026.
     promptVersion: gen-v4
     stem: >-
       In the September 29 news discussion, the class covered OpenAI launching Dot, a personal agent
@@ -649,3 +662,4 @@ questions:
     source:
       doc: News - Class news-of-the-week discussion (2026-09-29, transcript notes).md
       loc: 'OpenAI Dev Day: the ''Dot'' personal agent vs. cut usage limits; class discussion 2026-09-29'
+      label: Class discussion

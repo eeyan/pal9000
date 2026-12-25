@@ -58,7 +58,7 @@ export function arrange(q, s, again = false) {
 
 // "Scenario. More scenario. The question?" → { scenario, ask }
 export function splitStem(stem) {
-  const m = /^(.*[.!?:]["”’)]*)\s+(\S[^.!?]*(?:\.\S[^.!?]*)*\?["”’)]*)$/.exec(stem);
+  const m = /^(.*[.!?:]["'”’)]*)\s+(\S[^.!?]*(?:\.\S[^.!?]*)*\?["'”’)]*)$/.exec(stem);
   return m ? { scenario: m[1], ask: m[2] } : { scenario: '', ask: stem };
 }
 

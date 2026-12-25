@@ -98,6 +98,7 @@ describe('the text of a question', () => {
     expect(splitStem('A firm buys a tool. It fails. Why does it fail?')).toEqual({ scenario: 'A firm buys a tool. It fails.', ask: 'Why does it fail?' });
     expect(splitStem('Costs fell 3.5% in the U.S. market. What explains that?')).toEqual({ scenario: 'Costs fell 3.5% in the U.S. market.', ask: 'What explains that?' });
     expect(splitStem('Which of these is a platform?')).toEqual({ scenario: '', ask: 'Which of these is a platform?' });
+    expect(splitStem("Carr says 'IT doesn't matter.' What does he mean by 'IT'?")).toEqual({ scenario: "Carr says 'IT doesn't matter.'", ask: "What does he mean by 'IT'?" });
   });
 
   it('never loses a word of any question in the bank', () => {
