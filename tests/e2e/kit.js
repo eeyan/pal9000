@@ -26,10 +26,14 @@ export function build({ drafts = true } = {}) {
 export const PHONE = { ...devices['iPhone 13'], viewport: { width: 390, height: 664 } };
 export const LAPTOP = { viewport: { width: 1280, height: 800 } };
 
-// Give the tests of this semester dates, in what the browser is sent.
+// Give the tests of this semester dates, in what the browser is sent. All other dates
+// are taken out, so that a scenario runs the same whatever term.js says by now.
 //   serve(dir, { rewrite: withDates({ 1: '2027-03-09', 2: '2027-05-25' }) })
 export const withDates = (dates) => (path, body) => (!path.endsWith('/js/term.js') ? body
-  : body.toString().replace(/\{ set: (\d+),(.*?)testDate: null/g, (all, set, rest) => (dates[set] ? `{ set: ${set},${rest}testDate: '${dates[set]}'` : all)));
+  : body.toString()
+    .replace(/\{ set: (\d+),(.*?)testDate: (?:null|'[^']*')(.*?)due: (?:null|'[^']*')/g, (all, set, before, after) => (
+      `{ set: ${set},${before}testDate: ${dates[set] ? `'${dates[set]}'` : null}${after}due: null`))
+    .replace(/export const OPENS = \{[^}]*\}/, 'export const OPENS = {}'));
 
 // The page has drawn what it knows about the student.
 export const drawn = (page) => page.waitForFunction(() => document.documentElement.dataset.ready === '');
@@ -72,8 +76,10 @@ export const progress = (page) => page.evaluate(() => {
   return key ? JSON.parse(localStorage.getItem(key)).doc : null;
 });
 
-// Safari's clean-up: everything a script has stored is gone, cookies stay.
+// Safari's clean-up: everything a script has stored is gone, cookies stay. (The page
+// may not store anything after that: it would write its copy back as it is left.)
 export const wipe = (page) => page.evaluate(async () => {
+  Storage.prototype.setItem = () => {};
   localStorage.clear();
   sessionStorage.clear();
   for (const name of await caches.keys()) await caches.delete(name);

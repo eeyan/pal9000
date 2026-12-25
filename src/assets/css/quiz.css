@@ -24,8 +24,9 @@
 .finish .sheet { flex-wrap: wrap; gap: var(--s2); margin: var(--s4) 0; }
 .finish .dot {
   display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
-  font-size: var(--ui); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); text-decoration: none;
+  position: relative; font-size: var(--ui); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); text-decoration: none;
 }
+.finish .dot::after { content: ''; position: absolute; inset: calc(-1 * var(--s1) - 3px); } /* easier to hit than it is large */
 .finish .dot.right { color: var(--page); }
 .finish .dot.wrong { color: var(--wrong); }
 .finish .dot:hover { text-decoration: underline; }

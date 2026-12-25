@@ -24,7 +24,7 @@ const ids = (week) => Array.from({ length: 10 }, (_, i) => `w${String(week).padS
 const site = (...weeks) => weeks.map((week) => ({ week, title: `Week ${week}`, ids: ids(week) }));
 const all = site(...SETS.flatMap((s) => s.weeks));
 const doc = () => emptyDoc('SP2027');
-const finish = (d, week, score = 9, when = FEB) => addAttempt(d, week, { at: when, score, total: 10 }, when);
+const finish = (d, week, score = 9, when = FEB) => addAttempt(d, week, { at: when, score, total: 10 });
 const finishAll = (d, set) => set.weeks.reduce((x, week) => finish(x, week), d);
 
 describe('a week', () => {
@@ -66,7 +66,7 @@ describe('a week', () => {
     let d = startSitting(doc(), key, { ids: w.ids }, FEB);
     w.ids.forEach((id, i) => { d = pickInSitting(d, key, id, 'A', FEB + 1 + i); });
     expect(weekStatus(d, w, FEB)).toMatchObject({ state: 'started', answered: 10, total: 10 });
-    d = fileSitting(addAttempt(d, w.week, { at: FEB + 20, score: 9, total: 10 }, FEB + 20), key);
+    d = fileSitting(addAttempt(d, w.week, { at: FEB + 20, score: 9, total: 10 }), key, FEB + 20);
     expect(weekStatus(d, w, FEB).state).toBe('complete');
   });
 
@@ -81,12 +81,20 @@ describe('a test', () => {
     expect(setStatus(d, first, at('2027-03-10T00:00')).over).toBe(true);
   });
 
-  it('notices when the record has improved since it was submitted, and only then', () => {
-    let d = finishAll(doc(), first);
-    d = setHanded(d, first.set, markOf(d, first), FEB);
-    expect(setStatus(d, first, FEB).submitted).toBe('yes');
-    expect(setStatus(finish(d, first.weeks[0], 5, FEB + 1), first, FEB).submitted).toBe('yes');
-    expect(setStatus(finish(d, first.weeks[0], 10, FEB + 1), first, FEB).submitted).toBe('changed');
+  it('notices when another week is complete since the record was submitted, and nothing less', () => {
+    const [one, two] = first.weeks;
+    const before = finish(finish(doc(), one), two, 3);
+    const d = setHanded(before, first.set, markOf(before, first), FEB);
+    const submitted = (x) => setStatus(x, first, FEB).submitted;
+    expect(submitted(d)).toBe('yes');
+    expect(submitted(finish(d, one, 10, FEB + 1))).toBe('yes'); // was complete already
+    expect(submitted(finish(d, two, 5, FEB + 1))).toBe('yes'); // still isn't
+    expect(submitted(finish(d, two, 9, FEB + 1))).toBe('changed');
+  });
+
+  it('can be submitted with no complete week in the record', () => {
+    const d = finish(doc(), first.weeks[0], 3);
+    expect(setStatus(setHanded(d, first.set, markOf(d, first), FEB), first, FEB).submitted).toBe('yes');
   });
 
   it('opens its practice test two weeks before, or without a date once all its weeks are open', () => {

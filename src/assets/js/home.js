@@ -2,7 +2,7 @@
 // lists the weeks; this fills in the student's part.
 
 import weeks from './bank/index.js';
-import { ready, started, store } from './app.js';
+import { notice, onlyHere, ready, started, store, sync } from './app.js';
 import { isEmpty } from './doc.js';
 import { $, $$, fill, h } from './dom.js';
 import { installHint } from './install.js';
@@ -20,13 +20,16 @@ function drawNext() {
   const reviews = step.due > 0 && step.kind !== 'review'
     && h('p', { class: 'next-review' }, h('a', { href: '/review/' }, `Review ${count(step.due, 'question')} due today`));
   const parts = {
-    submit: () => [`Submit for ${step.set.test}`, `Your completion record is ready. Hand it in on ${TERM.lms}.`, button(`/progress/#${testKey(step.set)}`, 'Open your record')],
-    resume: () => [`Next: finish week ${step.week}`, [titleOf(step.week), h('br'), step.left ? `${count(step.left, 'question')} to go.` : 'Every question is answered. Open it to see your result.'],
+    submit: () => [`Submit for ${step.set.test}`, `Your completion record is ready. Submit it on ${TERM.lms}.`, button(`/progress/#${testKey(step.set)}`, 'Open your record')],
+    resume: () => [`Next: finish week ${step.week}`,
+      [titleOf(step.week), h('br'), !step.left ? 'Every question is answered. Open it to see your result.'
+        : step.best ? `${count(step.left, 'question')} to go in your new try. Your best score, ${step.best.score} of ${step.best.total}, is kept.`
+          : `${count(step.left, 'question')} to go.`],
       button(`/week-${step.week}/`, `Continue week ${step.week}`)],
     start: () => [`Next: week ${step.week}`, titleOf(step.week), button(`/week-${step.week}/`, `Start week ${step.week}`)],
     again: () => [`Next: week ${step.week} again`, [titleOf(step.week), h('br'), 'It is not complete yet. Your best score is kept.'], button(`/week-${step.week}/`, `Open week ${step.week}`)],
     practice: () => [`Next: practice for ${step.set.test}`, `All ${count(step.set.weeks.length, 'week')} done. A practice test shows what to go over again.`, button(`/practice-test/#${testKey(step.set)}`, `Practice test for ${set}`)],
-    review: () => ['Next: review', `${count(step.due, 'question')} due today.`, button('/review/', 'Start review')],
+    review: () => ['Next: review', `${count(step.due, 'question')} due today.`, button('/review/', 'Open review')],
     clear: () => ['Nothing due', step.next ? `You are up to date. Your next review is ${onDay(step.next, now)}.` : 'You are up to date.', null],
   };
   const [title, text, action] = parts[step.kind]();
@@ -41,7 +44,7 @@ function drawNext() {
 const WEEK = {
   soon: ({ opens }, now) => [opens ? `Opens ${date(opens, now)}` : 'Not open yet', 'soon'],
   new: ({ total }) => [count(total, 'question'), 'new'],
-  started: ({ answered, total }) => [`${answered} of ${total} answered`, 'started'],
+  started: ({ answered, total, best }) => [`${best ? `${best.score} of ${best.total}. New try: ` : ''}${answered} of ${total} answered`, 'started'],
   below: ({ best }) => [`${best.score} of ${best.total}, take it again`, 'below'],
   complete: ({ best }) => [`Done, ${best.score} of ${best.total}`, 'complete'],
 };
@@ -75,10 +78,17 @@ function drawSets() {
   }
 }
 
+// (Not before a week is finished: until then there is little to lose.)
+function drawKey() {
+  notice('key', onlyHere() && store.kept && Object.keys(store.doc.done).length > 0
+    && ['Your progress is saved online, but only this browser can open it. ', h('a', { href: '/settings/#key' }, 'Save your recovery key')]);
+}
+
 function draw() {
   drawNext();
   drawWeeks();
   drawSets();
+  drawKey();
   $('#connect-hint').hidden = !isEmpty(store.doc);
 }
 
@@ -88,6 +98,7 @@ if (!isEmpty(store.doc)) draw();
 await ready;
 draw();
 store.subscribe(draw);
+sync.subscribe(drawKey);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
 installHint($('#install'));
 started();

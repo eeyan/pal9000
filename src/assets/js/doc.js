@@ -4,9 +4,14 @@
 // Every device keeps a full copy and works offline; the server keeps another.
 // Copies meet in merge(), which is commutative, associative and idempotent, so
 // it doesn't matter who syncs first, twice, or after a week in a tunnel: every
-// copy ends up the same, and nothing a student finished is ever dropped. The
-// only things that remove data are an explicit clear (doc.cleared) and erasing
-// the server's copy. tests/unit/doc.test.js holds these as properties.
+// copy ends up the same, with everything that was in any of them.
+//
+// Nothing in here removes anything. A star taken off, a note deleted, the review
+// list cleared: each is an entry like any other, about the questions it was done to,
+// and never "forget what is older than this". Otherwise a slip on one device, or a
+// clock set wrong, would take away what another device has and nobody saw. The one
+// way to delete is to delete the whole record (sync.js, erase).
+// tests/unit/doc.test.js holds these as properties.
 //
 // It says nothing about who the student is. The name on a completion record is
 // kept separately, on the device only (store.js), and never sent.
@@ -14,8 +19,10 @@
 // Shared by the browser, the API (server/) and the tests: pure functions, no
 // DOM, no storage, no Node.
 
+// Goes up with any change to what a document looks like. A page that is still open from
+// before finds the number too high, and leaves the document alone (store.js).
 export const DOC_VERSION = 3;
-export const NOTE_MAX = 600;
+export const NOTE_MAX = 2000; // what can be typed. Two notes that were added up may be longer
 // The spaced review ladder: a missed question comes due after 1 day, then 3,
 // then 7. Clear the last rung and it's finished with.
 export const INTERVALS_DAYS = [1, 3, 7];
@@ -29,64 +36,57 @@ const WRONG_KEPT = 2;
 
 const QID_RE = /^w\d{2}-q\d{2,3}$/;
 const TERM_RE = /^[A-Z]{2}\d{4}$/;
-const OPEN_KEY_RE = /^[a-z0-9-]{1,40}$/;
+const PAGE_RE = /^(week-[1-9]\d?|test-\d|review|practice)$/;
 const TIME_KEY_RE = /^\d{1,16}$/;
 const WEEK_RE = /^[1-9]\d?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PICK_RE = /^[A-D]$/;
+const KEY_RE = /^[0-9a-f]{12}$/;
 // Bounds on abuse, far past anything a student produces.
 const MAX_ENTRIES = 2000;
+const MAX_TEXT = 20_000;
 
 export function emptyDoc(term) {
   return {
     v: DOC_VERSION,
     term,
-    done: {}, //       week → [{ at, score, total, t }], every finished attempt
-    tests: {}, //      finish time → { score, total, label, t }, practice tests
-    review: {}, //     question id → { idx, due, t }
+    done: {}, //       week → [{ at, score, total }], every finished attempt
+    tests: {}, //      finish time → { score, total, label }, practice tests
+    review: {}, //     question id → { idx, due, t, off }; `off` if the student has cleared it from the list
     seen: {}, //       question id → { last, lastOk, wrong: [{ t, pick }] }, the latest two wrong answers
-    days: {}, //       local date → { n, all, t }: due questions answered that day, and whether that was all of them
+    days: {}, //       local date → { n, all }: due questions answered that day, and whether that was all of them
     stars: {}, //      question id → { on, t }
-    notes: {}, //      question id → { text, t }
+    notes: {}, //      question id → { gone, texts }: see noteOf()
     handed: {}, //     set → { mark, t }: what the record looked like when the student marked it handed in
-    open: {}, //       page key → { over, gone, starts }: the sittings of a page (see "a sitting in progress")
-    cleared: { review: 0, all: 0 },
+    open: {}, //       page → { gone, starts }: its sittings (see "a sitting in progress")
+    keys: {}, //       recovery key → { kept: true }: those the student has put somewhere (keepKey)
   };
 }
 
 export function isEmpty(doc) {
-  return ['done', 'tests', 'review', 'seen', 'days', 'stars', 'notes', 'handed'].every((k) => Object.keys(doc[k]).length === 0)
+  return ['done', 'tests', 'review', 'seen', 'days', 'stars', 'notes', 'handed', 'keys'].every((k) => Object.keys(doc[k]).length === 0)
     && !Object.values(doc.open).some((o) => Object.keys(o.starts).length > 0);
 }
 
 // ---------- merge ----------
 
-// Last write wins. A tie (two devices, same millisecond) is settled by
+// Last write wins, by `t`. A tie (two devices, same millisecond) is settled by
 // content, so both sides settle it the same way.
 function later(a, b) {
-  if (!a || !b) return a ?? b;
   if (a.t !== b.t) return a.t > b.t ? a : b;
   return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
 }
 
-function mergeMap(a, b, pick, keep) {
-  const out = {};
-  for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) {
-    const v = pick(a[key], b[key]);
-    if (keep(v)) out[key] = v;
-  }
-  return out;
+// Every key of both, in one order; `both` makes one entry out of two.
+function mergeMap(a, b, both) {
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+  return Object.fromEntries(keys.map((key) => [key, a[key] && b[key] ? both(a[key], b[key]) : a[key] ?? b[key]]));
 }
 
 // Attempts only ever accumulate; which one counts is decided when reading.
-const attemptKey = (r) => `${r.at}|${r.score}|${r.total}`;
-function mergeAttempts(a = [], b = []) {
-  const byKey = new Map();
-  for (const r of [...a, ...b]) {
-    const was = byKey.get(attemptKey(r));
-    if (!was || r.t > was.t) byKey.set(attemptKey(r), r);
-  }
-  return [...byKey.values()].sort((x, y) => x.at - y.at || (attemptKey(x) < attemptKey(y) ? -1 : 1));
+function mergeAttempts(a, b) {
+  const key = (r) => `${r.at}|${r.score}|${r.total}`;
+  return [...new Map([...a, ...b].map((r) => [key(r), r])).values()].sort((x, y) => x.at - y.at || (key(x) < key(y) ? -1 : 1));
 }
 
 function mergeWrong(a, b) {
@@ -95,69 +95,55 @@ function mergeWrong(a, b) {
 }
 
 function mergeSeen(a, b) {
-  if (!a || !b) return a ?? b;
   const lastA = a.last > b.last || (a.last === b.last && !a.lastOk);
   return { last: lastA ? a.last : b.last, lastOk: lastA ? a.lastOk : b.lastOk, wrong: mergeWrong(a.wrong, b.wrong) };
 }
 
-// The sittings of a page. Two tabs, or two devices, in the same one add up to
-// whatever has been answered in either. Different ones are all kept, and read
-// together (sitting() below). Dropped is only what the student has put behind
-// them: everything up to `over`, and the ones in `gone`.
-const NO_SITTINGS = { over: 0, gone: [], starts: {} };
-function mergeOpen(a = NO_SITTINGS, b = NO_SITTINGS, clearedAll = 0) {
-  const over = Math.max(a.over, b.over);
-  const live = (at) => Number(at) > Math.max(over, clearedAll);
-  const gone = [...new Set([...a.gone, ...b.gone])].filter(live).sort((x, y) => x - y);
-  const starts = Object.entries(mergeMap(a.starts, b.starts, mergeStart, Boolean));
-  return { over: over > clearedAll ? over : 0, gone, starts: Object.fromEntries(starts.filter(([at]) => live(at) && !gone.includes(Number(at)))) };
+// Two things are begun, and later give way to others: the sittings of a page, and the
+// texts of a note. Each is known by the moment it was begun. All are kept, and read
+// together, except those the student has put behind them, which are listed in `gone`.
+const GONE_KEPT = 500; // more than anyone takes a week again
+const NO_SITTINGS = { gone: [], starts: {} };
+function mergeOpen(a, b) {
+  const gone = [...new Set([...a.gone, ...b.gone])].sort((x, y) => x - y).slice(-GONE_KEPT);
+  const left = Object.entries(mergeMap(a.starts, b.starts, mergeStart)).filter(([at]) => !gone.includes(Number(at)));
+  return { gone, starts: Object.fromEntries(left) };
+}
+// A text is put behind in the state it was seen in, and `gone` has the time of that. If
+// more has been written in it elsewhere since, it stays.
+const NO_NOTE = { gone: {}, texts: {} };
+function mergeNote(a, b) {
+  const gone = Object.fromEntries(Object.entries(mergeMap(a.gone, b.gone, Math.max)).sort(([x], [y]) => x - y).slice(-GONE_KEPT));
+  const left = Object.entries(mergeMap(a.texts, b.texts, later)).filter(([at, x]) => !(x.t <= gone[at]));
+  return { gone, texts: Object.fromEntries(left) };
 }
 
+// Two tabs, or two devices, in the same sitting add up to whatever has been answered in
+// either.
 function mergeStart(a, b) {
-  if (!a || !b) return a ?? b;
-  const setup = (x) => JSON.stringify([x.ids, x.label, x.atEnd, x.mix]);
-  const { ids, label, atEnd, mix } = setup(a) >= setup(b) ? a : b;
-  const either = (x, y) => mergeMap(x, y, (p, q) => (p && q ? (p < q ? p : q) : p ?? q), Boolean);
+  // (Two begun in the same millisecond with other questions are not the same one.)
+  const setup = (x) => JSON.stringify([x.ids, x.atEnd, x.mix]);
+  if (setup(a) !== setup(b)) return setup(a) > setup(b) ? a : b;
+  const either = (x, y) => mergeMap(x, y, (p, q) => (p < q ? p : q));
   const on = a.t === b.t ? [a.on, b.on].sort((x, y) => (String(x) < String(y) ? 1 : -1))[0] : (a.t > b.t ? a : b).on;
-  return {
-    t: Math.max(a.t, b.t), ids, picks: either(a.picks, b.picks), again: either(a.again, b.again), on, label, atEnd, mix, filed: Math.max(a.filed, b.filed),
-  };
-}
-
-// What `doc` has and `base` doesn't, as a document of its own: merged with base, or
-// with anything that has grown from it, it makes the same as `doc` would.
-export function since(doc, base) {
-  const news = (map, old) => Object.fromEntries(Object.entries(map).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(old[k])));
-  return Object.fromEntries(Object.entries(doc).map(([part, x]) => [part, ['v', 'term', 'cleared'].includes(part) ? x : news(x, base[part])]));
+  return { ...a, t: Math.max(a.t, b.t), picks: either(a.picks, b.picks), again: either(a.again, b.again), on, filed: Math.max(a.filed, b.filed) };
 }
 
 export function merge(a, b) {
   if (a.term !== b.term) throw new Error(`cannot merge ${a.term} with ${b.term}`);
-  const cleared = {
-    review: Math.max(a.cleared.review, b.cleared.review),
-    all: Math.max(a.cleared.all, b.cleared.all),
-  };
-  const live = (x) => x.t > cleared.all;
-  const done = {};
-  for (const week of [...new Set([...Object.keys(a.done), ...Object.keys(b.done)])].sort((x, y) => x - y)) {
-    const list = mergeAttempts(a.done[week], b.done[week]).filter(live);
-    if (list.length) done[week] = list;
-  }
-  const seen = mergeMap(a.seen, b.seen, (x, y) => ({ ...mergeSeen(x, y) }), (x) => x.last > cleared.all);
-  for (const x of Object.values(seen)) if (x.wrong.some((w) => !live(w))) x.wrong = x.wrong.filter(live);
   return {
     v: DOC_VERSION,
     term: a.term,
-    done,
-    tests: mergeMap(a.tests, b.tests, later, live),
-    review: mergeMap(a.review, b.review, later, (x) => live(x) && x.t > cleared.review),
-    seen,
-    days: mergeMap(a.days, b.days, later, live),
-    stars: mergeMap(a.stars, b.stars, later, live),
-    notes: mergeMap(a.notes, b.notes, later, live),
-    handed: mergeMap(a.handed, b.handed, later, live),
-    open: mergeMap(a.open, b.open, (x, y) => mergeOpen(x, y, cleared.all), (x) => x.over > 0 || x.gone.length > 0 || Object.keys(x.starts).length > 0),
-    cleared,
+    done: mergeMap(a.done, b.done, mergeAttempts),
+    tests: mergeMap(a.tests, b.tests, later),
+    review: mergeMap(a.review, b.review, later),
+    seen: mergeMap(a.seen, b.seen, mergeSeen),
+    days: mergeMap(a.days, b.days, (x, y) => ({ n: Math.max(x.n, y.n), all: x.all || y.all })),
+    stars: mergeMap(a.stars, b.stars, later),
+    notes: mergeMap(a.notes, b.notes, mergeNote),
+    handed: mergeMap(a.handed, b.handed, later),
+    open: mergeMap(a.open, b.open, mergeOpen),
+    keys: mergeMap(a.keys, b.keys, (x) => x),
   };
 }
 
@@ -167,22 +153,27 @@ export function same(a, b) {
   return a.term === b.term && JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 }
 
+// Does `a` have everything that is in `b`?
+export const contains = (a, b) => same(merge(a, b), a);
+
+// What `doc` has and `base` doesn't, as a document of its own: merged with base, or
+// with anything that has grown from it, it makes the same as `doc` would.
+export function since(doc, base) {
+  const news = (map, old) => Object.fromEntries(Object.entries(map).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(old[k])));
+  return Object.fromEntries(Object.entries(doc).map(([part, x]) => [part, ['v', 'term'].includes(part) ? x : news(x, base[part])]));
+}
+
 // ---------- changes ----------
-// Each returns a new document. `now` is the caller's clock; stamp() keeps a
-// change from being ignored because this device's clock runs behind the one
-// that wrote the previous value, or behind a clear made on a fast clock.
+// Each returns a new document. `now` is the caller's clock. A change must win over
+// what it changes, also if this device's clock runs behind the one that wrote that.
+const stamp = (now, prev) => (prev ? Math.max(now, prev.t + 1) : now);
 
-function stamp(doc, now, prev) {
-  return Math.max(now, doc.cleared.all + 1, doc.cleared.review + 1, prev ? prev.t + 1 : 0);
+export function addAttempt(doc, week, { at, score, total }) {
+  return { ...doc, done: { ...doc.done, [week]: mergeAttempts(doc.done[week] ?? [], [{ at, score, total }]) } };
 }
 
-export function addAttempt(doc, week, { at, score, total }, now) {
-  return { ...doc, done: { ...doc.done, [week]: mergeAttempts(doc.done[week], [{ at, score, total, t: stamp(doc, now) }]) } };
-}
-
-export function addTest(doc, rec, now) {
-  const entry = { score: rec.score, total: rec.total, label: String(rec.label ?? '').slice(0, 80), t: stamp(doc, now) };
-  return { ...doc, tests: { ...doc.tests, [String(rec.at)]: entry } };
+export function addTest(doc, { at, score, total, label = '' }) {
+  return { ...doc, tests: { ...doc.tests, [at]: { score, total, label: String(label).slice(0, 80) } } };
 }
 
 // ---------- the review schedule ----------
@@ -227,47 +218,81 @@ export function dueAt(idx, now, test = null) {
 //   'retry'    the second try within one sitting. Never moves an item up.
 export function recordAnswer(doc, id, { correct, pick = null, mode, test = null }, now) {
   const prev = doc.review[id];
-  const t = stamp(doc, now, prev);
-  const rung = (idx) => ({ idx, due: dueAt(idx, now, test), t });
-  const queued = prev && prev.idx < GRADUATED;
-  const wasDue = Boolean(queued && isDue(prev, now));
+  const rung = (idx) => ({ idx, due: dueAt(idx, now, test), t: stamp(now, prev) });
+  const queued = prev !== undefined && isQueued(prev);
+  const wasDue = queued && isDue(prev, now);
   let next = prev;
   if (!correct) next = rung(0);
-  else if (mode === 'week' && !prev) next = rung(INTERVALS_DAYS.length - 1);
+  else if (mode === 'week' && (!prev || prev.off)) next = rung(INTERVALS_DAYS.length - 1);
   else if (queued && (mode === 'review' || (mode === 'practice' && wasDue))) next = rung(prev.idx + 1);
 
   const was = doc.seen[id];
-  const last = Math.max(now, doc.cleared.all + 1, was ? was.last + 1 : 0);
+  const last = was ? Math.max(now, was.last + 1) : now;
   const wrong = was?.wrong ?? [];
   const seen = { last, lastOk: correct, wrong: correct ? wrong : mergeWrong(wrong, [{ t: last, pick: PICK_RE.test(pick) ? pick : null }]) };
 
   const out = { ...doc, review: next ? { ...doc.review, [id]: next } : doc.review, seen: { ...doc.seen, [id]: seen } };
   if (!wasDue || mode === 'retry') return out;
   const day = studyDay(now);
-  const today = doc.days[day];
-  const entry = { n: (today?.n ?? 0) + 1, all: dueIds(out, now).length === 0, t: stamp(doc, now, today) };
-  return { ...out, days: { ...doc.days, [day]: entry } };
+  const { n = 0, all = false } = doc.days[day] ?? {};
+  return { ...out, days: { ...doc.days, [day]: { n: n + 1, all: all || dueIds(out, now).length === 0 } } };
 }
 
 // "I guessed": right, but not known. Back to the bottom rung; the score stands.
 export function recordGuess(doc, id, now, test = null) {
-  return { ...doc, review: { ...doc.review, [id]: { idx: 0, due: dueAt(0, now, test), t: stamp(doc, now, doc.review[id]) } } };
+  return { ...doc, review: { ...doc.review, [id]: { idx: 0, due: dueAt(0, now, test), t: stamp(now, doc.review[id]) } } };
+}
+
+// Clear the review list, or bring back what was cleared. Each question keeps its place
+// on the ladder.
+export function clearReview(doc, now) {
+  return { ...doc, review: Object.fromEntries(Object.entries(doc.review).map(([id, x]) => [id, isQueued(x) ? { ...x, t: stamp(now, x), off: true } : x])) };
+}
+export function unclearReview(doc, now) {
+  return { ...doc, review: Object.fromEntries(Object.entries(doc.review).map(([id, x]) => [id, x.off ? { idx: x.idx, due: x.due, t: stamp(now, x) } : x])) };
 }
 
 export function setStar(doc, id, on, now) {
-  return { ...doc, stars: { ...doc.stars, [id]: { on: Boolean(on), t: stamp(doc, now, doc.stars[id]) } } };
-}
-
-export function setNote(doc, id, text, now) {
-  const clean = String(text ?? '').trim().slice(0, NOTE_MAX);
-  if (clean === (doc.notes[id]?.text ?? '')) return doc;
-  return { ...doc, notes: { ...doc.notes, [id]: { text: clean, t: stamp(doc, now, doc.notes[id]) } } };
+  return { ...doc, stars: { ...doc.stars, [id]: { on: Boolean(on), t: stamp(now, doc.stars[id]) } } };
 }
 
 // `mark` describes the record as it stood when handed in (null undoes it), so
 // the app can tell when a set has improved since.
 export function setHanded(doc, set, mark, now) {
-  return { ...doc, handed: { ...doc.handed, [set]: { mark: mark ? String(mark).slice(0, 400) : null, t: stamp(doc, now, doc.handed[set]) } } };
+  return { ...doc, handed: { ...doc.handed, [set]: { mark: mark ? String(mark).slice(0, 400) : null, t: stamp(now, doc.handed[set]) } } };
+}
+
+// The student has put their recovery key somewhere outside of this browser. `key` is only
+// what the server calls it (api.js). Another key, made since on any device, has another
+// name, and so counts as not kept yet.
+export const keepKey = (doc, key) => ({ ...doc, keys: { ...doc.keys, [key]: { kept: true } } });
+
+// ---------- notes ----------
+// What a student has written about a question. That is one text, as a rule. But a note
+// can be written on two devices before they hear of each other, or in a page that was
+// left open. Then neither takes the place of the other: both are there, one below the
+// other, until the student changes what they see.
+
+const textsOf = (doc, id) => Object.entries(doc.notes[id]?.texts ?? {}).map(([at, x]) => ({ at: Number(at), ...x })).sort((a, b) => a.at - b.at);
+const together = (texts) => [...new Set(texts.map((x) => x.text).filter(Boolean))].join('\n\n');
+
+export const noteOf = (doc, id) => together(textsOf(doc, id));
+export const noteIds = (doc) => Object.keys(doc.notes).filter((id) => noteOf(doc, id));
+// Which texts that is made of, and in what state each is: { when it was begun: its time }.
+export const noteParts = (doc, id) => Object.fromEntries(textsOf(doc, id).map((x) => [x.at, x.t]));
+
+// `over` are the texts that this one takes the place of: those the student had before
+// their eyes, as they were then (noteParts). `at` is the one they are still writing, if
+// it's not the first time that it is stored.
+export function setNote(doc, id, text, now, { at = null, over = noteParts(doc, id) } = {}) {
+  const note = doc.notes[id] ?? NO_NOTE;
+  const clean = String(text ?? '').trim().slice(0, MAX_TEXT);
+  const old = note.texts[at];
+  if (clean === (old ? old.text : together(textsOf(doc, id).filter((x) => x.t <= over[x.at])))) return doc;
+  let begun = old ? at : now;
+  while (!old && (note.gone[begun] || note.texts[begun])) begun += 1;
+  const next = mergeNote(note, { gone: old ? {} : over, texts: { [begun]: { text: clean, t: stamp(now, old) } } });
+  return { ...doc, notes: { ...doc.notes, [id]: next } };
 }
 
 // ---------- a sitting in progress ----------
@@ -285,41 +310,51 @@ export function setHanded(doc, set, mark, now) {
 // couldn't be reached. Answers given in any of them count.
 
 const startsOf = (doc, key) => Object.entries(doc.open[key]?.starts ?? {}).map(([at, s]) => ({ at: Number(at), ...s })).sort((a, b) => a.at - b.at);
+const sameQuestions = (a, b) => a.ids.length === b.ids.length && a.ids.every((id) => b.ids.includes(id));
 
 // The sitting a student is in on this page, or else the last one they finished:
-// → { at, t, ids, picks, again, on, label, atEnd, mix, filed } or null
+// → { at, t, ids, picks, again, on, atEnd, mix, filed } or null
 //
-// Those without a result are read as one. With the same questions, that adds up
-// their answers. With other questions, as in two practice tests, the one that is
-// further along comes first, and the other after it. `mine` is the one on
-// screen: once finished, that one stays, whatever else turns up.
+// `mine` is the one on screen: it stays, whatever else turns up. Without that, it is
+// the one used last. Those with the same questions and no result yet are read as one,
+// which adds up their answers. One with other questions comes after it; what was
+// answered there counts here too, except in a test, which has a score of its own.
 export function sitting(doc, key, mine = null) {
   const all = startsOf(doc, key);
+  const own = all.find((s) => s.at === mine);
   const going = all.filter((s) => !s.filed);
-  const shown = all.find((s) => s.filed && s.at === mine);
-  if (shown || !going.length) return shown ?? all.at(-1) ?? null;
-  const find = (what, id) => going.find((s) => s[what][id])?.[what][id];
-  const answered = (s) => s.ids.filter((id) => find('picks', id)).length;
-  const base = going.reduce((a, b) => (answered(b) > answered(a) ? b : a));
-  const latest = going.reduce((a, b) => (b.t > a.t ? b : a));
-  const both = (what) => Object.fromEntries([...base.ids].sort().map((id) => [id, base[what][id] ?? find(what, id)]).filter(([, pick]) => pick));
-  return { ...base, t: latest.t, picks: both('picks'), again: both('again'), on: base.ids.includes(latest.on) ? latest.on : null };
+  if (own?.filed) return own;
+  if (!going.length) return lastFinished(doc, key);
+  const lastUsed = (list) => list.reduce((a, b) => (b.t > a.t ? b : a));
+  const lead = own ?? lastUsed(going);
+  // The first of them, so that devices that know of the same ones write to the same one.
+  const group = going.filter((s) => sameQuestions(s, lead));
+  const [base] = group;
+  const find = (what, id) => base[what][id] ?? (base.atEnd ? group : going).find((s) => s[what][id])?.[what][id];
+  const both = (what) => Object.fromEntries([...base.ids].sort().map((id) => [id, find(what, id)]).filter(([, pick]) => pick));
+  // (An explanation that is open on another device needn't come up here.)
+  return { ...base, t: lastUsed(going).t, picks: both('picks'), again: both('again'), on: lastUsed(group) === base ? base.on : null };
 }
 
-// Put behind everything that is known of on this page. What another device has
-// and this one hasn't heard of yet stays.
-const behind = (doc, key) => Math.max(doc.open[key]?.over ?? 0, ...startsOf(doc, key).map((s) => s.at));
-
-export function startSitting(doc, key, { ids, label = '', atEnd = false, mix = false }, now) {
-  const over = behind(doc, key);
-  const at = Math.max(now, doc.cleared.all + 1, over + 1);
-  const s = { t: at, ids: [...ids], picks: {}, again: {}, on: null, label, atEnd, mix, filed: 0 };
-  return { ...doc, open: { ...doc.open, [key]: { over, gone: [], starts: { [at]: s } } } };
+// The one whose result was put on record last, or null.
+export function lastFinished(doc, key) {
+  return startsOf(doc, key).filter((s) => s.filed).sort((a, b) => a.filed - b.filed).at(-1) ?? null;
 }
 
-// The student has left the results: the page starts afresh next time.
-export function endSitting(doc, key) {
-  return { ...doc, open: { ...doc.open, [key]: { ...NO_SITTINGS, over: behind(doc, key) } } };
+export const newSitting = ({ ids, atEnd = false, mix = false }, at) => (
+  { at, t: at, ids: [...ids], picks: {}, again: {}, on: null, atEnd, mix, filed: 0 });
+
+// Begin a new one. What the student was in here, or has finished here, is behind them
+// then. Two others are not: one with other questions that still waits to be finished,
+// and one that another device has and this one hasn't heard of yet.
+export function startSitting(doc, key, setup, now, mine = null) {
+  const page = doc.open[key] ?? NO_SITTINGS;
+  const last = sitting(doc, key, mine);
+  const gone = [...page.gone, ...startsOf(doc, key).filter((s) => s.filed || sameQuestions(s, last)).map((s) => s.at)];
+  let when = now;
+  while (gone.includes(when) || page.starts[when]) when += 1;
+  const { at, ...s } = newSitting(setup, when);
+  return { ...doc, open: { ...doc.open, [key]: mergeOpen(page, { gone, starts: { [at]: s } }) } };
 }
 
 function withSitting(doc, key, mine, change) {
@@ -339,64 +374,33 @@ export function pickInSitting(doc, key, id, pick, now, mine = null) {
 export function moveOnInSitting(doc, key, now, mine = null) {
   return withSitting(doc, key, mine, (s) => ({ t: Math.max(now, s.t + 1), on: null }));
 }
-// Its result is on record, dated to the last answer. (Two devices that find it
-// complete at different times write the same.) Others that have nothing more to
-// add to it are done with, too.
-export function fileSitting(doc, key, mine = null) {
+// Its result is on record, dated to the last answer. So two devices that find it
+// complete at different times write the same. (`t` can be ahead of the clock, if the
+// clock was wrong when it began.) Others that have nothing more to add to it are done
+// with, too.
+export function fileSitting(doc, key, now, mine = null) {
   const s = sitting(doc, key, mine);
   if (!s || s.filed) return doc;
-  const used = startsOf(doc, key).filter((x) => !x.filed && x.at !== s.at && Object.keys(x.picks).every((id) => s.ids.includes(id)));
-  const filed = withSitting(doc, key, mine, () => ({ filed: s.t }));
+  const used = startsOf(doc, key).filter((x) => !x.filed && x.at !== s.at
+    && (s.atEnd ? sameQuestions(x, s) : Object.keys(x.picks).every((id) => s.ids.includes(id))));
+  const filed = withSitting(doc, key, mine, () => ({ filed: Math.min(s.t, now) }));
   return { ...filed, open: { ...filed.open, [key]: mergeOpen(filed.open[key], { ...NO_SITTINGS, gone: used.map((x) => x.at) }) } };
 }
 
-export function clearReview(doc, now) {
-  const newest = Math.max(0, ...Object.values(doc.review).map((x) => x.t));
-  return normal({ ...doc, cleared: { ...doc.cleared, review: Math.max(now, newest) } });
-}
+// ---------- adding a copy ----------
 
-export function clearAll(doc, now) {
-  const stamped = [doc.done, doc.tests, doc.review, doc.days, doc.stars, doc.notes, doc.handed]
-    .flatMap((x) => Object.values(x).flat()).map((x) => x.t);
-  const answered = Object.values(doc.seen).map((x) => x.last);
-  const started = Object.keys(doc.open).map((key) => behind(doc, key));
-  return normal({ ...doc, cleared: { ...doc.cleared, all: Math.max(now, 0, ...stamped, ...answered, ...started) } });
-}
-
-// Bring in a file or saved log the student chose to restore. It adds and never
-// removes: finished weeks are unioned; everything else only fills gaps. Entries
-// are re-stamped so that restoring after a clear works (the clear is older than
-// the decision to restore).
+// Bring in a file, or an earlier copy, that the student has chosen. That is a merge, and
+// more: what one of the two still has comes back, though the other has it as taken away
+// (a star, a note, the review list).
 export function adopt(doc, incoming, now) {
-  if (doc.term !== incoming.term) throw new Error(`cannot add ${incoming.term} to ${doc.term}`);
-  const t = stamp(doc, now);
-  const after = doc.cleared.all + 1;
-  const fill = (mine, theirs, restamp) => ({ ...Object.fromEntries(Object.entries(theirs).map(([k, v]) => [k, restamp(v)])), ...mine });
-  const fresh = (v) => ({ ...v, t });
-  const done = { ...doc.done };
-  for (const [week, list] of Object.entries(incoming.done)) done[week] = mergeAttempts(doc.done[week], list.map(fresh));
-  // Sittings that were put behind since the copy was made stay behind.
-  const open = { ...doc.open };
-  for (const key of Object.keys(incoming.open)) {
-    const starts = Object.fromEntries(startsOf(incoming, key).map(({ at, ...s }, i) => [Math.max(at, after + i), s]));
-    open[key] = mergeOpen(doc.open[key], { ...NO_SITTINGS, starts });
-  }
-  return normal({
-    ...doc,
-    done,
-    open,
-    tests: fill(doc.tests, incoming.tests, fresh),
-    review: fill(doc.review, incoming.review, fresh),
-    seen: fill(doc.seen, incoming.seen, (v) => ({
-      last: Math.max(v.last, after + v.wrong.length),
-      lastOk: v.lastOk,
-      wrong: v.wrong.map((w, i) => ({ ...w, t: Math.max(w.t, after + v.wrong.length - 1 - i) })),
-    })),
-    days: fill(doc.days, incoming.days, fresh),
-    stars: fill(doc.stars, incoming.stars, fresh),
-    notes: fill(doc.notes, incoming.notes, fresh),
-    handed: fill(doc.handed, incoming.handed, fresh),
-  });
+  const both = merge(doc, incoming);
+  const back = (part, isAway) => Object.fromEntries(Object.entries(both[part]).map(([id, x]) => {
+    const there = isAway(x) && [incoming, doc].map((d) => d[part][id]).find((y) => y && !isAway(y));
+    return [id, there ? { ...there, t: stamp(now, x) } : x];
+  }));
+  const next = { ...both, stars: back('stars', (x) => !x.on), review: back('review', (x) => x.off) };
+  const emptied = Object.keys(both.notes).filter((id) => !noteOf(both, id));
+  return emptied.reduce((d, id) => setNote(d, id, noteOf(incoming, id) || noteOf(doc, id), now), next);
 }
 
 // ---------- reading ----------
@@ -421,13 +425,18 @@ export function progressOf(doc) {
 const TOO_FAR_MS = 9 * DAY_MS;
 const isDue = (x, now) => x.due <= now || x.due > now + TOO_FAR_MS;
 
+// Is there another review to come?
+export const isQueued = (x) => x.idx < GRADUATED && !x.off;
+
 export function queuedIds(doc, validIds) {
   const ok = validIds ? new Set(validIds) : null;
   return Object.entries(doc.review)
-    .filter(([id, x]) => x.idx < GRADUATED && (!ok || ok.has(id)))
+    .filter(([id, x]) => isQueued(x) && (!ok || ok.has(id)))
     .sort(([ia, a], [ib, b]) => a.due - b.due || (ia < ib ? -1 : 1))
     .map(([id]) => id);
 }
+
+export const clearedIds = (doc) => Object.keys(doc.review).filter((id) => doc.review[id].off);
 
 export function dueIds(doc, now, validIds) {
   return queuedIds(doc, validIds).filter((id) => isDue(doc.review[id], now));
@@ -474,7 +483,7 @@ function parseMap(raw, keyRe, parse) {
 
 function parseAttempt(r) {
   if (!isObj(r) || !isTime(r.at) || !isCount(r.score) || !isCount(r.total) || r.total === 0 || r.score > r.total) return null;
-  return { at: r.at, score: r.score, total: r.total, t: isTime(r.t) ? r.t : r.at };
+  return { at: r.at, score: r.score, total: r.total };
 }
 
 function parseStart(s) {
@@ -488,7 +497,6 @@ function parseStart(s) {
     picks: picks(s.picks),
     again: picks(s.again),
     on: ids.includes(s.on) ? s.on : null,
-    label: String(s.label ?? '').slice(0, 80),
     atEnd: s.atEnd === true,
     mix: s.mix === true,
     filed: isTime(s.filed) ? s.filed : 0,
@@ -500,36 +508,38 @@ export function parseDoc(raw, expectedTerm) {
   if (typeof raw.term !== 'string' || !TERM_RE.test(raw.term)) throw new Error('progress document has no term');
   if (expectedTerm && raw.term !== expectedTerm) throw new Error(`progress document is for ${raw.term}`);
   const stamped = (parse) => (x) => (isTime(x.t) ? parse(x) : null);
+  const times = (list) => (Array.isArray(list) ? list : []).filter(isTime).slice(0, MAX_ENTRIES);
+  const versions = (x) => Object.fromEntries(Object.entries(isObj(x) ? x : {}).filter(([at, t]) => TIME_KEY_RE.test(at) && isTime(t) && t > 0).slice(0, MAX_ENTRIES));
 
   const done = {};
   for (const [week, list] of Object.entries(isObj(raw.done) ? raw.done : {})) {
     if (!WEEK_RE.test(week) || !Array.isArray(list)) continue;
-    const attempts = mergeAttempts(list.slice(0, MAX_ENTRIES).map(parseAttempt).filter(Boolean));
+    const attempts = mergeAttempts(list.slice(0, MAX_ENTRIES).map(parseAttempt).filter(Boolean), []);
     if (attempts.length) done[week] = attempts;
   }
   return normal({
     v: DOC_VERSION,
     term: raw.term,
     done,
-    tests: parseMap(raw.tests, TIME_KEY_RE, stamped((x) => (isCount(x.score) && isCount(x.total) && x.score <= x.total
-      ? { score: x.score, total: x.total, label: String(x.label ?? '').slice(0, 80), t: x.t } : null))),
+    tests: parseMap(raw.tests, TIME_KEY_RE, (x) => (isCount(x.score) && isCount(x.total) && x.score <= x.total
+      ? { score: x.score, total: x.total, label: String(x.label ?? '').slice(0, 80) } : null)),
     review: parseMap(raw.review, QID_RE, stamped((x) => (Number.isInteger(x.idx) && x.idx >= 0 && x.idx <= GRADUATED && isTime(x.due)
-      ? { idx: x.idx, due: x.due, t: x.t } : null))),
+      ? { idx: x.idx, due: x.due, t: x.t, ...(x.off === true && { off: true }) } : null))),
     seen: parseMap(raw.seen, QID_RE, (x) => (isTime(x.last) && typeof x.lastOk === 'boolean' ? {
       last: x.last,
       lastOk: x.lastOk,
       wrong: mergeWrong([], (Array.isArray(x.wrong) ? x.wrong : []).filter((w) => isTime(w?.t) && w.t <= x.last)
         .map((w) => ({ t: w.t, pick: PICK_RE.test(w.pick) ? w.pick : null }))),
     } : null)),
-    days: parseMap(raw.days, DATE_RE, stamped((x) => (isCount(x.n) ? { n: x.n, all: x.all === true, t: x.t } : null))),
+    days: parseMap(raw.days, DATE_RE, (x) => (isCount(x.n) ? { n: x.n, all: x.all === true } : null)),
     stars: parseMap(raw.stars, QID_RE, stamped((x) => (typeof x.on === 'boolean' ? { on: x.on, t: x.t } : null))),
-    notes: parseMap(raw.notes, QID_RE, stamped((x) => (typeof x.text === 'string' ? { text: x.text.slice(0, NOTE_MAX), t: x.t } : null))),
+    notes: parseMap(raw.notes, QID_RE, (x) => {
+      const texts = parseMap(x.texts, TIME_KEY_RE, stamped((y) => (typeof y.text === 'string' ? { text: y.text.slice(0, MAX_TEXT), t: y.t } : null)));
+      const gone = versions(x.gone);
+      return Object.keys({ ...texts, ...gone }).length ? mergeNote(NO_NOTE, { gone, texts }) : null;
+    }),
     handed: parseMap(raw.handed, WEEK_RE, stamped((x) => ({ mark: typeof x.mark === 'string' ? x.mark.slice(0, 400) : null, t: x.t }))),
-    open: parseMap(raw.open, OPEN_KEY_RE, (x) => ({
-      over: isTime(x.over) ? x.over : 0,
-      gone: (Array.isArray(x.gone) ? x.gone : []).filter(isTime).slice(0, MAX_ENTRIES),
-      starts: parseMap(x.starts, TIME_KEY_RE, parseStart),
-    })),
-    cleared: { review: isTime(raw.cleared?.review) ? raw.cleared.review : 0, all: isTime(raw.cleared?.all) ? raw.cleared.all : 0 },
+    open: parseMap(raw.open, PAGE_RE, (x) => mergeOpen(NO_SITTINGS, { gone: times(x.gone), starts: parseMap(x.starts, TIME_KEY_RE, parseStart) })),
+    keys: parseMap(raw.keys, KEY_RE, (x) => (x.kept === true ? { kept: true } : null)),
   });
 }

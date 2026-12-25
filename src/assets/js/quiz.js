@@ -7,7 +7,7 @@
 // question.
 
 import { lampText } from './app.js';
-import { fileSitting, moveOnInSitting, pickInSitting, recordAnswer, recordGuess, sitting, startSitting } from './doc.js';
+import { fileSitting, moveOnInSitting, newSitting, pickInSitting, recordAnswer, recordGuess, sitting, startSitting } from './doc.js';
 import { $, fill, goTo, h, say } from './dom.js';
 import { answersOf, explanation, mark, reflection, sourceOf, starButton, stemOf } from './question.js';
 import { reportProblem } from './report.js';
@@ -30,21 +30,19 @@ const DOUBLE_TAP_MS = 400;
 //   note,       () → something to say above the first question, or nothing
 // })
 // → { show, begin, busy }
-//   show()       go on with the sitting there is
-//   begin(setup) start a new one: { ids, label, atEnd, mix } (startSitting)
+//   show()       go on with the sitting there is; with `{ at }`, the one started then
+//   begin(setup) start a new one: { ids, atEnd, mix } (newSitting)
 // Both move the focus to what they show, except with `{ arriving: true }`, for a
 // page that has just been opened.
 export function createQuiz(root, { store, key, questions, mode, back, complete = (doc) => doc, finish, note = () => null }) {
-  let shown = { name: null, phase: null, answered: 0 }; // what is on screen
+  let shown = { phase: null }; // what is on screen: { phase, id, again, options }
+  let last = { at: null, answered: 0 }; // when it last asked something: which sitting, and the first answers in it that this page knows of
   let drawnAt = 0;
   let mine = null; //    the sitting on screen, by its start
-  let planned = null; // { setup, s, after }: begun on this page, but nothing answered yet
+  let planned = null; // { s, instead, after }: begun on this page, but nothing answered yet
   let open = false; //   until the page asks for it, the root is the page's own
   let acting = false; // the change being made is this page's own
 
-  // (A sitting that shows its answers in the bank's order looks the same as any
-  // other at that question; one with an order of its own doesn't.)
-  const nameOf = (s, at) => `${at.phase} ${at.id} ${at.again} ${s.mix || at.again ? s.at : ''}`;
   // A double tap must not go through to the button that takes the first one's place.
   const tooSoon = () => performance.now() - drawnAt < DOUBLE_TAP_MS;
 
@@ -53,8 +51,12 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
   // device or from before the browser was cleared, then that is the one to go on
   // with, and the one planned here is dropped.
   const stored = (doc = store.doc) => sitting(doc, key, mine);
-  const stillPlanned = (doc) => planned !== null && (stored(doc)?.at ?? 0) === planned.after;
-  const current = () => (stillPlanned() ? planned.s : stored());
+  const stillPlanned = (doc = store.doc) => planned !== null && (sitting(doc, key, planned.instead)?.at ?? 0) === planned.after;
+  const current = (doc) => (stillPlanned(doc) ? planned.s : stored(doc));
+
+  // Does the question on screen still have to be answered in this sitting?
+  const waits = (s) => s !== null && s.ids.includes(shown.id)
+    && (shown.again ? Boolean(s.picks[shown.id]) && !s.again[shown.id] : !s.picks[shown.id]);
 
   function change(fn) {
     acting = true;
@@ -65,47 +67,63 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
   // when the last one is given. But it can also turn out when a page opens: two
   // devices had half each, or the one question left has been taken out of the bank.
   const unrecorded = (s) => s && !s.filed && tally(s, questions).complete;
-  function recorded(doc) {
+  function recorded(doc, now) {
     const s = stored(doc);
-    return unrecorded(s) ? complete(fileSitting(doc, key, mine), s, s.t) : doc;
+    if (!unrecorded(s)) return doc;
+    mine = s.at; // of those that were read as one, the one that stays
+    const filed = fileSitting(doc, key, now, mine);
+    return complete(filed, s, sitting(filed, key, mine).filed);
   }
 
   function begin(setup, how) {
     open = true;
-    planned = { setup, s: sitting(startSitting(store.doc, key, setup, store.now()), key), after: stored()?.at ?? 0 };
+    const instead = shown.phase === 'done' ? null : mine;
+    const there = sitting(store.doc, key, instead);
+    // After a result, one that was begun on another device may still wait to be
+    // finished. Then that is the next.
+    const waiting = shown.phase === 'done' && there !== null && !there.filed;
+    planned = waiting ? null : { s: newSitting(setup, store.now()), instead, after: there?.at ?? 0 };
+    mine = null;
+    last.answered = 0;
     draw(how);
   }
 
   function draw({ arriving = false } = {}) {
     if (!stillPlanned()) {
+      planned = null;
       if (unrecorded(stored())) change(recorded);
       mine = stored()?.at ?? null;
     }
     const s = current();
     if (!s) return;
     const at = position(s, questions);
-    const name = nameOf(s, at);
-    if (name === shown.name) return;
-    // More answers than were given here? Then the place has moved because of them.
-    const { answered } = tally(s, questions);
-    const added = !arriving && shown.name !== null && answered > shown.answered;
-    shown = { name, phase: at.phase, answered };
+    // The answers stay where they were while the same question is on screen.
+    const options = at.phase === 'done' ? null
+      : shown.id === at.id && shown.again === at.again && shown.phase === 'ask' ? shown.options : arrange(questions.get(at.id), s, at.again);
+    const before = shown.phase;
+    shown = { phase: at.phase, id: at.id, again: at.again, options };
     drawnAt = performance.now();
     if (at.phase === 'done') { finish(root, s, { arriving }); return; }
     const q = questions.get(at.id);
-    const options = arrange(q, s, at.again);
     if (at.phase === 'result') { result(s, at, q, options); return; }
-    ask(s, at, q, options, added ? 'Your earlier answers have been added.' : (arriving || !answered) && note());
+
+    // Has the place moved because of answers that weren't given here?
+    const { answered } = tally(s, questions);
+    const added = !arriving && before !== null && answered > last.answered;
+    ask(s, at, q, options, added ? 'Your earlier answers have been added.' : (arriving || !answered || s.at !== last.at) && note());
+    last = { at: s.at, answered };
     if (arriving) return;
     goTo($('.quiz-n', root), { scroll: false });
     $('.quiz', root).scrollIntoView({ block: 'start' });
   }
 
   // Answers have come in from another tab or another device. A question that has
-  // been answered there gives way to the next one; but an explanation or a result
-  // stays until the student has read it.
+  // been answered there gives way to the next one. But as long as it hasn't, it stays,
+  // with what is chosen; and so does an explanation or a result, until it has been read.
   store.subscribe(() => {
-    if (open && !acting && (shown.phase === 'ask' || shown.phase === null)) draw();
+    if (!open || acting || !root.isConnected) return;
+    if (shown.phase === null || (shown.phase === 'ask' && !waits(current()))) draw();
+    else if (shown.phase === 'ask') $('.quiz-bar .sheet', root).replaceWith(smallSheet(current(), questions, shown.id));
   });
 
   function drawBar(s, at) {
@@ -113,7 +131,7 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
       h('a', { href: back.href }, back.text),
       h('h2', { class: 'quiz-n' }, at.again ? `Second try, ${at.n} of ${at.of}` : `Question ${at.n} of ${at.of}`),
       lampText(),
-      smallSheet(s, questions));
+      smallSheet(s, questions, at.id));
   }
 
   // The question and its answers; with `answer`, how it turned out.
@@ -149,15 +167,19 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
 
   function answer(s, at, q, pick) {
     change((was, now) => {
-      const doc = stillPlanned(was) ? startSitting(was, key, planned.setup, s.at) : was;
+      let doc = was;
+      if (stillPlanned(was)) {
+        doc = startSitting(was, key, s, s.at, planned.instead);
+        mine = Number(Object.keys(doc.open[key].starts).find((start) => !was.open[key]?.starts[start]));
+        planned = null;
+      }
       // Answered a moment ago in another tab or on another device? Then that
       // counts, and this page catches up.
-      const here = stored(doc);
-      if (!here || nameOf(here, position(here, questions)) !== nameOf(s, at)) return was;
-      shown.answered = tally(here, questions).answered + (at.again ? 0 : 1);
+      if (!waits(stored(doc))) return was;
+      if (!at.again) last.answered += 1;
       return recorded(recordAnswer(pickInSitting(doc, key, q.id, pick, now, mine), q.id, {
         correct: pick === q.answer, pick, mode: at.again ? 'retry' : mode, test: testFor(q.week, now),
-      }, now));
+      }, now), now);
     });
     draw();
   }
@@ -215,8 +237,9 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
   }
 
   return {
-    show(how) {
+    show({ at = null, ...how } = {}) {
       open = true;
+      mine = at;
       draw(how);
     },
     begin,

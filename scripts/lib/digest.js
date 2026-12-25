@@ -5,6 +5,7 @@
 //   asText()   writes it for the terminal
 //   asPage()   makes the opener: the most missed questions, for the projector
 
+import { clean } from '../../server/feedback.js';
 import { FEWEST } from '../../server/stats.js';
 import { splitStem } from '../../src/assets/js/sitting.js';
 import { shortDate } from '../../src/assets/js/term.js';
@@ -71,7 +72,8 @@ function messageText(m) {
   const where = [shortDate(m.on), m.question, m.pick && `answered ${m.pick}`, m.page, m.build && `version ${m.build}`].filter(Boolean).join(', ');
   const lines = m.text ? m.text.split('\n') : [];
   if (m.text && m.mixed) lines.push('(Letters may differ: the answers were in another order on this student\'s screen.)');
-  return [`[${shortId(m.id)}] ${topicOf(m)}${m.done ? ' (done)' : ''}`, `    ${where}`, ...lines.map((line) => wrap(line, '    '))].join('\n');
+  // (Cleaned when it came in, and once more here: this is what reaches the terminal.)
+  return clean([`[${shortId(m.id)}] ${topicOf(m)}${m.done ? ' (done)' : ''}`, `    ${where}`, ...lines.map((line) => wrap(line, '    '))].join('\n'));
 }
 
 export function messagesText({ entries, total }) {
@@ -152,7 +154,7 @@ function slide({ stem, options, right, instead, feedback }, place, finished) {
     </div>
   </div>
   <div>
-    <p class="note">How ${finished} students answered the first time</p>
+    <p class="note">How ${Number(finished)} students answered the first time</p>
     <ol>${options.map((o) => `
       <li${o === right ? ' class="right"' : ''}>
         <p><b>${o.key}</b><span class="share">${percent(o.share)}</span></p>

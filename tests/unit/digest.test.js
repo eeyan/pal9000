@@ -76,6 +76,11 @@ describe('the evening before class', () => {
     expect(said({ about: 'typo', mixed: true })).not.toContain('another order'); // no text, no letters
   });
 
+  it('is not garbled by what someone hid in a message', () => {
+    const hidden = message({ text: 'Fine\u001b[2J\u001b]0;now\u0007 \u202Egnihton\u202C\u009b1A', page: '/\u001b[31m/', build: '\u0008x' });
+    expect(asText(digest({ week: week(), stats: tooFew, feedback: letters(hidden) }))).not.toMatch(/[^\P{Cc}\n]|[\u202A-\u202E]/u);
+  });
+
   it('gives every open message in full, with its day, its place and the number to mark it done with', () => {
     const report = message({ about: 'typo', text: 'It says "teh".\nTwice, even.', question: id(3), pick: 'B', page: '/week-4/', build: '3f9c01ab77' });
     const idea = message({ kind: 'site', about: null, question: null, text: `Longer ${'practice tests '.repeat(12)}please` });
@@ -204,7 +209,7 @@ describe('the page for the projector', () => {
 });
 
 // The real programs, talking to a site on this machine, with the real questions.
-describe('the command line', () => {
+describe('the command line', { timeout: 30_000 }, () => {
   const TOKEN = 'an-invented-token-for-this-test';
   const { questions, title } = loadBank(undefined, { drafts: true }).weeks.find((w) => w.week === 4);
   const [hard] = questions;

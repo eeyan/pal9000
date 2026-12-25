@@ -1,6 +1,7 @@
 // Runs the checker (scripts/verify.js) the way the instructor does: on a whole class of
 // invented students (class-kit.js), and on small cases of their own.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -298,13 +299,19 @@ describe.concurrent('the files', () => {
 
   it.each([
     ['what students submitted', ['README.md']],
-    ['the report', ['../formula.zip', '--csv', 'report.csv']],
+    ['the report', ['../formula.zip', '--csv', 'docs/report.txt']],
     ['the decisions', ['../formula.zip', '--decisions', 'package.json']],
-    ['the gradebook', ['../formula.zip', '--grades', 'export.csv', '--column', 'PAL']],
-  ])('can\'t be in this public repository, where they could be published by mistake: %s', async (_, args) => {
+    ['the gradebook', ['../formula.zip', '--grades', 'docs/export.txt', '--column', 'PAL']],
+  ])('can\'t be where git would pick them up, because this repository is public: %s', async (_, args) => {
     const { status, out, err } = await runChecker(ROOT, args.map((arg) => arg.replace('..', DIR)));
     expect([status, out]).toEqual([1, '']);
     expect(err).toContain('is about students, and this repository is public.');
+  });
+
+  it('are ignored by git under the names they usually have', () => {
+    const names = ['Set 2.zip', 'set-2/report.csv', 'export-filled.csv', 'digest.txt', 'digest.html', 'scripts/grading.local.json'];
+    const { stdout } = spawnSync('git', ['check-ignore', ...names], { cwd: ROOT, encoding: 'utf8' });
+    expect(stdout.trim().split('\n')).toEqual(names);
   });
 
   it.each([

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { memoryStore } from '../../server/store-memory.js';
 import { FEWEST, statsRoutes } from '../../server/stats.js';
 import { addAttempt } from '../../src/assets/js/doc.js';
-import { T0, world } from './server-kit.js';
+import { T0, TERM, world } from './server-kit.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const IDS = Array.from({ length: 12 }, (_, i) => `w04-q${String(i + 1).padStart(2, '0')}`);
@@ -92,6 +92,13 @@ describe('class totals', () => {
     expect((await week4(w)).finished).toBe(12);
   });
 
+  it('nor twice when it tries again after everyone else', async () => {
+    const w = open();
+    const numbers = classOf(12, rng(3)).map((s) => [s, nonce()]);
+    for (let i = 0; i < 2; i += 1) for (const [s, same] of numbers) await send(w, s, { nonce: same });
+    expect((await week4(w)).finished).toBe(12);
+  });
+
   it('a class that finishes at the same moment is counted in full', async () => {
     const w = open();
     await Promise.all(classOf(80, rng(5)).map(async (s) => {
@@ -171,7 +178,7 @@ describe('what class totals must not give away', () => {
   it('nothing kept says whose the answers were, or that two weeks were the same student\'s', async () => {
     const w = open();
     const d = w.device();
-    d.doc = addAttempt(d.doc, 1, { at: T0, score: 9, total: 10 }, T0);
+    d.doc = addAttempt(d.doc, 1, { at: T0, score: 9, total: 10 });
     await d.sync();
     const before = new Set(w.store.rows.keys());
     const [s] = classOf(1, rng(8));
@@ -179,7 +186,7 @@ describe('what class totals must not give away', () => {
     await d.call('stats', { week: 4, build: 'old-build', nonce: nonce(), name: 'Mei-Ling', ...s }, browser);
     await d.call('stats', { week: 5, build: 'old-build', nonce: nonce(), answers: { 'w05-q01': 'C' }, missed: [] }, browser);
     const stored = [...w.store.rows].filter(([key]) => !before.has(key)).map(([key, row]) => [key, JSON.parse(row.json)]);
-    expect(stored.map(([key]) => key.replace(/\d$/, '')).sort()).toEqual(['stats/SP2027/week-4/', 'stats/SP2027/week-5/']);
+    expect(stored.map(([key]) => key.replace(/\d$/, '')).sort()).toEqual([`stats/${TERM}/week-4/`, `stats/${TERM}/week-5/`]);
     for (const [, row] of stored) expect(Object.keys(row)).toEqual(['counts', 'nonces']);
     expect(stored[0][1].nonces).not.toEqual(stored[1][1].nonces);
     for (const secret of [...d.pass.split('.'), '203.0.113', 'Rare Phone', 'old-build', 'Mei-Ling', String(w.now).slice(0, 8)]) {

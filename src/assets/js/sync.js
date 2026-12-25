@@ -10,12 +10,13 @@
 // this device sent.
 
 import { SERVER_COPY, TERM } from './term.js';
-import { isEmpty, merge, parseDoc, same, since } from './doc.js';
+import { contains, isEmpty, merge, parseDoc, since } from './doc.js';
 
 const QUIET_MS = 4_000; //      wait this long after a change for the next one
 const LONGEST_WAIT_MS = 15_000; // but no longer than this
 const FRESH_MS = 60_000; //     how long a look at the server stays good
 const SECOND_LOOK_MS = 1_000;
+const QUICK_MS = 10_000; //     an answer that took longer doesn't tell what time it is
 const RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 300_000];
 const KEEPALIVE_MAX = 60_000; // bytes; browsers cap what may be sent from a closing page
 
@@ -102,14 +103,26 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // Asked a moment ago? A look "in the future" was at a clock set wrong, and says nothing.
   const justLooked = () => { const ago = clock() - store.syncedAt; return ago >= 0 && ago < FRESH_MS; };
 
-  const outgoing = () => (isEmpty(store.doc) && !store.doc.cleared.all && !store.doc.cleared.review ? null : store.doc);
+  const outgoing = () => (isEmpty(store.doc) ? null : store.doc);
+
+  // What tells the server which record this is.
+  const whose = () => ({ pass: store.pass, ...(store.fresh && { fresh: true }) });
+
+  // Every request goes through here. The answer also tells how far off this device's
+  // clock is.
+  async function call(path, body, options) {
+    const asked = clock();
+    const res = await send(path, { ...whose(), ...body }, options);
+    const took = clock() - asked;
+    return { ...res, ...(Number.isFinite(res.now) && took >= 0 && took < QUICK_MS && { skew: res.now - clock() }) };
+  }
 
   // Take the server's answer to anything that returns a document.
   function absorb(res, sent, gen) {
     const doc = res.doc ? parseDoc(res.doc, TERM.id) : null;
-    if (sent && (!doc || !same(merge(sent, doc), doc))) throw new Error('the server\'s copy is missing something');
-    if (!store.confirm(doc, { pass: res.pass, record: res.record, skew: Number.isFinite(res.now) ? res.now - clock() : 0, gen })) return;
-    if (doc) last = { doc, gen: store.gen, pass: store.pass };
+    if (sent && !(doc && contains(doc, sent))) throw Object.assign(new Error('the server\'s copy is missing something'), { answered: true });
+    if (!store.confirm(doc, { pass: res.pass, record: res.record, skew: res.skew, gen })) return;
+    last = doc && { doc, gen: store.gen, pass: store.pass };
     failures = 0;
     halted = null;
     settled();
@@ -119,20 +132,23 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     set({ status: store.dirty ? 'saving' : (isEmpty(store.doc) ? 'none' : 'saved'), lastError: null });
   }
 
-  // What tells the server which record this is.
-  const whose = () => ({ pass: store.pass, ...(store.fresh && { fresh: true }) });
+  // Only what is new since the server's last answer has to go: a semester grows large,
+  // and a browser lets only a small request outlive its page. The answer always has the
+  // whole document. Should the server have less than it seemed to, that shows, and what
+  // is missing goes with the next save.
+  const news = () => {
+    if (!store.dirty) return null;
+    return last?.gen === store.gen && last.pass === store.pass ? since(store.doc, last.doc) : outgoing();
+  };
 
-  // `closing`: the page is being put away. A browser lets only a small request
-  // outlive its page, so that one takes no more than what is new. Should the server
-  // have less than it seemed to, what is left goes with the next save.
+  // `closing`: the page is being put away.
   async function once(closing) {
     store.refresh(); // another tab may have connected this device to something else
     if (halted || closed) return;
-    const [whole, gen] = [outgoing(), store.gen];
-    const sent = closing && whole && last?.gen === gen && last.pass === store.pass ? since(whole, last.doc) : whole;
-    if (sent && store.dirty) set({ status: 'saving' });
+    const [sent, gen] = [news(), store.gen];
+    if (sent) set({ status: 'saving' });
     try {
-      const res = await send('sync', { ...whose(), doc: sent }, { keepalive: closing });
+      const res = await call('sync', { doc: sent }, { keepalive: closing });
       if (res.ok) {
         absorb(res, sent, gen);
       } else if (WAITING[res.error] && gen === store.gen) {
@@ -156,9 +172,9 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   }
 
   // Everything but saving. → the answer, with `error` instead of an exception.
-  async function ask(path, body = {}) {
+  async function ask(path, body = {}, options = {}) {
     try {
-      const res = await send(path, { ...whose(), ...body });
+      const res = await call(path, body, options);
       return res.ok ? res : { ...res, error: res.error ?? 'failed' };
     } catch (err) {
       return { error: err instanceof NotTheApi ? 'unreachable' : 'offline' };
@@ -173,6 +189,7 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
 
   store.subscribe(({ switched }) => {
     if (closed) return;
+    if (store.outdated) { if (halted?.status !== 'outdated') halt('outdated'); return; }
     // Something was decided, perhaps in another tab.
     if (halted && serverCopy && !store.localOnly && halted.status !== 'outdated' && (switched || store.pass !== halted.pass)) {
       halted = null;
@@ -188,7 +205,8 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     later(Math.max(0, Math.min(QUIET_MS, firstChange + LONGEST_WAIT_MS - now)));
   });
 
-  if (!serverCopy || store.localOnly) halt('device');
+  if (store.outdated) halt('outdated');
+  else if (!serverCopy || store.localOnly) halt('device');
 
   // ---------- what the student can ask for ----------
   // Each resolves to the server's answer, or { error }.
@@ -204,7 +222,9 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
     if (!store.pass && !halted) await once(false);
     const gen = store.gen;
     const res = await ask('key', { replace });
-    if (!res.error && gen === store.gen) store.hasKey();
+    // No answer doesn't mean that there is no new key. The next look at the server tells.
+    if (res.error) run();
+    else if (gen === store.gen) store.hasKey(res.name);
     return res;
   });
 
@@ -225,32 +245,56 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
 
   // Someone else's turn on a shared device. What is here is set aside with its
   // pass, and the device starts over with nothing on it, or with what `aside`
-  // holds. All of it happens on the device, so it works offline too.
+  // holds. All of it happens on the device, so it works offline too. (What was set
+  // aside is dropped once it is stored in its new place, and not before.)
   async function switchTo(aside = null) {
     const done = await inTurn(async () => {
       if (!halted) await allSaved(); // if it can't be now, it will be when they are back
       if (!store.setAside()) return { error: 'not-kept' };
       store.handOver(aside ?? {});
-      if (aside) store.dropAside(aside.id);
+      if (aside && store.kept) store.dropAside(aside.id);
       return { ok: true };
     });
     if (!done.error) await run();
     return done;
   }
 
-  // What was set aside turns out to be the same student's: add it in.
-  function takeIn(aside) {
+  // What was set aside turns out to be the same student's: add it in. (Likewise.)
+  async function takeIn(aside) {
     store.update((d) => merge(d, aside.doc));
     if (!store.name) store.setName(aside.name);
+    await run();
+    const isIn = contains(store.doc, aside.doc);
+    if (!isIn || (!store.kept && store.dirty)) return { error: 'not-kept' };
     store.dropAside(aside.id);
-    return run();
+    return { ok: true };
   }
+
+  // Take what was set aside off this device. It may be someone else's, who isn't here to be
+  // asked. So it goes only when their own record has all of it, by what the server says now.
+  // (It is asked without cookies: the one in its answer would take the place of this
+  // student's.)
+  const tokenOf = (pass) => pass?.split('.')[1];
+  const dropAside = (aside) => inTurn(async () => {
+    if (aside.pass) {
+      const res = await ask('sync', { pass: aside.pass, fresh: true, doc: aside.doc }, { credentials: 'omit' });
+      // Its owner has deleted it, or the semester is over. Or they have disconnected this
+      // device, which had nothing that wasn't online.
+      const settledBefore = ['erased', 'term-over'].includes(res.error) || (res.error === 'disconnected' && aside.saved);
+      if (res.error && !settledBefore) return res;
+      // (Had the server lost their record, it would have made a new one just now, which
+      // nobody could open.)
+      if (!res.error && (tokenOf(res.pass) !== tokenOf(aside.pass) || !contains(parseDoc(res.doc, TERM.id), aside.doc))) return { error: 'failed' };
+    }
+    store.dropAside(aside.id);
+    return { ok: true };
+  });
 
   // Take the student's progress off this device; it stays online.
   const leave = () => inTurn(async () => {
     if (!await allSaved()) return { error: 'not-saved' };
     const res = await ask('leave');
-    if (!res.error) store.handOver();
+    if (!res.error) store.forgetAll();
     return res;
   });
 
@@ -271,7 +315,7 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   }
   const forget = () => inTurn(async () => {
     const before = whose();
-    store.handOver();
+    store.forgetAll();
     await ask('leave', before);
     return { ok: true };
   });
@@ -354,6 +398,6 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
       cancelTimer();
     },
 
-    pair, recoveryKey, connect, switchTo, takeIn, leave, leaveOthers, startOver, forget, erase, setLocalOnly, copies, copy,
+    pair, recoveryKey, connect, switchTo, takeIn, dropAside, leave, leaveOthers, startOver, forget, erase, setLocalOnly, copies, copy,
   };
 }

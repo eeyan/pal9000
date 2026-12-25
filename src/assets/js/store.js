@@ -11,7 +11,7 @@
 // the site uses.
 
 import { TERM } from './term.js';
-import { emptyDoc, isEmpty, merge, parseDoc, same } from './doc.js';
+import { contains, DOC_VERSION, emptyDoc, isEmpty, merge, parseDoc } from './doc.js';
 
 const OURS = 'pal9000'; // what every key of this site starts with
 export const DOC_KEY = `${OURS}.doc.${TERM.id}`;
@@ -45,9 +45,11 @@ export function createStore({ storage, clock = Date.now }) {
   let kept = true;
   let blind = false; // storage couldn't even be read
   let adrift = false; // what is stored is someone else's, and there's no room to set this tab's work aside
+  let ahead = false; // what is stored was written by a newer version of the site, in another tab
 
   // What storage holds, or null. Something unreadable is moved out of the way,
-  // never overwritten: it may be the only copy, and support can still open it.
+  // never overwritten: it may be the only copy, and support can still open it. What a
+  // newer version has written is not for this one to touch.
   function read() {
     let raw = null;
     try {
@@ -59,6 +61,8 @@ export function createStore({ storage, clock = Date.now }) {
     if (raw === null) return null;
     try {
       const r = JSON.parse(raw);
+      ahead = r.doc?.v > DOC_VERSION;
+      if (ahead) return null;
       return {
         gen: Number(r.gen) || 0,
         doc: parseDoc(r.doc, TERM.id),
@@ -98,7 +102,8 @@ export function createStore({ storage, clock = Date.now }) {
   // pass       `<record id>.<token>`: opens the server's copy; also in a cookie
   // fresh      this device has changed hands and the cookie may still be the last
   //            student's: the server must not go by it
-  // record     about the server's copy: { devices, key, since }
+  // record     about the server's copy: { devices, key }, how many use it and what its
+  //            recovery key is called, if it has one
   // localOnly  the student has chosen to keep everything on this device
   // synced     fingerprint of what the server last confirmed, and when
   const blank = (gen = 0) => ({
@@ -119,11 +124,16 @@ export function createStore({ storage, clock = Date.now }) {
     }
   }
 
-  // Take in what another tab has written. → false if the device changed hands.
+  // Take in what another tab has written. → false if this one can't go on: the device
+  // changed hands, or the site has moved on to a newer version.
   let disk = null; // what was there
   function catchUp() {
-    const [mine, wasKept, wasBlind] = [state, kept, blind];
+    const [mine, wasKept, wasBlind, wasAhead] = [state, kept, blind, ahead];
     disk = read();
+    if (ahead) {
+      if (!wasAhead) tell();
+      return false;
+    }
     if (!disk || disk.gen < mine.gen) return true; // cleared under us, or from before a hand-over; the next write settles it
     if (disk.gen > mine.gen && (mine.pass === null || recordOf(mine) !== recordOf(disk))) {
       // Nothing is dropped, though: what this tab has and nobody else took is
@@ -144,15 +154,14 @@ export function createStore({ storage, clock = Date.now }) {
   }
 
   const recordOf = (x) => x.pass?.split('.')[0] ?? null;
-  const contains = (a, b) => same(merge(a, b), a);
 
   // → false if it couldn't be kept.
-  function putAside({ doc, name, pass, localOnly }) {
+  function putAside({ doc, name, pass, localOnly, synced, record }) {
     if (isEmpty(doc)) return true;
     try {
       let at = clock();
       while (storage.getItem(`${ASIDE_PREFIX}${at}`) !== null) at += 1;
-      const json = JSON.stringify({ doc, name, pass, localOnly });
+      const json = JSON.stringify({ doc, name, pass, localOnly, synced, record });
       storage.setItem(`${ASIDE_PREFIX}${at}`, json);
       return storage.getItem(`${ASIDE_PREFIX}${at}`) === json;
     } catch {
@@ -180,8 +189,13 @@ export function createStore({ storage, clock = Date.now }) {
     get fresh() { return state.fresh; },
     get record() { return state.record; },
     get localOnly() { return state.localOnly; },
+    // Has the student put the recovery key somewhere? Until then, a lost phone or a
+    // cleared browser would still take their progress with it, though it is online.
+    get keyKept() { return Boolean(state.doc.keys[state.record?.key]); },
     // False when this browser isn't storing anything.
     get kept() { return kept; },
+    // True when only a newer version of this page can go on.
+    get outdated() { return ahead; },
     // Does this device hold anything the server hasn't confirmed?
     get dirty() { return !(isEmpty(state.doc) && state.synced === null) && fingerprint(state.doc) !== state.synced; },
     get syncedAt() { return state.syncedAt; },
@@ -213,13 +227,13 @@ export function createStore({ storage, clock = Date.now }) {
     // The server's copy after a save, with whatever other devices contributed.
     // `gen` is what it was when the request went out: an answer meant for the
     // student before is dropped.
-    confirm(serverDoc, { pass, record = null, skew = 0, gen = state.gen } = {}) {
+    confirm(serverDoc, { pass, record = null, skew = state.skew, gen = state.gen } = {}) {
       if (!catchUp() || gen !== state.gen) return false;
       return change({
         doc: serverDoc ? merge(state.doc, serverDoc) : state.doc,
         record,
         skew,
-        synced: serverDoc ? fingerprint(serverDoc) : state.synced,
+        synced: serverDoc && fingerprint(serverDoc),
         syncedAt: clock(),
         ...(pass && { pass, fresh: false, localOnly: false }),
       });
@@ -230,8 +244,8 @@ export function createStore({ storage, clock = Date.now }) {
       return change({ pass: null, fresh: true, record: null, synced: null, syncedAt: 0, localOnly });
     },
 
-    // The server has made a recovery key for the record.
-    hasKey() { return change({ record: { ...state.record, key: true } }); },
+    // The record's recovery key, by its name.
+    hasKey(name) { return change({ record: { ...state.record, key: name } }); },
 
     // Another tab wrote, or this page came back from the back/forward cache.
     refresh() {
@@ -243,6 +257,7 @@ export function createStore({ storage, clock = Date.now }) {
 
     // This device now belongs to someone else, or to no one yet.
     handOver({ doc = emptyDoc(TERM.id), name = '', pass = null, localOnly = false } = {}) {
+      ahead = false;
       state = { ...blank(Math.max(clock(), state.gen + 1)), skew: state.skew, fresh: true, doc, name, pass, localOnly };
       write();
       tell({ switched: true });
@@ -262,7 +277,9 @@ export function createStore({ storage, clock = Date.now }) {
     // pass to its record, so that its owner can pick up where they were.
     // → false if it couldn't be kept.
     setAside() { return catchUp() && putAside(state); },
-    // → [{ id, at, doc, name, pass, localOnly }], the latest first
+    // → [{ id, at, doc, name, pass, localOnly, saved, onlyHere }], the latest first.
+    // (`saved`: the server had all of it. `onlyHere`: its owner had no other device
+    // connected and no recovery key put somewhere.)
     asides() {
       const out = [];
       try {
@@ -270,9 +287,12 @@ export function createStore({ storage, clock = Date.now }) {
           const id = storage.key(i);
           if (!id?.startsWith(ASIDE_PREFIX)) continue;
           try {
-            const { doc, name, pass, localOnly } = JSON.parse(storage.getItem(id));
+            const raw = JSON.parse(storage.getItem(id));
+            const doc = parseDoc(raw.doc, TERM.id);
             out.push({
-              id, at: Number(id.slice(ASIDE_PREFIX.length)), doc: parseDoc(doc, TERM.id), name: text(name) ?? '', pass: text(pass), localOnly: localOnly === true,
+              id, at: Number(id.slice(ASIDE_PREFIX.length)), doc, name: text(raw.name) ?? '', pass: text(raw.pass),
+              localOnly: raw.localOnly === true, saved: raw.synced === fingerprint(doc),
+              onlyHere: !doc.keys[raw.record?.key] && !(raw.record?.devices > 1),
             });
           } catch { /* not one of ours */ }
         }

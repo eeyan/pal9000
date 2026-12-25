@@ -10,8 +10,9 @@ import { adminRoutes } from '../../server/admin.js';
 import { feedbackRoutes } from '../../server/feedback.js';
 import { statsRoutes } from '../../server/stats.js';
 import { memoryStore } from '../../server/store-memory.js';
+import { connect } from '../../scripts/lib/pal-api.js';
 import { addAttempt, progressOf } from '../../src/assets/js/doc.js';
-import { T0, world } from './server-kit.js';
+import { T0, TERM, world } from './server-kit.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -27,7 +28,7 @@ const inCopy = (rows) => Object.fromEntries(Object.entries(rows).filter(([key]) 
 const weeks = (d) => Object.keys(progressOf(d.doc));
 
 async function finish(w, d, week) {
-  d.doc = addAttempt(d.doc, week, { at: w.now, score: 7, total: 10 }, w.now);
+  d.doc = addAttempt(d.doc, week, { at: w.now, score: 7, total: 10 });
   return d.sync();
 }
 async function student(w, ...done) {
@@ -91,8 +92,8 @@ describe('the summary', () => {
     w.now += 2 * HOUR;
 
     const s = await admin(w, 'summary');
-    expect(s.records).toEqual({ all: 5, lastDay: 1, lastWeek: 2, newThisWeek: 2, withKey: 1, onSeveralDevices: 2, combined: 1, deleted: 1 });
-    expect(s).toMatchObject({ first: T0 - 60 * DAY, latest: T0 + 23 * DAY, tidied: null });
+    expect(s.records).toEqual({ all: 5, today: 1, thisWeek: 2, newThisWeek: 2, withKey: 1, onSeveralDevices: 2, combined: 1, deleted: 1 });
+    expect(s).toMatchObject({ first: T0 - 60 * DAY, latest: Date.parse('2027-02-25'), tidied: null }); // the day, without the time
     const copy = await takeCopy(w);
     expect(s.stored).toEqual({ rows: copy.length, bytes: copy.reduce((n, [, value]) => n + JSON.stringify(value).length, 0) });
     for (const [key] of copy) for (const id of key.split('/').filter((x) => x.length > 12)) expect(JSON.stringify(s)).not.toContain(id);
@@ -142,7 +143,7 @@ describe('a copy of everything', () => {
 
   it('comes in pages the host lets through, with every row once', async () => {
     const w = open();
-    for (let n = 0; n < 230; n += 1) await w.store.set(`snap/${nonce()}/SP2027/2027-02-03`, 'x'.repeat(40_000 + n));
+    for (let n = 0; n < 230; n += 1) await w.store.set(`snap/${nonce()}/${TERM}/2027-02-03`, 'x'.repeat(40_000 + n));
     const rows = await takeCopy(w);
     expect(rows.map(([k]) => k)).toEqual([...w.store.rows.keys()].sort());
   });
@@ -268,6 +269,24 @@ describe('the trial of the storage', () => {
   });
 });
 
+// Whoever has the token can take a copy of everything.
+it.each([
+  ['https://pal9000.netlify.app', true],
+  ['https://deploy-preview-12--pal9000.netlify.app/progress/', true],
+  ['http://localhost:8080', true],
+  ['http://127.0.0.1:8080', true],
+  ['http://pal9000.netlify.app', false],
+  ['https://pal9000.netlify.app.example.com', false],
+  ['https://notpal9000.netlify.app', false],
+  ['https://localhost.example.com', false],
+  ['https://pal9000.netlify.app@example.com', false],
+  ['pal9000.netlify.app', false],
+])('the token is meant for this site only: %s', (url, ours) => {
+  const to = () => connect({ url, token: TOKEN });
+  if (ours) expect(to().origin).toBe(new URL(url).origin);
+  else expect(to).toThrow(/is not an address of this site|has to start with https|is not a web address/);
+});
+
 // The real program, talking to a site on this machine. Starting it takes a while
 // when the machine is busy.
 describe('the command line', { timeout: 30_000 }, () => {
@@ -313,7 +332,7 @@ describe('the command line', { timeout: 30_000 }, () => {
     const folder = join(home, 'Backups/pal9000');
     const [name, ...others] = readdirSync(folder);
     expect(others).toEqual([]);
-    expect(name).toMatch(/^pal9000-SP2027-\d{4}-\d\d-\d\d-\d{6}\.jsonl$/);
+    expect(name).toMatch(new RegExp(String.raw`^pal9000-${TERM}-\d{4}-\d\d-\d\d-\d{6}\.jsonl$`));
     expect(out).toContain(join(folder, name));
     expect(statSync(join(folder, name)).mode & 0o777).toBe(0o600);
 
@@ -331,7 +350,7 @@ describe('the command line', { timeout: 30_000 }, () => {
 
   it('carries a class with months of copies there and back', async () => {
     w = open();
-    for (let n = 0; n < 130; n += 1) await w.store.set(`snap/${nonce()}/SP2027/2027-02-03`, { box: 'x'.repeat(30_000 + n) });
+    for (let n = 0; n < 130; n += 1) await w.store.set(`snap/${nonce()}/${TERM}/2027-02-03`, { box: 'x'.repeat(30_000 + n) });
     const was = contents(w);
     const file = join(home, 'large.jsonl');
     expect((await pal(['export', file])).code).toBe(0);
@@ -364,7 +383,7 @@ describe('the command line', { timeout: 30_000 }, () => {
       changed: [text.replace('"created":18', '"created":17'), 'is damaged'],
       other: ['{"name":"pal9000"}\n', 'was not made by'],
       empty: ['', 'was not made by'],
-      old: [text.replace('"term":"SP2027"', '"term":"FA2026"'), 'is a copy of FA2026'],
+      old: [text.replace(`"term":"${TERM}"`, '"term":"FA2026"'), 'is a copy of FA2026'],
     };
     for (const [name, [content, why]] of Object.entries(variants)) {
       const bad = join(home, `${name}.jsonl`);
@@ -408,6 +427,7 @@ describe('the command line', { timeout: 30_000 }, () => {
     const { code, out } = await pal(['summary']);
     expect(code).toBe(0);
     expect(out).toMatch(/^Records {23}3$/m);
+    expect(out).toMatch(/^ {2}first one made {14}Tue, Feb 2, 2027$/m);
     expect(out.replaceAll('\u202f', ' ')).toMatch(/^Last nightly clean-up {9}Thu, Feb 4, 2027, 3:30 AM ET$/m);
   });
 

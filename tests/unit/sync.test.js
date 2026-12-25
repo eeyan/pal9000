@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { addAttempt, isEmpty, progressOf, recordAnswer } from '../../src/assets/js/doc.js';
+import { addAttempt, isEmpty, keepKey, progressOf, recordAnswer } from '../../src/assets/js/doc.js';
 import { DOC_KEY } from '../../src/assets/js/store.js';
 import { browser } from './client-kit.js';
 import { T0, world } from './server-kit.js';
 
 const DAY = 86_400_000;
-const finish = (week, score = 9) => (doc, now) => addAttempt(doc, week, { at: now, score, total: 10 }, now);
+const finish = (week, score = 9) => (doc, now) => addAttempt(doc, week, { at: now, score, total: 10 });
 const weeks = (tab) => Object.keys(progressOf(tab.store.doc));
 const status = (tab) => tab.sync.state.status;
 // A browser with these weeks finished and saved, and one tab open.
@@ -112,6 +112,26 @@ describe('the device\'s own copy', () => {
     expect(b.open().store.kept).toBe(false);
   });
 
+  // After an update of the site: this tab still has the version from before.
+  it('what a newer version of the site has written is left alone, and the page says that it is out of date', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1);
+    const newer = JSON.parse(b.storage.getItem(DOC_KEY));
+    newer.doc = { ...newer.doc, v: newer.doc.v + 1, more: 'than this version knows' };
+    b.storage.setItem(DOC_KEY, JSON.stringify(newer));
+    const was = [...b.storage.map];
+    b.requests.length = 0;
+    for (const page of [tab, b.open()]) {
+      page.store.update(finish(2));
+      page.store.setName('Jordan Rivera');
+      page.sync.wake();
+      await page.wait(600_000);
+      expect(status(page)).toBe('outdated');
+    }
+    expect([...b.storage.map]).toEqual(was);
+    expect(b.requests).toEqual([]);
+  });
+
   it('looking around leaves nothing behind', () => {
     const b = browser(world());
     expect(b.open().store.kept).toBe(true);
@@ -129,7 +149,7 @@ describe('saving to the server', () => {
     await tab.wait(5_000);
     expect(status(tab)).toBe('saved');
     expect(tab.store.dirty).toBe(false);
-    expect(tab.store.record).toMatchObject({ devices: 1, key: false });
+    expect(tab.store.record).toMatchObject({ devices: 1, key: null });
   });
 
   it('does not wait forever for someone who answers quickly', async () => {
@@ -211,7 +231,7 @@ describe('saving to the server', () => {
     b.wire.call = async (...a) => { const r = await real(...a); return { ...r, doc: r.doc ? { ...r.doc, done: {} } : null }; };
     tab.store.update(finish(1));
     await tab.sync.run();
-    expect(status(tab)).not.toBe('saved');
+    expect(status(tab)).toBe('unreachable');
     expect(tab.store.dirty).toBe(true);
   });
 
@@ -238,18 +258,34 @@ describe('saving to the server', () => {
   });
 
   // Browsers let only a small request outlive its page, and a semester grows large.
-  it('a page put away sends only what is new, and the server ends up with everything', async () => {
+  it('only what is new is sent, also by a page that is put away, and the server ends up with everything', async () => {
     const w = world();
-    const { b, tab } = await student(w, 1, 2, 3);
-    let sent;
+    const { b, tab } = await student(w, 1, 2);
+    const sent = [];
     const { call } = b.wire;
-    b.wire.call = (path, body) => { sent = body.doc; return call(path, body); };
+    b.wire.call = (path, body) => { sent.push(body.doc && Object.keys(body.doc.done)); return call(path, body); };
+    tab.store.update(finish(3));
+    await tab.sync.run();
     tab.store.update(finish(4));
     tab.sync.flush();
     await tab.settle();
-    expect(Object.keys(sent.done)).toEqual(['4']);
+    await tab.sync.run(); // nothing new: it only looks
+    expect(sent).toEqual([['3'], ['4'], null]);
     expect(status(tab)).toBe('saved');
     expect(weeks(await wiped(b))).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('should the server have lost its copy, the next look shows it, and it gets the whole one again', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1, 2);
+    w.store.rows.clear();
+    await tab.wait(60_000);
+    tab.sync.wake();
+    await tab.settle();
+    expect(status(tab)).toBe('saving');
+    await tab.wait(20_000);
+    expect(status(tab)).toBe('saved');
+    expect(weeks(await wiped(b))).toEqual(['1', '2']);
   });
 
   it('should the server have lost its copy by then, it gets the whole one after all', async () => {
@@ -315,6 +351,28 @@ describe('saving to the server', () => {
     expect(progressOf(tab.store.doc)[1].at).toBeGreaterThan(T0 - DAY);
   });
 
+  // The laptop was closed while a request was under way, and opened the next morning.
+  it('an answer that took long says nothing about the time', async () => {
+    const w = world();
+    const b = browser(w);
+    const tab = b.open();
+    const { call } = b.wire;
+    b.wire.call = async (...a) => { const res = await call(...a); w.now += 9 * 3_600_000; return res; };
+    tab.store.update(finish(1));
+    await tab.sync.run();
+    expect(status(tab)).toBe('saved');
+    expect(tab.store.now()).toBe(w.now);
+    // Nor does it undo what a quick one has said before.
+    const slow = browser(w, { clockOff: -40 * DAY });
+    const wrong = slow.open();
+    wrong.store.update(finish(1));
+    await wrong.sync.run();
+    const quick = slow.wire.call;
+    slow.wire.call = async (...a) => { const res = await quick(...a); w.now += 9 * 3_600_000; return res; };
+    await wrong.sync.run();
+    expect(wrong.store.now()).toBe(w.now);
+  });
+
   it('with the server\'s copy turned off for the site, it never asks', async () => {
     const b = browser(world(), { serverCopy: false });
     const tab = b.open();
@@ -363,7 +421,6 @@ describe('more than one device', () => {
     const w = world();
     const { tab } = await student(w, 1);
     const { key } = await tab.sync.recoveryKey();
-    expect(tab.store.record.key).toBe(true);
     const phone = browser(w).open();
     await phone.sync.connect(key);
     expect(weeks(phone)).toEqual(['1']);
@@ -511,6 +568,112 @@ describe('a shared device', () => {
     expect(weeks(await wiped(b))).toEqual(['1', '3', '4']);
   });
 
+  it('what was set aside is dropped only once it is stored where it belongs', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1);
+    b.online = false;
+    await tab.sync.switchTo(); // week 1 is set aside
+    tab.store.update(finish(2));
+    // The disk fills up between one step and the next.
+    const { setItem } = b.storage;
+    let room = Infinity;
+    b.storage.setItem = function set(...entry) { room -= 1; if (room < 0) throw new Error('QuotaExceededError'); setItem.apply(this, entry); };
+    const aside = () => tab.store.asides().map((a) => Object.keys(a.doc.done).join('+')).sort();
+    room = 1; // week 2 can still be set aside, but not week 1 be put in its place
+    await tab.sync.switchTo(tab.store.asides()[0]);
+    expect(aside()).toEqual(['1', '2']);
+    room = 0;
+    expect(await tab.sync.takeIn(tab.store.asides().find((a) => a.doc.done[2]))).toEqual({ error: 'not-kept' });
+    expect(aside()).toEqual(['1', '2']);
+    // It is enough if it is online. And with room again it goes where it belongs.
+    b.online = true;
+    expect(await tab.sync.takeIn(tab.store.asides().find((a) => a.doc.done[2]))).toEqual({ ok: true });
+    expect(aside()).toEqual(['1']);
+    room = Infinity;
+    expect(await tab.sync.takeIn(tab.store.asides()[0])).toEqual({ ok: true });
+    expect(aside()).toEqual([]);
+    expect(weeks(b.open())).toEqual(['1', '2']);
+  });
+
+  it('what someone else set aside is removed only once all of it is online', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1);
+    const phone = browser(w).open();
+    await phone.sync.connect((await tab.sync.pair()).code);
+    b.online = false;
+    tab.store.update(finish(2)); // never sent
+    await tab.sync.switchTo();
+    tab.store.update(finish(3));
+    const remove = () => tab.sync.dropAside(tab.store.asides()[0]);
+    expect((await remove()).error).toBe('offline');
+    expect(tab.store.asides()).toHaveLength(1);
+    b.online = true;
+    await tab.sync.run();
+    expect(await remove()).toEqual({ ok: true });
+    expect(tab.store.asides()).toEqual([]);
+    await phone.sync.run();
+    expect(weeks(phone)).toEqual(['1', '2']);
+    expect(weeks(await wiped(b))).toEqual(['3']); // the cookie is still that of whoever is here now
+  });
+
+  it('and not at all if its owner has disconnected this device since, unless nothing is missing', async () => {
+    for (const missing of [true, false]) {
+      const w = world();
+      const { b, tab } = await student(w, 1);
+      const phone = browser(w).open();
+      await phone.sync.connect((await tab.sync.pair()).code);
+      if (missing) {
+        b.online = false;
+        tab.store.update(finish(2));
+      }
+      await tab.sync.switchTo();
+      b.online = true;
+      await phone.sync.leaveOthers();
+      const res = await tab.sync.dropAside(tab.store.asides()[0]);
+      expect([res.error, tab.store.asides().length], String(missing)).toEqual(missing ? ['disconnected', 1] : [undefined, 0]);
+    }
+  });
+
+  it('nor if the server has lost the record it belongs to: this may be the last copy', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1);
+    await tab.sync.switchTo();
+    const [aside] = tab.store.asides();
+    expect(aside.saved).toBe(true);
+    b.online = false;
+    expect((await tab.sync.dropAside(aside)).error).toBe('offline'); // it can't say
+    b.online = true;
+    w.store.rows.delete(`acct/${aside.pass.split('.')[0]}`);
+    expect((await tab.sync.dropAside(aside)).error).toBe('failed');
+    expect(tab.store.asides()).toHaveLength(1);
+    await tab.sync.switchTo(tab.store.asides()[0]);
+    expect(weeks(tab)).toEqual(['1']);
+    expect(status(tab)).toBe('saved'); // and is online again
+  });
+
+  it('nor if the server\'s copy turns out to have less', async () => {
+    const { b, tab } = await student(world(), 1, 2);
+    await tab.sync.switchTo();
+    const { call } = b.wire;
+    b.wire.call = async (path, body) => { const res = await call(path, body); delete res.doc.done[2]; return res; };
+    expect((await tab.sync.dropAside(tab.store.asides()[0])).error).toBe('failed');
+    expect(tab.store.asides()).toHaveLength(1);
+  });
+
+  it('it is known if nobody could open it again after that', async () => {
+    const onlyHere = async (before) => {
+      const w = world();
+      const { tab } = await student(w, 1);
+      await before(tab, w);
+      await tab.sync.switchTo();
+      return tab.store.asides()[0].onlyHere;
+    };
+    expect(await onlyHere(() => {})).toBe(true);
+    expect(await onlyHere((tab) => tab.sync.recoveryKey())).toBe(true); // seen, and not kept
+    expect(await onlyHere(async (tab) => { const { name } = await tab.sync.recoveryKey(); tab.store.update((d) => keepKey(d, name)); })).toBe(false);
+    expect(await onlyHere(async (tab, w) => { await browser(w).open().sync.connect((await tab.sync.pair()).code); await tab.sync.run(); })).toBe(false);
+  });
+
   it('all of that works offline too, and still nothing gets mixed up', async () => {
     const w = world();
     const { b, tab } = await student(w, 1);
@@ -624,6 +787,109 @@ describe('a shared device', () => {
     expect((await tab.sync.leave()).error).toBeUndefined();
     expect(weeks(tab)).toEqual([]);
     expect(weeks(await wiped(b))).toEqual([]);
+  });
+
+  it('and takes everything of theirs, also what an earlier semester or a damaged file left there', async () => {
+    for (const how of ['leave', 'forget']) {
+      const { b, tab } = await student(world(), 1);
+      tab.store.setName('Sam Ortiz');
+      b.storage.setItem('pal9000.name.v1', 'Sam Ortiz');
+      b.storage.setItem(`${DOC_KEY}.damaged`, '{"name":"Sam Ortiz"');
+      await tab.sync[how]();
+      expect([...b.storage.map.values()].join(), how).not.toContain('Sam');
+      expect(isEmpty(b.open().store.doc), how).toBe(true);
+    }
+  });
+});
+
+// The pages ask for the recovery key to be saved until this says that it was. To say so
+// too early is worse than anything else they could get wrong about it: then nobody is
+// told that a lost phone would take everything with it.
+describe('has the recovery key been kept?', () => {
+  const RUNS = Number(process.env.CHAOS ?? 1);
+  const keep = (tab, { name }) => tab.store.update((d) => keepKey(d, name)); // as key-card.js does
+
+  it('not by being shown: only once the student has put it somewhere, and then on every device', async () => {
+    const w = world();
+    const { b, tab } = await student(w, 1);
+    const laptop = browser(w).open();
+    await laptop.sync.connect((await tab.sync.pair()).code);
+    const say = async () => { for (const t of [tab, laptop, tab]) await t.sync.run(); return [tab.store.keyKept, laptop.store.keyKept]; };
+    expect(await say()).toEqual([false, false]);
+    const key = await tab.sync.recoveryKey();
+    expect(await say()).toEqual([false, false]);
+    expect((await wiped(b)).store.keyKept).toBe(false);
+    keep(tab, key);
+    expect(await say()).toEqual([true, true]);
+    expect((await wiped(b)).store.keyKept).toBe(true);
+    const next = await laptop.sync.recoveryKey({ replace: true });
+    expect(laptop.store.keyKept).toBe(false);
+    keep(laptop, next);
+    expect(laptop.store.keyKept).toBe(true); // at once
+    await laptop.sync.recoveryKey({ replace: true });
+    expect(await say()).toEqual([false, false]);
+  });
+
+  it('not if it never reached the student, because the answer got lost', async () => {
+    for (const replace of [false, true]) {
+      const { b, tab } = await student(world(), 1);
+      if (replace) keep(tab, await tab.sync.recoveryKey());
+      const before = tab.store.record.key;
+      b.loseAnswers = true;
+      expect((await tab.sync.recoveryKey({ replace })).error).toBe('offline');
+      await tab.settle();
+      b.loseAnswers = false;
+      await tab.wait(5_000); // it looks again by itself
+      expect(tab.store.record.key).toMatch(/^[0-9a-f]{12}$/);
+      expect(tab.store.record.key).not.toBe(before);
+      expect(tab.store.keyKept).toBe(false);
+    }
+  });
+
+  it('whatever goes wrong on the way, only if one in the student\'s hands works', { timeout: 60_000 * RUNS }, async () => {
+    const said = { yes: 0, no: 0 };
+    for (let seed = 1; seed <= 40 * RUNS; seed += 1) {
+      let s = seed;
+      const r = (n) => { s = (s * 48271) % 2147483647; return s % n; };
+      const w = world();
+      const { b: phone } = await student(w, 1);
+      const laptop = browser(w);
+      await laptop.open().sync.connect((await phone.tabs[0].sync.pair()).code);
+      const hand = [];
+      for (let i = 0; i < 14; i += 1) {
+        const b = [phone, laptop][r(2)];
+        const tab = b.tabs.at(-1);
+        const what = r(9);
+        if (what === 0) b.online = r(3) > 0;
+        else if (what === 1) b.loseAnswers = r(2) === 0;
+        else if (what < 5) {
+          const key = await tab.sync.recoveryKey({ replace: what === 4 });
+          if (!key.error) tab.shown = key;
+        } else if (what < 7 && tab.shown) {
+          hand.push(tab.shown.key);
+          keep(tab, tab.shown);
+        } else if (what === 7) await tab.wait(r(2) * 20_000);
+        else if (what === 8) {
+          tab.sync.close();
+          const back = wiped(b);
+          await b.tabs.at(-1).wait(5_000); // it asks twice before it gives up
+          await back;
+        }
+      }
+      for (const b of [phone, laptop]) [b.online, b.loseAnswers] = [true, false];
+      for (const b of [phone, laptop, phone]) await b.tabs.at(-1).sync.run();
+      const says = [phone, laptop].map((b) => b.tabs.at(-1).store.keyKept);
+      expect(says[0], `seed ${seed}`).toBe(says[1]);
+      said[says[0] ? 'yes' : 'no'] += 1;
+      if (!says[0]) continue;
+      const works = [];
+      for (const key of hand) {
+        const other = browser(w).open();
+        if (!(await other.sync.connect(key)).error) works.push(...weeks(other));
+      }
+      expect(works, `seed ${seed}`).toContain('1');
+    }
+    expect(Math.min(said.yes, said.no)).toBeGreaterThan(5);
   });
 });
 

@@ -5,7 +5,7 @@
 // Nothing here can open a record. The summary is numbers about all of them
 // together, and the copy has each one sealed, as it is stored.
 
-import { each, HttpError, json } from './api.js';
+import { each, HttpError, json, startOf } from './api.js';
 
 const DAY = 86_400_000;
 const PAGE_MAX = 3 * 1024 * 1024; // characters; the host refuses an answer over 6 MB
@@ -28,10 +28,12 @@ async function* rowsOf(keys, read) {
 
 // ---------- summary ----------
 
-// A device's visits are noted twice a day at most (`seen`), so "in the last day"
-// is right to within twelve hours.
+// Of a record, only the days are known on which it was made and on which each device
+// last used it.
 async function summary({ store, read, now, term }) {
-  const records = { all: 0, lastDay: 0, lastWeek: 0, newThisWeek: 0, withKey: 0, onSeveralDevices: 0, combined: 0, deleted: 0 };
+  const today = startOf(now);
+  const thisWeek = (day) => today - day < 7 * DAY;
+  const records = { all: 0, today: 0, thisWeek: 0, newThisWeek: 0, withKey: 0, onSeveralDevices: 0, combined: 0, deleted: 0 };
   const stored = { rows: 0, bytes: 0 };
   let first = null;
   let latest = null;
@@ -46,9 +48,9 @@ async function summary({ store, read, now, term }) {
     const visits = Object.values(row.sessions).map((s) => s.seen);
     const seen = Math.max(row.created, ...visits);
     records.all += 1;
-    if (now - seen < DAY) records.lastDay += 1;
-    if (now - seen < 7 * DAY) records.lastWeek += 1;
-    if (now - row.created < 7 * DAY) records.newThisWeek += 1;
+    if (seen === today) records.today += 1;
+    if (thisWeek(seen)) records.thisWeek += 1;
+    if (thisWeek(row.created)) records.newThisWeek += 1;
     if (row.key) records.withKey += 1;
     if (visits.filter((at) => now - at < 45 * DAY).length > 1) records.onSeveralDevices += 1; // as the student's own page counts them
     first = Math.min(first ?? row.created, row.created);

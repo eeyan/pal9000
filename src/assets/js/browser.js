@@ -1,5 +1,18 @@
 // What kind of browser this is, where it matters for keeping a student's work.
 
+// Does it keep cookies? With the data of a site blocked, Chrome keeps none and still says
+// that they are enabled. So one is tried, and taken away again.
+export function keepsCookies() {
+  try {
+    document.cookie = 'pal9000.probe=1; Path=/; SameSite=Lax; Max-Age=10';
+    const kept = document.cookie.includes('pal9000.probe=1');
+    document.cookie = 'pal9000.probe=; Path=/; Max-Age=0';
+    return kept;
+  } catch {
+    return false;
+  }
+}
+
 // Opened from the home screen, as an app of its own.
 export function installed() {
   return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;

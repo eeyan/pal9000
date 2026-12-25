@@ -1,7 +1,7 @@
 // The answer sheet: one bubble per question, filled in as the student goes.
 
 import { h } from './dom.js';
-import { position, tally } from './sitting.js';
+import { tally } from './sitting.js';
 
 const stateOf = (s, q, reveal) => {
   const pick = s.picks[q.id];
@@ -9,11 +9,11 @@ const stateOf = (s, q, reveal) => {
   return !reveal ? 'filled' : pick === q.answer ? 'right' : 'wrong';
 };
 
-// Along the top of a quiz, where the text next to it says the same.
-export function smallSheet(s, questions) {
-  const at = position(s, questions);
+// Along the top of a quiz, where the text next to it says the same. `now` is the id of
+// the question on screen.
+export function smallSheet(s, questions, now) {
   return h('ol', { class: 'sheet small', 'aria-hidden': 'true' }, tally(s, questions).ids.map((id) => h('li', {
-    class: `dot ${stateOf(s, questions.get(id), !s.atEnd)}${id === at.id ? ' now' : ''}`,
+    class: `dot ${stateOf(s, questions.get(id), !s.atEnd)}${id === now ? ' now' : ''}`,
   })));
 }
 

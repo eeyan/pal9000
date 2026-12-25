@@ -27,6 +27,7 @@ import { HttpError, json } from './api.js';
 export const FEWEST = 10;
 
 const SHARDS = 4; // rows a week's counts are spread over, so that a class finishing together doesn't queue for one
+const NONCES_KEPT = 1000; // of the latest requests: one that is sent again comes within a month
 const QUESTIONS_MAX = 40;
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -74,7 +75,7 @@ async function add({ body, ip, now, swap, limit, term }) {
   const shard = [...nonce].reduce((sum, c) => sum + c.charCodeAt(0), 0) % SHARDS;
   await swap(`${folder(term, week)}/${shard}`, (row) => (row?.nonces.includes(nonce) ? undefined : {
     counts: plus(row?.counts, countsOf(answers, missed)),
-    nonces: [...(row?.nonces ?? []), nonce],
+    nonces: [...(row?.nonces ?? []), nonce].slice(-NONCES_KEPT),
   }));
   return json(200, { ok: true });
 }

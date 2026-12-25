@@ -96,7 +96,7 @@ async function semester(seed, diary) {
     if (roll < 0.6) {
       clock += 1;
       const at = w.now + clock;
-      d.doc = addAttempt(d.doc, 1 + Math.floor(r() * 11), { at, score: 1, total: 2 }, at);
+      d.doc = addAttempt(d.doc, 1 + Math.floor(r() * 11), { at, score: 1, total: 2 });
       const sent = attempts(d.doc);
       note(`${x.i} on ${on(x)} saves ${sent.join(' ')}`);
       const res = await d.sync();

@@ -11,6 +11,7 @@ import { blobStore, quickFetch } from './store-blobs.js';
 
 export const routes = { ...adminRoutes, ...feedbackRoutes, ...statsRoutes };
 const fetch = quickFetch();
+const TOKEN_MIN = 32; // characters: one that is easier to guess counts as none
 
 // One API for each kind of deploy ("production", "deploy-preview"), and each with
 // a storage of its own, so that nothing tried out in a preview touches what
@@ -27,13 +28,14 @@ export function hostApi(context) {
 }
 
 function apiFor(where) {
+  const token = process.env.PAL_ADMIN_TOKEN?.trim() ?? '';
   const store = blobStore(() => getStore({ name: `progress-${where}`, consistency: 'strong', fetch }));
   const api = createApi({
     store,
     term: TERM.id,
     withRecords: SERVER_COPY,
     forgetAfter: TERM.forgetAfter && zoned(TERM.forgetAfter, '23:59') + 59_999, // the end of that day
-    adminToken: process.env.PAL_ADMIN_TOKEN?.trim() || null,
+    adminToken: token.length >= TOKEN_MIN ? token : null,
     routes,
     log: console.error,
   });

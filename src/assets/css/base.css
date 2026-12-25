@@ -46,26 +46,29 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
-  --page: #121417;
-  --surface: #1b1e23;
-  --rule: #343941;
-  --control: #7d848f;
-  --text: #eceae5;
-  --quiet: #b0b3b8;
-  --ink: #9cc3f5;
-  --ink-hover: #b9d5f8;
-  --on-ink: #0c1a2b;
-  --link: #9cc3f5;
-  --right: #6fd6a0;
-  --right-tint: #14291f;
-  --wrong: #ff9a94;
-  --wrong-tint: #33191b;
-  --note: #ffcf66;
-  --note-tint: #2b2310;
-  --eye-rim: #eceae5;
-  --eye-pupil: #3a2800;
-  color-scheme: dark;
+/* (Paper is always light.) */
+@media screen {
+  :root[data-theme="dark"] {
+    --page: #121417;
+    --surface: #1b1e23;
+    --rule: #343941;
+    --control: #7d848f;
+    --text: #eceae5;
+    --quiet: #b0b3b8;
+    --ink: #9cc3f5;
+    --ink-hover: #b9d5f8;
+    --on-ink: #0c1a2b;
+    --link: #9cc3f5;
+    --right: #6fd6a0;
+    --right-tint: #14291f;
+    --wrong: #ff9a94;
+    --wrong-tint: #33191b;
+    --note: #ffcf66;
+    --note-tint: #2b2310;
+    --eye-rim: #eceae5;
+    --eye-pupil: #3a2800;
+    color-scheme: dark;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -112,7 +115,7 @@ code, .code { font: 400 1em/1.5 'IBM Plex Mono', ui-monospace, monospace; }
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: var(--s5);
   padding-top: max(var(--s2), env(safe-area-inset-top)); margin-bottom: var(--s5); border-bottom: 1px solid var(--rule);
 }
-.ident { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); }
+.ident { flex: 1 1 0; min-width: min-content; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); }
 .mark {
   display: inline-flex; align-items: center; gap: var(--s3); min-height: 48px;
   font: 400 1rem/1 'Michroma', sans-serif; letter-spacing: 0.06em; color: var(--text); text-decoration: none;
@@ -137,6 +140,7 @@ a.lamp:hover { text-decoration: underline; }
 }
 
 .to-settings { display: inline-flex; align-items: center; min-height: 48px; font-size: var(--ui); }
+.to-settings[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
 .tabs { flex: 1 0 100%; display: flex; flex-wrap: wrap; column-gap: var(--s5); }
 .tabs a {
   display: inline-flex; align-items: center; gap: var(--s2); min-height: 48px; margin-bottom: -1px;
@@ -150,6 +154,7 @@ a.lamp:hover { text-decoration: underline; }
 }
 @media (min-width: 45rem) {
   .site-head { flex-wrap: nowrap; }
+  .ident { flex: none; }
   .tabs { order: 1; flex: 1; justify-content: center; }
   .to-settings { order: 2; }
 }
@@ -169,6 +174,7 @@ a.lamp:hover { text-decoration: underline; }
 }
 .site-foot nav { display: flex; flex-wrap: wrap; column-gap: var(--s5); }
 .site-foot a { padding: var(--s3) 0; }
+.site-foot [aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
 .site-foot p { margin: var(--s2) 0 0; }
 
 /* ---------- things to press and fill in ---------- */
@@ -185,6 +191,8 @@ a.lamp:hover { text-decoration: underline; }
 .btn.danger { color: var(--wrong); border-color: var(--wrong); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s3); }
+/* Large text on a small screen: the words need the room more than the edges do. */
+@container page (max-width: 13em) { .panel, .btn { padding-inline: var(--s2); } }
 
 /* A button that reads as a link. */
 .link { font: inherit; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; text-align: left; }
@@ -219,6 +227,6 @@ thead th { color: var(--quiet); font-weight: 400; border-bottom-color: var(--con
   .eye { forced-color-adjust: none; }
 }
 @media print {
-  .tabs, .to-settings, .lamp, .site-foot, .notices, .dock, .skip { display: none; }
+  .tabs, .to-settings, .lamp, a.lamp, .site-foot, .notices, .dock, .skip { display: none; }
   body { background: none; }
 }

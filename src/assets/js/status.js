@@ -5,7 +5,7 @@
 // `weeks` is what the site has: [{ week, title, ids }] (bank/index.js).
 
 import { bestAttempt, dueIds, nextDueAt, sitting } from './doc.js';
-import { currentSet, dueBy, goalFor, isOpen, opensAt, testAt } from './term.js';
+import { currentSet, dueBy, goalFor, isOpen, opensAt, zoned } from './term.js';
 
 const DAY = 86_400_000;
 export const SUBMIT_SOON_DAYS = 7;
@@ -31,14 +31,15 @@ export function weekStatus(doc, w, now) {
   return { state, answered, total, best, needed: goalFor(best?.total ?? total), opens: opensAt(w.week) };
 }
 
-// What the record for a set says, boiled down: it changes only when the record
-// does. Kept when the student marks a set as submitted.
+// What a record shows that matters: which weeks are complete. Kept when the student
+// marks it as submitted. A better score in one of those weeks changes the record too,
+// but that is no reason to submit it again.
 export function markOf(doc, set) {
-  return set.weeks.map((week) => { const b = bestAttempt(doc, week); return b ? `${week}:${b.score}/${b.total}` : `${week}:-`; }).join(' ');
+  return `complete: ${set.weeks.filter((week) => isComplete(bestAttempt(doc, week))).join(' ') || 'none'}`;
 }
 
 // → { complete, of, due, daysLeft, over, submitted }
-//   submitted: null, 'yes', or 'changed' when the record has got better since
+//   submitted: null, 'yes', or 'changed' when more weeks are complete since
 export function setStatus(doc, set, now) {
   const due = dueBy(set);
   const handed = doc.handed[set.set];
@@ -52,9 +53,9 @@ export function setStatus(doc, set, now) {
   };
 }
 
-// The one thing to do now. → { kind, week?, set?, left?, due? }
+// The one thing to do now. → { kind, week?, set?, left?, best?, due? }
 //   'submit'    the record is ready and its test is near
-//   'resume'    a week was started: `left` questions to go
+//   'resume'    a week was started: `left` questions to go. `best` is its result from before, or null
 //   'start'     an open week not done yet
 //   'again'     a week finished under the score that completes it
 //   'practice'  the test is near: take a practice test
@@ -72,7 +73,7 @@ export function nextStep(doc, weeks, now) {
     return { kind: 'submit', set, due };
   }
   const started = mine.find((w) => w.state === 'started');
-  if (started) return { kind: 'resume', week: started.week, left: started.total - started.answered, due };
+  if (started) return { kind: 'resume', week: started.week, left: started.total - started.answered, best: started.best, due };
   const fresh = mine.find((w) => w.state === 'new');
   if (fresh) return { kind: 'start', week: fresh.week, due };
   const below = mine.find((w) => w.state === 'below');
@@ -82,11 +83,17 @@ export function nextStep(doc, weeks, now) {
   return { kind: 'clear', next: nextDueAt(doc, open.flatMap((w) => w.ids)) };
 }
 
-// A practice test opens two weeks before its test, or when the test has no date
-// yet, once all of its weeks are open. It stays open afterwards.
+// The day a practice test opens, two weeks before its test, as 'YYYY-MM-DD'; null while
+// that has no date.
+export function practiceTestDay(set) {
+  return set.testDate && new Date(Date.parse(set.testDate) - PRACTICE_TEST_DAYS * DAY).toISOString().slice(0, 10);
+}
+
+// It is open from the beginning of that day, or without a date, once all of its weeks
+// are open. It stays open afterwards.
 export function practiceTestOpen(set, openWeeks, now) {
   const has = openWeeks.filter((w) => set.weeks.includes(w.week));
   if (!has.length) return false;
-  const at = testAt(set);
-  return at === null ? has.length === set.weeks.length : now > at - PRACTICE_TEST_DAYS * DAY;
+  const day = practiceTestDay(set);
+  return day ? now >= zoned(day) : has.length === set.weeks.length;
 }

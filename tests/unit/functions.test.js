@@ -13,7 +13,7 @@ import { T0, TERM, world } from './server-kit.js';
 
 const DAY = 86_400_000;
 const TERM_FILE = '../../src/assets/js/term.js';
-const TOKEN = 'the-instructors-token';
+const TOKEN = 'the-instructors-token-for-these-tests';
 const weeks = (d) => Object.keys(progressOf(d.doc));
 const nonce = () => crypto.randomUUID().replaceAll('-', '');
 
@@ -77,7 +77,7 @@ async function deploy() {
   };
 }
 async function finish(d, week) {
-  d.doc = addAttempt(d.doc, week, { at: Date.now(), score: 8, total: 10 }, Date.now());
+  d.doc = addAttempt(d.doc, week, { at: Date.now(), score: 8, total: 10 });
   return d.sync();
 }
 const ask = (d, what, body) => d.call(`admin/${what}`, body, { headers: { authorization: `Bearer ${TOKEN}` } });
@@ -137,6 +137,13 @@ describe('the API on the host', () => {
     expect(await ask(d, 'summary')).toMatchObject({ status: 503, error: 'not-configured' });
   });
 
+  it('does not take one that is short enough to guess', async () => {
+    vi.stubEnv('PAL_ADMIN_TOKEN', 'pal9000');
+    const { browser } = await deploy();
+    const answer = await browser().call('admin/summary', {}, { headers: { authorization: 'Bearer pal9000' } });
+    expect(answer).toMatchObject({ status: 503, error: 'not-configured' });
+  });
+
   it('lets the instructor in with the token, also if it was pasted with a line break', async () => {
     vi.stubEnv('PAL_ADMIN_TOKEN', `${TOKEN}\n`);
     const { browser } = await deploy();
@@ -162,7 +169,7 @@ describe('the API on the host', () => {
     await finish(d, 1);
     const { key } = await d.call('key');
     down = true;
-    d.doc = addAttempt(d.doc, 2, { at: T0, score: 3, total: 10 }, T0);
+    d.doc = addAttempt(d.doc, 2, { at: T0, score: 3, total: 10 });
     const [health, saved, joined] = await Promise.all([
       d.call('health', {}, { method: 'GET' }),
       d.call('sync', { doc: d.doc }, { ip: '203.0.113.77' }),
@@ -181,7 +188,7 @@ describe('with the server copy turned off', () => {
     vi.stubEnv('PAL_ADMIN_TOKEN', TOKEN);
     const { browser } = await deploy();
     const d = browser();
-    d.doc = addAttempt(d.doc, 1, { at: T0, score: 8, total: 10 }, T0);
+    d.doc = addAttempt(d.doc, 1, { at: T0, score: 8, total: 10 });
     for (const path of ['sync', 'sync/', 'pair', 'key', 'join', 'leave', 'copies', 'erase']) {
       expect(await d.call(path, { doc: d.doc }), path).toMatchObject({ status: 404, error: 'not-found' });
     }
@@ -203,7 +210,7 @@ describe('the nightly run', () => {
     await d.call('pair');
     vi.setSystemTime(T0 + DAY);
     expect(await night()).toBeUndefined();
-    expect(said.mock.calls).toEqual([['tidied up', { codes: 1, copies: 0, records: 0 }]]);
+    expect(said.mock.calls).toEqual([['tidied up', { codes: 1, copies: 0, records: 0, messages: 0 }]]);
     expect(await ask(d, 'summary')).toMatchObject({ records: { all: 1 }, tidied: { at: T0 + DAY, codes: 1 } });
     d.wipeStorage();
     await d.sync();
@@ -238,7 +245,7 @@ describe('the nightly run', () => {
     const w = world();
     const start = async (...done) => {
       const d = w.device();
-      for (const week of done) { d.doc = addAttempt(d.doc, week, { at: w.now, score: 5, total: 10 }, w.now); await d.sync(); }
+      for (const week of done) { d.doc = addAttempt(d.doc, week, { at: w.now, score: 5, total: 10 }); await d.sync(); }
       return d;
     };
     const idOf = (d) => d.pass.split('.')[0];
@@ -253,7 +260,7 @@ describe('the nightly run', () => {
     await leaver.call('key');
     for (let n = 0; n < 33; n += 1) {
       w.now += DAY;
-      for (const d of [steady, here]) { d.doc = addAttempt(d.doc, 1 + (n % 11), { at: w.now, score: 5, total: 10 }, w.now); await d.sync(); }
+      for (const d of [steady, here]) { d.doc = addAttempt(d.doc, 1 + (n % 11), { at: w.now, score: 5, total: 10 }); await d.sync(); }
       if (n % 11 === 0) await steady.call('pair');
     }
     await steady.call('key', { replace: true });

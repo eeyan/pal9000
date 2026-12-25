@@ -96,6 +96,7 @@ describe('when the host misbehaves', () => {
       expect(await store.set('acct/a', { n: 1 })).toBe(true);
       expect((await store.get('acct/a')).value).toEqual({ n: 1 });
       expect(await store.list('acct/')).toEqual(['acct/a']);
+      await host.settled; // a write without a condition that shows up after this would bring the row back
       await store.delete('acct/a');
       expect(await store.get('acct/a')).toBeNull();
     }

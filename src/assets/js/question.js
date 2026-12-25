@@ -2,7 +2,7 @@
 // the results of a week or a practice test, and in the study guide.
 
 import { h, svg } from './dom.js';
-import { setNote, setStar } from './doc.js';
+import { NOTE_MAX, noteOf, noteParts, setNote, setStar } from './doc.js';
 import { reportProblem } from './report.js';
 import { arrange, gist, splitStem } from './sitting.js';
 
@@ -51,21 +51,38 @@ addEventListener('pagehide', saveNotes, true);
 // A question to think about, and a place to write the answer down. The note comes
 // back wherever the question does.
 export function reflection(q, store) {
-  const note = store.doc.notes[q.id]?.text ?? '';
-  const field = h('textarea', { rows: 3, maxlength: 600, id: `${q.id}-note`, 'aria-describedby': `${q.id}-note-hint` });
-  field.value = note;
+  const field = h('textarea', { rows: 3, maxlength: NOTE_MAX, id: `${q.id}-note`, 'aria-describedby': `${q.id}-note-hint` });
+  // What the field shows, and which of the stored texts that is, as they were then
+  // (setNote). What another tab or device writes meanwhile is something else, so it stays.
+  let shown;
+  let place;
+  const show = () => {
+    shown = noteOf(store.doc, q.id);
+    place = { over: noteParts(store.doc, q.id) };
+    field.value = shown;
+  };
+  show();
   let timer = null;
   const save = () => {
     clearTimeout(timer);
     unsaved.delete(save);
-    store.update((d, now) => setNote(d, q.id, field.value, now));
+    if (field.value === shown) return;
+    store.update((d, now) => {
+      const next = setNote(d, q.id, field.value, now, place);
+      const begun = Object.keys(noteParts(next, q.id)).find((at) => !(at in noteParts(d, q.id)));
+      if (begun) place = { at: begun, over: {} };
+      return next;
+    });
+    shown = field.value;
   };
+  // Before anything is typed: the latest there is.
+  field.addEventListener('focus', () => { if (field.value === shown && shown !== noteOf(store.doc, q.id)) show(); });
   field.addEventListener('input', () => { unsaved.add(save); clearTimeout(timer); timer = setTimeout(save, 800); });
   field.addEventListener('change', save);
   return [
     q.reflect && [h('h4', {}, 'Reflection question'), h('p', {}, q.reflect)],
-    h('details', { class: 'more note', open: note !== '' },
-      h('summary', {}, note ? 'Your note' : 'Write a note'),
+    h('details', { class: 'more note', open: shown !== '' },
+      h('summary', {}, shown ? 'Your note' : 'Write a note'),
       h('label', { class: 'sr-only', for: field.id }, 'Your note on this question'),
       field,
       h('p', { class: 'small', id: `${q.id}-note-hint` }, 'Saved with your progress. Only you can see it.')),

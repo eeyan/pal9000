@@ -83,7 +83,6 @@ async function fromNetwork(answer, patience) {
 
 async function page(event) {
   const answer = Promise.resolve(event.preloadResponse).then((res) => res ?? fetch(event.request));
-  event.waitUntil(answer.catch(() => {})); // it may still arrive, and tell that the connection is back
   const { pathname } = new URL(event.request.url);
   const copy = await stored(pathname.endsWith('/') || pathname.includes('.') ? pathname : `${pathname}/`);
   try {
@@ -91,6 +90,9 @@ async function page(event) {
     if (res.status >= 500) throw new Error(`HTTP ${res.status}`);
     return res;
   } catch (err) {
+    // Is the connection back for the next page? The worker has to ask by itself:
+    // Safari drops its own request for a page that has been answered from here.
+    if (stalled) event.waitUntil(fetch(event.request.url, { cache: 'no-store' }).then((res) => res.arrayBuffer()).then(() => { stalled = false; }, () => {}));
     const instead = copy ?? await stored('/offline/');
     if (instead) return instead;
     throw err;

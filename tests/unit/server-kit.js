@@ -1,10 +1,11 @@
 // A fake world for the API: storage in memory, a clock we control, and
 // "devices" that keep cookies the way a browser does.
+import { TERM as THIS } from '../../src/assets/js/term.js';
 import { createApi } from '../../server/api.js';
 import { memoryStore } from '../../server/store-memory.js';
 import { emptyDoc, merge, parseDoc } from '../../src/assets/js/doc.js';
 
-export const TERM = 'SP2027';
+export const TERM = THIS.id;
 export const T0 = Date.parse('2027-02-02T18:00:00Z');
 
 export function world({ store = memoryStore(), ...options } = {}) {

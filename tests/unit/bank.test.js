@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as yaml from 'js-yaml';
 import { lintQuestion, lintWeek } from '../../src/lib/bank-lint.js';
-import { loadBank, WEEK_FILE_RE } from '../../src/lib/bank.js';
+import { forStudents, loadBank, printed, WEEK_FILE_RE } from '../../src/lib/bank.js';
 
 const QUESTIONS_DIR = join(import.meta.dirname, '../../content/questions');
 const weekFiles = readdirSync(QUESTIONS_DIR).filter((f) => WEEK_FILE_RE.test(f));
@@ -63,6 +63,24 @@ describe('the question bank', () => {
   it('opens its weeks in order, starting with week 1', () => {
     const live = loadBank().weeks.map((w) => w.week);
     expect(live).toEqual(live.map((_, i) => i + 1));
+  });
+});
+
+describe('printed', () => {
+  it.each([
+    ['"Does IT matter?" asks Carr\'s article.', '“Does IT matter?” asks Carr’s article.'],
+    ['The banks\' old systems ("legacy")\n  don\'t go away.', 'The banks’ old systems (“legacy”) don’t go away.'],
+    ['She writes: "The \'strategic\' label sells."', 'She writes: “The ‘strategic’ label sells.”'],
+    ['"\'Free\' cash flow", in the \'90s', '“‘Free’ cash flow”, in the ’90s'],
+    ['In \'10 Reasons\' and [\'IT\']', 'In ‘10 Reasons’ and [‘IT’]'],
+  ])('%s', (typed, wanted) => {
+    expect(printed(typed)).toBe(wanted);
+  });
+
+  it('no quotation in the bank is left open', () => {
+    const texts = ({ stem, options, feedback, reflect = '' }) => [stem, reflect, ...options.map((o) => o.text), ...Object.values(feedback)];
+    const open = (text) => !/^(“”)*$/.test(text.replace(/[^“”]/g, ''));
+    expect(problems(all.filter((q) => !retired(q)), (q) => texts(forStudents(q)).filter(open))).toEqual([]);
   });
 });
 

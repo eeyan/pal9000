@@ -3,7 +3,7 @@
 // up to date.
 
 import weeks from './bank/index.js';
-import { embeddedHere, installed } from './browser.js';
+import { embeddedHere, installed, keepsCookies } from './browser.js';
 import { countVisit } from './count.js';
 import { dueIds, isEmpty } from './doc.js';
 import { $, $$, fill, h } from './dom.js';
@@ -28,7 +28,7 @@ const storage = {
 export const store = createStore({ storage });
 // A browser that keeps neither storage nor cookies would never find its way back
 // to a copy on the server, so none is made, and nothing is called saved.
-export const sync = createSync({ store, serverCopy: SERVER_COPY && (store.kept || navigator.cookieEnabled) });
+export const sync = createSync({ store, serverCopy: SERVER_COPY && (store.kept || keepsCookies()) });
 export const outbox = createOutbox({ storage, store });
 
 // Resolves once it is known what this student has done. With nothing on this
@@ -60,6 +60,8 @@ store.subscribe(({ switched }) => {
   if (switched) setTimeout(() => (goingTo ? location.assign(goingTo) : location.reload()), 0);
 });
 
+const link = (href, text) => h('a', { href }, text);
+
 // ---------- header ----------
 
 const LAMP = {
@@ -77,7 +79,8 @@ const LAMP = {
 // How saving is going, in a word or two, wherever that is shown.
 function drawLamps(nodes) {
   const { status } = sync.state;
-  const [text, light] = LAMP[status] ?? ['', 'on'];
+  const [words, light] = LAMP[status] ?? ['', 'on'];
+  const text = words === 'On this device only' && !store.kept ? 'Not saved' : words;
   document.documentElement.dataset.lamp = !store.kept && status !== 'saved' ? 'warn' : light;
   for (const node of nodes) {
     node.hidden = text === '';
@@ -91,22 +94,28 @@ export function lampText() {
   return node;
 }
 
+// What is saved online can still get lost: if nothing but this browser can open it.
+export const onlyHere = () => sync.state.status === 'saved' && store.record?.devices === 1 && !store.keyKept;
+
 // The same as a sentence, for the end of a week: is it safe to close this?
-function savedText() {
+function savedWords() {
   const { status } = sync.state;
-  if (status === 'saved') return `Saved online, ${moment(store.syncedAt)}.`;
-  if (status === 'saving' || status === 'checking') return 'Saving…';
-  if (status === 'device') return store.kept ? 'Saved on this device.' : 'Not saved: this browser does not store anything.';
-  return store.kept ? 'Saved on this device only, not online yet.' : 'Not saved yet.';
+  if (status === 'saved') return [`Saved online, ${moment(store.syncedAt)}.`, onlyHere() && [' Only this browser can open it until you save your ', link('/settings/#key', 'recovery key'), '.']];
+  if (status === 'saving' || status === 'checking') return ['Saving…'];
+  if (status === 'device') return [store.kept ? 'Saved on this device.' : 'Not saved: this browser does not store anything.'];
+  return [store.kept ? 'Saved on this device only, not online yet.' : 'Not saved yet.'];
 }
 
 export function savedLine() {
-  return h('p', { class: 'saved-line', 'data-saved-line': true }, savedText());
+  return h('p', { class: 'saved-line', 'data-saved-line': true }, savedWords());
 }
 
 function drawHeader() {
   drawLamps($$('[data-lamp-text]'));
-  for (const node of $$('[data-saved-line]')) if (node.textContent !== savedText()) node.textContent = savedText();
+  for (const node of $$('[data-saved-line]')) {
+    const now = savedLine();
+    if (node.textContent !== now.textContent) node.replaceWith(now);
+  }
   const due = dueNow().length;
   const badge = $('#due-count');
   if (!badge) return;
@@ -127,8 +136,6 @@ export function notice(name, ...content) {
   if (old) old.replaceWith(line);
   else box?.append(line);
 }
-
-const link = (href, text) => h('a', { href }, text);
 
 function drawNotices() {
   const { status } = sync.state;

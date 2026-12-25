@@ -1,7 +1,7 @@
 // A week's page: its questions, one at a time, and how it went.
 
 import { dueNow, keepOpenWhile, openWeeks, outbox, ready, savedLine, started, store, sync } from './app.js';
-import { addAttempt, bestAttempt, sitting } from './doc.js';
+import { addAttempt, bestAttempt, isQueued, lastFinished, sitting } from './doc.js';
 import { $, fill, goTo, h } from './dom.js';
 import { keyCard } from './key-card.js';
 import { lookBackAt } from './question.js';
@@ -16,18 +16,19 @@ import { count, date, onDay } from './words.js';
 const data = JSON.parse($('#week-data').textContent);
 const { week } = data;
 const questions = new Map(data.questions.map((q) => [q.id, q]));
+const key = `week-${week}`;
 const root = $('#quiz');
 
 const quiz = createQuiz(root, {
   store,
-  key: `week-${week}`,
+  key,
   questions,
   mode: 'week',
   back: { href: '/', text: 'All weeks' },
   complete(doc, s, now) {
     countWeek(outbox, { week, doc, sitting: s, questions });
     const { right, total } = tally(s, questions);
-    return addAttempt(doc, week, { at: now, score: right, total }, now);
+    return addAttempt(doc, week, { at: now, score: right, total });
   },
   finish,
   note() {
@@ -69,14 +70,14 @@ function results(box, { right, total, missed = [], s = null, arriving = false })
   if (!arriving) goTo(title);
 }
 
+// (Not those that are finished with, when the student looks at an old result.)
 function comingBack(missed) {
-  const due = (ids) => Math.min(...ids.map((id) => store.doc.review[id]?.due ?? Infinity));
-  if (!missed.length) {
-    const at = due([...questions.keys()]);
-    return Number.isFinite(at) ? `All correct. These questions will come back for review ${onDay(at, store.now())}.` : 'All correct.';
-  }
-  const which = missed.length === 1 ? 'The question you missed' : `The ${missed.length} questions you missed`;
-  return `${which} will come back for review ${onDay(due(missed), store.now())}.`;
+  const waiting = (missed.length ? missed : [...questions.keys()]).map((id) => store.doc.review[id]).filter((x) => x && isQueued(x));
+  const when = waiting.length > 0 && onDay(Math.min(...waiting.map((x) => x.due)), store.now());
+  if (!missed.length) return when ? `All correct. These questions will come back for review ${when}.` : 'All correct.';
+  if (!when) return null;
+  const which = waiting.length < missed.length ? count(waiting.length, 'question') : missed.length === 1 ? 'The question you missed' : `The ${missed.length} questions you missed`;
+  return `${which} will come back for review ${when}.`;
 }
 
 // What to do next: one button for that, and the way to try again.
@@ -106,7 +107,11 @@ function setLine() {
 
 function open() {
   const best = bestAttempt(store.doc, week);
-  if (sitting(store.doc, `week-${week}`)) quiz.show({ arriving: true });
+  const s = sitting(store.doc, key);
+  const done = lastFinished(store.doc, key);
+  // A complete week shows its result, even if a few answers from before that have come
+  // in from another device. (They are there when the student takes the week again.)
+  if (s) quiz.show({ arriving: true, at: isComplete(best) && done?.filed >= s.t ? done.at : null });
   else if (best) results(root, { right: best.score, total: best.total, arriving: true });
   else begin({ arriving: true });
 }

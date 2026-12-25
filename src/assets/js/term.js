@@ -1,9 +1,10 @@
 // Everything that changes from one semester to the next. Nothing else in the
 // site, the API or the scripts names a semester, a date or a week number.
 //
-// Starting a new one: `npm run new-term` (docs/RUNBOOK.md). It archives the old
-// question bank and rewrites this file. Progress, completion codes and storage
-// are all keyed by TERM.id, so last semester's can never mix with this one's.
+// Starting a new one: `npm run new-term` (docs/RUNBOOK.md). Progress, completion
+// codes and storage are all keyed by TERM.id, so last semester's can never mix with
+// this one's. The build stops at anything in here that can't be right
+// (src/lib/semester.js).
 //
 // The browser, the API, the Eleventy build and the scripts all import this, so
 // keep it free of dependencies and side effects.
@@ -26,13 +27,13 @@ export const TERM = {
 // nothing? false makes the whole site device-only, and its wording follows.
 export const SERVER_COPY = true;
 
-// Weeks are grouped into sets. A set closes with a test, and students hand in
-// their completion log once per set.
+// Weeks are grouped into sets. A set closes with a test, and students submit their
+// completion record once per set.
 //
 //   test       the test's name, as it reads mid-sentence
 //   testDate   'YYYY-MM-DD', or null until it is known
 //   testTime   'HH:MM' it starts (24-hour)
-//   due        last day to hand the log in; null means the day of the test
+//   due        last day to submit the record; null means the day of the test
 //   handInUrl  link to the assignment in the LMS, once it exists
 export const SETS = [
   { set: 1, weeks: [1, 2, 3, 4, 5], test: 'Test 1', testDate: null, testTime: '18:00', due: null, handInUrl: null },
@@ -91,7 +92,7 @@ export function testAt(s) {
   return s.testDate ? zoned(s.testDate, s.testTime) : null;
 }
 
-// The end of the last day to hand a set in.
+// The end of the last day to submit the record for a set.
 export function dueBy(s) {
   const date = s.due ?? s.testDate;
   return date ? zoned(date, '23:59') + 59_999 : null;
@@ -105,7 +106,7 @@ export function testFor(week, now) {
   return sets.map(testAt).find((at) => at !== null && at > now) ?? null;
 }
 
-// The set students are working toward: the first whose hand-in isn't over.
+// The set students are working toward: the first that can still be submitted.
 export function currentSet(now) {
   return SETS.find((s) => { const by = dueBy(s); return by === null || by >= now; }) ?? SETS.at(-1);
 }

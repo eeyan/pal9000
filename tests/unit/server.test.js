@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { memoryStore } from '../../server/store-memory.js';
-import { addAttempt, clearAll, emptyDoc, isEmpty, progressOf, recordAnswer, setNote } from '../../src/assets/js/doc.js';
+import { addAttempt, clearReview, emptyDoc, isEmpty, noteOf, progressOf, queuedIds, recordAnswer, setNote } from '../../src/assets/js/doc.js';
 import { T0, TERM, world } from './server-kit.js';
 
 const DAY = 86_400_000;
-const finish = (doc, week, score = 9, at = T0 + week * 1000) => addAttempt(doc, week, { at, score, total: 10 }, at);
+const finish = (doc, week, score = 9, at = T0 + week * 1000) => addAttempt(doc, week, { at, score, total: 10 });
 const weeks = (d) => Object.keys(progressOf(d.doc));
 const kinds = (w) => [...w.store.rows.keys()].map((k) => k.split('/')[0]).sort();
 // A device with these weeks finished and saved.
@@ -35,7 +35,7 @@ describe('saving', () => {
     const d = w.device();
     d.doc = finish(d.doc, 1);
     const r = await d.sync();
-    expect(r).toMatchObject({ status: 200, record: { devices: 1, key: false, since: T0 } });
+    expect(r).toMatchObject({ status: 200, record: { devices: 1, key: null } });
     expect(d.setCookie).toMatch(/^__Host-pal=[\w-]+\.[\w-]+; Path=\/; Max-Age=34560000; HttpOnly; SameSite=Lax; Secure$/);
   });
 
@@ -49,7 +49,7 @@ describe('saving', () => {
     w.now += 8 * DAY;
     await d.sync();
     expect(weeks(d)).toEqual(['1', '2']);
-    expect(d.doc.notes['w01-q01'].text).toBe('cost leadership is not low price');
+    expect(noteOf(d.doc, 'w01-q01')).toBe('cost leadership is not low price');
   });
 
   it('a device whose cookie is gone stays on its record, next to the others', async () => {
@@ -93,12 +93,27 @@ describe('saving', () => {
     expect(await kept(d)).toEqual(['1']);
   });
 
-  it('a clear reaches the server and stays cleared', async () => {
-    const w = world();
-    const d = await student(w, 1);
-    d.doc = clearAll(d.doc, T0 + 5000);
-    await d.sync();
-    expect(await kept(d)).toEqual([]);
+  // Whatever was cleared, and whatever a clock said when that was done.
+  it('connecting two devices never takes work away from either', async () => {
+    const miss = (doc, id, at) => recordAnswer(doc, id, { correct: false, pick: 'A', mode: 'week' }, at);
+    const queued = (doc) => queuedIds(doc).sort();
+    for (const [clears, ahead] of [['phone', 0], ['laptop', 0], ['phone', 400 * DAY], ['laptop', 400 * DAY]]) {
+      const w = world();
+      const [phone, laptop] = [await student(w, 1, 2), await student(w, 3)];
+      phone.doc = miss(phone.doc, 'w01-q01', T0);
+      laptop.doc = miss(laptop.doc, 'w03-q01', T0);
+      const it = clears === 'phone' ? phone : laptop;
+      it.doc = clearReview(it.doc, T0 + ahead + 5000);
+      await phone.sync();
+      await laptop.sync();
+      w.now += 60_000;
+      await phone.invite(laptop);
+      await phone.sync();
+      for (const d of [phone, laptop]) {
+        expect(await kept(d), clears).toEqual(['1', '2', '3']);
+        expect(queued(d.doc), clears).toEqual([clears === 'phone' ? 'w03-q01' : 'w01-q01']);
+      }
+    }
   });
 });
 
@@ -115,20 +130,6 @@ describe('copies', () => {
     expect((await d.call('copies')).copies).toEqual(['2027-02-03']);
     const { doc } = await d.call('copies', { copy: '2027-02-03' });
     expect(Object.keys(doc.done)).toEqual(['1']);
-  });
-
-  it('a clear made by mistake can be undone, even for work from the same hour', async () => {
-    const w = world();
-    const d = await student(w, 1);
-    d.doc = finish(d.doc, 2);
-    await d.sync();
-    w.now += 60_000;
-    d.doc = clearAll(d.doc, w.now);
-    await d.sync();
-    expect(await kept(d)).toEqual([]);
-    const [latest] = (await d.call('copies')).copies;
-    expect(latest).toBe('2027-02-02T180100');
-    expect(Object.keys((await d.call('copies', { copy: latest })).doc.done)).toEqual(['1', '2']);
   });
 
   it('nobody else can read them', async () => {
@@ -148,6 +149,22 @@ describe('copies', () => {
 });
 
 describe('what is stored', () => {
+  // The completion record that a student hands in has the minute of every result.
+  it('of when a student was here only the day is known, by the calendar of the class', async () => {
+    const w = world();
+    w.now = Date.parse('2027-02-03T03:12:34.567Z'); // Tuesday evening in New York
+    const d = await student(w, 1);
+    await d.call('key');
+    const phone = w.device();
+    await d.invite(phone);
+    d.doc = finish(d.doc, 2);
+    await d.sync();
+    await student(w, 5).then((other) => other.call('erase', { confirm: true }));
+    expect([...w.store.rows.keys()].filter((key) => key.startsWith('snap/')).map((key) => key.split('/').at(-1))).toEqual(['2027-02-02']);
+    const numbers = JSON.stringify([...w.store.rows.values()].map((row) => JSON.parse(row.json))).match(/\b1\d{12}\b/g).map(Number);
+    expect(new Set(numbers)).toEqual(new Set([Date.parse('2027-02-02')]));
+  });
+
   it('nothing about the student or their work can be read from the storage', async () => {
     const w = world();
     const d = w.device();
@@ -159,6 +176,9 @@ describe('what is stored', () => {
     for (const secret of ['Jordan', 'w01-q03', 'score', d.pass.split('.')[1], key, code, '10.0.0.1']) {
       expect(all.includes(secret), secret).toBe(false);
     }
+    // The minute in which a code ends, but not whose it is.
+    const pairing = [...w.store.rows].filter(([name]) => name.startsWith('pair/')).map(([, row]) => JSON.parse(row.json));
+    expect(pairing).toEqual([{ box: expect.any(String), until: w.now + 15 * 60_000 }]);
   });
 
   it('a record can\'t be opened by moving pieces of storage around', async () => {
@@ -287,14 +307,37 @@ describe('the recovery key', () => {
   it('brings everything back after a total loss, and is the same each time it is shown', async () => {
     const w = world();
     const a = await student(w, 1);
-    const { key } = await a.call('key');
+    expect((await a.sync()).record.key).toBe(null);
+    const { key, name } = await a.call('key');
     expect(key).toMatch(/^[0-9A-HJKMNP-TV-Z]{20}$/);
-    expect((await a.call('key')).key).toBe(key);
-    expect((await a.sync()).record.key).toBe(true);
+    expect(name).toMatch(/^[0-9a-f]{12}$/);
+    expect(await a.call('key')).toMatchObject({ key, name });
+    expect((await a.sync()).record.key).toBe(name);
     a.wipeEverything();
     await a.join(key.match(/.{4}/g).join(' ').toLowerCase());
     expect(weeks(a)).toEqual(['1']);
     expect((await a.call('key')).key).toBe(key);
+  });
+
+  it('counts as kept once a device was connected with it, and a new one does not', async () => {
+    const w = world();
+    const a = await student(w, 1);
+    const { key, name } = await a.call('key');
+    expect((await a.sync()).doc.keys).toEqual({});
+    const b = w.device();
+    await a.invite(b); // with a code from the other device
+    expect((await b.sync()).doc.keys).toEqual({});
+    for (const c of [w.device(), await student(w, 2)]) {
+      const { doc, record } = await c.join(key);
+      expect([Object.keys(doc.keys), record.key]).toEqual([[name], name]);
+    }
+    const stored = () => [...w.store.rows].filter(([row]) => row.startsWith('acct/')).map(([, row]) => JSON.parse(row.json).docs);
+    const was = stored();
+    await w.device().join(key);
+    expect(stored()).toEqual(was); // it is known already, so nothing is written
+    const { name: next } = await a.call('key', { replace: true });
+    const { doc, record } = await a.sync();
+    expect([Object.keys(doc.keys), record.key]).toEqual([[name], next]);
   });
 
   it('still works after its record was combined into another', async () => {
@@ -393,7 +436,7 @@ describe('leaving', () => {
     expect(a.cookie).toBeNull();
     for (const d of [b, c]) expect(await d.sync()).toMatchObject({ status: 410, error: 'erased' });
     for (const key of keys) expect((await w.device().join(key)).error).toBe('wrong-code');
-    for (const [, row] of w.store.rows) expect(JSON.parse(row.json)).toEqual({ v: 1, id: expect.any(String), gone: w.now });
+    for (const [, row] of w.store.rows) expect(JSON.parse(row.json)).toEqual({ v: 1, id: expect.any(String), gone: Date.parse('2027-02-03') });
     expect(w.store.rows.size).toBe(2);
     // The way on from there: let go of the erased record, then start over.
     await b.call('leave');
@@ -448,6 +491,26 @@ describe('the front door', () => {
   });
 });
 
+it('a record has room for many semesters, but not without end', async () => {
+  const w = world();
+  const d = await student(w, 1);
+  const long = (n) => Array.from({ length: 60 }, (_, i) => i).reduce((doc, i) => setNote(doc, `w0${n}-q${String(i + 1).padStart(2, '0')}`, `${n}`.repeat(6000), T0), emptyDoc(TERM));
+  let last;
+  for (const n of [1, 2, 3]) last = await d.call('sync', { doc: long(n) });
+  expect(last).toMatchObject({ status: 413, error: 'too-large' });
+  expect(await kept(d)).toEqual(['1']); // and what is there stays, with the way to it
+  expect((await d.call('sync', { doc: finish(emptyDoc(TERM), 2) })).status).toBe(200);
+});
+
+it('a device just connected is let in, however many there were today', async () => {
+  const w = world();
+  const d = await student(w, 1);
+  let latest;
+  for (let i = 0; i < 30; i += 1) { latest = w.device(); await d.invite(latest); } // eslint-disable-line no-await-in-loop
+  expect((await latest.sync()).status).toBe(200);
+  expect((await latest.sync()).record.devices).toBe(24);
+});
+
 describe('housekeeping', () => {
   it('forgets used-up codes, old copies and last semester', async () => {
     const w = world();
@@ -465,7 +528,7 @@ describe('housekeeping', () => {
     expect(kinds(w)).toEqual(['acct', 'key']);
     expect((await w.device().join(key)).status).toBe(200);
 
-    const next = world({ store: w.store, term: 'FA2027' });
+    const next = world({ store: w.store, term: 'FA2099' });
     next.now = w.now + DAY;
     await next.api.tidy();
     expect(kinds(w)).toEqual(['acct', 'key']); // still a record, no longer any of last semester's progress

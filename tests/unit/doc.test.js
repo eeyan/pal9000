@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  addAttempt, addTest, adopt, bestAttempt, clearAll, clearReview, dueAt, dueIds, emptyDoc, endSitting, fileSitting,
-  GRADUATED, isEmpty, merge, missedIds, moveOnInSitting, nextDueAt, NOTE_MAX, parseDoc, pickInSitting, progressOf,
+  addAttempt, addTest, adopt, bestAttempt, clearedIds, clearReview, contains, dueAt, dueIds, emptyDoc, fileSitting,
+  GRADUATED, isEmpty, keepKey, lastFinished, merge, missedIds, moveOnInSitting, nextDueAt, noteIds, noteOf, noteParts, parseDoc, pickInSitting, progressOf,
   queuedIds, recordAnswer, recordGuess, reviewDays, same, setHanded, setNote, setStar, since, sitting, starredIds,
-  startSitting, studyDay,
+  startSitting, studyDay, unclearReview,
 } from '../../src/assets/js/doc.js';
 
 process.env.TZ = 'America/New_York';
@@ -32,21 +32,23 @@ function randomDoc(r) {
     switch (r.int(12)) {
       case 0: case 1: case 2: {
         const total = r.pick([3, 4]);
-        d = addAttempt(d, r.pick([1, 2]), { at: now, score: r.int(total + 1), total }, now);
+        d = addAttempt(d, r.pick([1, 2]), { at: now, score: r.int(total + 1), total });
         break;
       }
-      case 3: d = addTest(d, { at: now, score: 1, total: 2, label: r.pick(['Set 1', 'Set 2']) }, now); break;
+      case 3: d = r.int(3) ? addTest(d, { at: now, score: 1, total: 2, label: r.pick(['Set 1', 'Set 2']) }) : keepKey(d, r.pick(['0a1b2c3d4e5f', 'ffffffffffff'])); break;
       case 4: d = setStar(d, id, r.int(2) === 0, now); break;
-      case 5: d = setNote(d, id, r.pick(['because', 'cost', '']), now); break;
+      // Written at once, or typed on in the same text.
+      case 5: d = setNote(d, id, r.pick(['because', 'cost', '']), now, r.int(3) ? {} : { at: r.pick(noteParts(d, id)), over: [] }); break;
       case 6: {
         const key = r.pick(['week-1', 'review']);
-        if (r.int(3) === 0) d = startSitting(d, key, { ids: IDS }, now);
-        for (let k = r.int(4); k > 0; k -= 1) d = pickInSitting(d, key, r.pick(IDS), r.pick(['A', 'B', 'C']), now);
-        if (r.int(4) === 0) d = r.pick([(x) => endSitting(x, key), (x) => fileSitting(x, key), (x) => moveOnInSitting(x, key, now)])(d);
+        const start = (x) => startSitting(x, key, { ids: r.pick([IDS, IDS, IDS.slice(1)]) }, now);
+        if (r.int(3) === 0) d = start(d);
+        for (let k = r.int(4); k > 0; k -= 1) d = pickInSitting(d, key, r.pick(sitting(d, key)?.ids ?? IDS), r.pick(['A', 'B', 'C']), now);
+        if (r.int(4) === 0) d = r.pick([start, (x) => fileSitting(x, key, now), (x) => moveOnInSitting(x, key, now)])(d);
         break;
       }
       case 7: if (r.int(3) === 0) d = clearReview(d, now); else d = setHanded(d, r.pick([1, 2]), r.pick(['a', 'b', null]), now); break;
-      case 8: if (r.int(5) === 0) d = clearAll(d, now); else d = recordGuess(d, id, now); break;
+      case 8: if (r.int(5) === 0) d = unclearReview(d, now); else d = recordGuess(d, id, now); break;
       default: {
         // Some answers come days later, so that due items and review days happen too.
         const when = now + r.pick([0, 0, DAY, 2 * DAY, 8 * DAY]);
@@ -66,8 +68,9 @@ function randomFamily(r, n) {
     for (let i = 0; i < 1 + r.int(3); i += 1) {
       const key = r.pick(['week-1', 'review']);
       const now = T0 + 10_000 + r.int(5) * 1000;
-      d = r.int(5) === 0 ? clearAll(d, now) : pickInSitting(sitting(d, key) ? d : startSitting(d, key, { ids: IDS }, now), key, r.pick(IDS), r.pick(['A', 'B']), now);
-      if (r.int(5) === 0) d = r.int(2) ? endSitting(d, key) : fileSitting(d, key);
+      if (!sitting(d, key)) d = startSitting(d, key, { ids: IDS }, now);
+      d = pickInSitting(d, key, r.pick(sitting(d, key).ids), r.pick(['A', 'B']), now);
+      if (r.int(5) === 0) d = r.int(2) ? startSitting(d, key, { ids: IDS }, now) : fileSitting(d, key, now);
     }
     return d;
   });
@@ -115,23 +118,25 @@ describe('merge: the laws that make sync safe', () => {
     expect(isEmpty(since(doc, doc))).toBe(true);
   });
 
-  forAll('a finished week is never lost and never gets worse, unless the student cleared it', (r) => {
+  forAll('nothing that is in one of the copies is missing afterwards, whatever the clocks said', (r) => {
     const [a, b] = [randomDoc(r), randomDoc(r)];
     const m = merge(a, b);
+    expect([contains(m, a), contains(m, b), contains(a, m)]).toEqual([true, true, same(a, m)]);
     for (const side of [a, b]) {
-      for (const [week, list] of Object.entries(side.done)) {
-        for (const rec of list.filter((x) => x.t > m.cleared.all)) {
-          const kept = m.done[week]?.find((x) => x.at === rec.at && x.score === rec.score);
-          expect(kept, `week ${week}`).toBeTruthy();
-        }
+      for (const part of ['tests', 'review', 'seen', 'days', 'stars', 'notes', 'handed', 'open', 'keys']) {
+        for (const key of Object.keys(side[part])) expect(m[part][key], `${part} ${key}`).toBeTruthy();
       }
-      if (side.cleared.all === m.cleared.all) {
-        for (const [week, best] of Object.entries(progressOf(side))) {
-          const now = bestAttempt(m, week);
-          expect(now.score / now.total).toBeGreaterThanOrEqual(best.score / best.total);
-          if (now.score / now.total === best.score / best.total) expect(now.at).toBeLessThanOrEqual(best.at);
-        }
+      for (const [week, list] of Object.entries(side.done)) for (const x of list) expect(m.done[week], `week ${week}`).toContainEqual(x);
+      for (const [key, { starts }] of Object.entries(side.open)) {
+        for (const at of Object.keys(starts)) expect(m.open[key].starts[at] ?? m.open[key].gone.includes(Number(at)), `${key} ${at}`).toBeTruthy();
       }
+      // Nor does a week get worse, or a day of review stop counting.
+      for (const [week, best] of Object.entries(progressOf(side))) {
+        const now = bestAttempt(m, week);
+        expect(now.score / now.total).toBeGreaterThanOrEqual(best.score / best.total);
+        if (now.score / now.total === best.score / best.total) expect(now.at).toBeLessThanOrEqual(best.at);
+      }
+      expect(reviewDays(m)).toEqual(expect.arrayContaining(reviewDays(side)));
     }
   });
 
@@ -147,7 +152,7 @@ describe('merge: the laws that make sync safe', () => {
     const now = T0 - r.int(2) * DAY;
     const m = setStar(setNote(merge(a, b), id, 'my newest note', now), id, true, now);
     const again = merge(merge(m, a), b);
-    expect(again.notes[id].text).toBe('my newest note');
+    expect(noteOf(again, id)).toBe('my newest note');
     expect(again.stars[id].on).toBe(true);
   });
 
@@ -158,22 +163,22 @@ describe('merge: the laws that make sync safe', () => {
 
 describe('attempts', () => {
   it('keeps every attempt and reports the best', () => {
-    let d = addAttempt(emptyDoc(TERM), 1, { ...REC, score: 6 }, T0);
-    d = addAttempt(d, 1, { ...REC, at: T0 + DAY, score: 9 }, T0 + DAY);
-    d = addAttempt(d, 1, { ...REC, at: T0 + 2 * DAY, score: 7 }, T0 + 2 * DAY);
+    let d = addAttempt(emptyDoc(TERM), 1, { ...REC, score: 6 });
+    d = addAttempt(d, 1, { ...REC, at: T0 + DAY, score: 9 });
+    d = addAttempt(d, 1, { ...REC, at: T0 + 2 * DAY, score: 7 });
     expect(d.done[1].length).toBe(3);
     expect(bestAttempt(d, 1)).toMatchObject({ score: 9, at: T0 + DAY });
   });
 
   it('a tie keeps the date the score was first earned', () => {
-    let d = addAttempt(emptyDoc(TERM), 1, REC, T0);
-    d = addAttempt(d, 1, { ...REC, at: T0 + 60 * DAY }, T0 + 60 * DAY);
+    let d = addAttempt(emptyDoc(TERM), 1, REC);
+    d = addAttempt(d, 1, { ...REC, at: T0 + 60 * DAY });
     expect(bestAttempt(d, 1).at).toBe(T0);
   });
 
   it('compares by share correct, so a week that gained a question ranks fairly', () => {
-    let d = addAttempt(emptyDoc(TERM), 1, { ...REC, score: 9, total: 10 }, T0);
-    d = addAttempt(d, 1, { ...REC, at: T0 + DAY, score: 9, total: 12 }, T0 + DAY);
+    let d = addAttempt(emptyDoc(TERM), 1, { ...REC, score: 9, total: 10 });
+    d = addAttempt(d, 1, { ...REC, at: T0 + DAY, score: 9, total: 12 });
     expect(bestAttempt(d, 1).total).toBe(10);
   });
 });
@@ -289,6 +294,76 @@ describe('the review ladder', () => {
   });
 });
 
+describe('notes', () => {
+  const Q = 'w01-q01';
+  const write = (d, text, now, place) => setNote(d, Q, text, now, place);
+  const first = () => write(emptyDoc(TERM), 'cost', T0);
+
+  it('a new text takes the place of the old one, on every device', () => {
+    const d = write(first(), 'cost, and focus', T0 + 1000);
+    expect(noteOf(d, Q)).toBe('cost, and focus');
+    expect(noteOf(merge(d, first()), Q)).toBe('cost, and focus');
+    const emptied = write(d, '  ', T0 + 2000);
+    expect([noteOf(emptied, Q), noteIds(emptied)]).toEqual(['', []]);
+    expect(noteOf(merge(emptied, d), Q)).toBe('');
+    expect(noteOf(write(emptied, 'again', T0 + 3000), Q)).toBe('again');
+  });
+
+  it('two that were written before the devices heard of each other are both there', () => {
+    const [phone, laptop] = [write(first(), 'on the phone', T0 + 1000), write(first(), 'on the laptop', T0 + 9000)];
+    const both = merge(phone, laptop);
+    expect(noteOf(both, Q)).toBe('on the phone\n\non the laptop');
+    expect(parseDoc(JSON.parse(json(both)), TERM)).toEqual(both);
+    // Until the student has made one of them, having seen both. The same text twice is one.
+    const one = write(both, 'on both', T0 + 10_000);
+    expect(noteOf(merge(merge(one, phone), laptop), Q)).toBe('on both');
+    expect(noteOf(merge(write(first(), 'same', T0 + 1), write(first(), 'same', T0 + 2)), Q)).toBe('same');
+    // Emptied on one, changed on the other: the change stays.
+    expect(noteOf(merge(write(first(), '', T0 + 9000), phone), Q)).toBe('on the phone');
+  });
+
+  it('a page left open replaces what it showed, and not what has been written elsewhere since', () => {
+    const over = noteParts(first(), Q); // what the page shows
+    const since_ = write(first(), 'from class', T0 + 5000);
+    const d = write(since_, 'typed later', T0 + 9000, { over });
+    expect(noteOf(d, Q)).toBe('from class\n\ntyped later');
+  });
+
+  it('typing on is still the same text, and leaves nothing behind', () => {
+    let d = write(first(), 'on', T0 + 1000);
+    const [at] = Object.keys(noteParts(d, Q));
+    for (const [i, text] of ['one', 'one and', 'one and two'].entries()) d = write(d, text, T0 + 2000 + i, { at, over: {} });
+    expect(noteOf(d, Q)).toBe('one and two');
+    expect(Object.keys(d.notes[Q].gone).length).toBe(1);
+    expect(noteOf(merge(d, write(first(), 'on', T0 + 1000)), Q)).toBe('one and two');
+    // Unless the student has put it behind them on another device meanwhile: then it is a new one, next to that.
+    const other = write(d, 'rewritten', T0 + 60_000);
+    expect(noteOf(write(other, 'one and two, three', T0 + 61_000, { at, over: {} }), Q)).toBe('rewritten\n\none and two, three');
+  });
+
+  it('what is typed on, after another device has seen a part of it and replaced that, stays', () => {
+    const laptop = write(emptyDoc(TERM), 'cost', T0);
+    const [at] = Object.keys(noteParts(laptop, Q));
+    const phone = write(laptop, 'focus', T0 + 60_000);
+    // The laptop hasn't heard of the phone, and its clock is a minute behind.
+    const typedOn = write(laptop, 'cost, as in the case', T0 + 1000, { at, over: {} });
+    const both = merge(phone, typedOn);
+    expect(noteOf(both, Q)).toBe('cost, as in the case\n\nfocus');
+    expect(parseDoc(JSON.parse(json(both)), TERM)).toEqual(both);
+    // Two tabs, where one has shown an earlier state of what the other is typing.
+    expect(noteOf(write(typedOn, 'cost?', T0 + 9000, { over: noteParts(laptop, Q) }), Q)).toBe('cost, as in the case\n\ncost?');
+    // Once the student has seen it, it can be replaced.
+    const one = write(both, 'cost and focus', T0 + 90_000);
+    expect(noteOf(merge(merge(one, typedOn), phone), Q)).toBe('cost and focus');
+  });
+
+  it('without a change, nothing is written', () => {
+    const d = first();
+    for (const place of [{}, { at: Object.keys(noteParts(d, Q))[0], over: {} }, { over: noteParts(d, Q) }]) expect(write(d, ' cost ', T0 + 1000, place)).toBe(d);
+    expect(write(emptyDoc(TERM), '', T0)).toEqual(emptyDoc(TERM));
+  });
+});
+
 describe('review days', () => {
   const ids = Array.from({ length: 8 }, (_, i) => `w01-q0${i + 1}`);
   const missed = () => ids.reduce((d, id) => say(d, id, false, 'week', T0), emptyDoc(TERM));
@@ -307,6 +382,14 @@ describe('review days', () => {
     expect(reviewDays(one)).toEqual(['2027-02-03']);
   });
 
+  it('goes on counting when another device has done less that day', () => {
+    const next = T0 + DAY;
+    const laptop = ids.slice(0, 5).reduce((d, id) => say(d, id, true, 'review', next), missed());
+    const phone = say(missed(), ids[7], true, 'review', next + 60_000);
+    expect(reviewDays(phone)).toEqual([]);
+    expect(reviewDays(merge(laptop, phone))).toEqual(['2027-02-03']);
+  });
+
   it('answering what was not due does not count', () => {
     let d = missed();
     for (const id of ids) d = say(d, id, true, 'practice', T0 + 1000);
@@ -314,72 +397,91 @@ describe('review days', () => {
   });
 });
 
-describe('clearing', () => {
+describe('clearing the review list', () => {
+  const Q = 'w01-q01';
   const full = () => {
-    let d = say(emptyDoc(TERM), 'w01-q01', false, 'week', T0);
-    d = setNote(setStar(d, 'w01-q01', true, T0), 'w01-q01', 'why', T0);
-    d = startSitting(d, 'week-2', { ids: ['w02-q01'] }, T0);
-    d = setHanded(d, 1, 'W1 9/10', T0);
-    d = say(d, 'w01-q01', false, 'review', T0 + DAY / 2, { pick: 'B' });
-    return addTest(addAttempt(d, 1, REC, T0), { at: T0, score: 5, total: 10, label: 'Set 1' }, T0);
+    const d = setNote(setStar(say(emptyDoc(TERM), Q, false, 'week', T0), Q, true, T0), Q, 'why', T0);
+    return addAttempt(say(d, 'w01-q02', true, 'week', T0), 1, REC);
   };
 
-  it('clearing the queue keeps everything else', () => {
+  it('empties it, on every device, and touches nothing else', () => {
     const d = clearReview(full(), T0 + 1000);
-    expect(queuedIds(d)).toEqual([]);
-    expect(progressOf(d)[1].score).toBe(9);
-    expect(starredIds(d)).toEqual(['w01-q01']);
+    expect([queuedIds(d), clearedIds(d)]).toEqual([[], [Q, 'w01-q02']]);
+    expect(queuedIds(merge(full(), d))).toEqual([]);
+    expect({ ...d, review: 0 }).toEqual({ ...full(), review: 0 });
+    expect(parseDoc(JSON.parse(json(d)), TERM)).toEqual(d);
   });
 
-  it('clearing everything reaches other devices, and does not come back from them', () => {
-    const phone = full();
-    const laptop = clearAll(phone, T0 + 1000);
-    expect(isEmpty(laptop)).toBe(true);
-    expect(isEmpty(merge(phone, laptop))).toBe(true);
+  it('leaves alone what this device has not heard of, however wrong its clock is', () => {
+    const phone = say(emptyDoc(TERM), 'w02-q01', false, 'week', T0 + 60_000);
+    const laptop = clearReview(full(), T0 + 365 * DAY);
+    expect(queuedIds(merge(phone, laptop))).toEqual(['w02-q01']);
   });
 
-  it('work done after a clear is kept, even if the clear was made on a clock a day fast', () => {
-    const cleared = clearAll(full(), T0 + DAY);
-    let d = addAttempt(cleared, 2, { ...REC, at: T0 + 2000 }, T0 + 2000);
-    d = say(d, 'w02-q01', false, 'week', T0 + 2000);
-    const m = merge(d, full());
-    expect(progressOf(m)[2].at).toBe(T0 + 2000);
-    expect(progressOf(m)[1]).toBeUndefined();
-    expect(queuedIds(m)).toEqual(['w02-q01']);
+  it('can be undone, each question where it was', () => {
+    const before = full();
+    const d = unclearReview(clearReview(before, T0 + 1000), T0 + 2000);
+    expect(queuedIds(d)).toEqual(queuedIds(before));
+    expect(nextDueAt(d)).toBe(nextDueAt(before));
+    expect(clearedIds(d)).toEqual([]);
+    expect(queuedIds(merge(d, clearReview(before, T0 + 1000)))).toEqual(queuedIds(before));
   });
 
-  it('restoring a saved copy after a clear brings it all back', () => {
-    const backup = full();
-    const d = adopt(clearAll(backup, T0 + DAY), backup, T0 + DAY + 1000);
-    expect(progressOf(d)[1]).toMatchObject({ at: T0, score: 9 });
-    expect(queuedIds(d)).toEqual(['w01-q01']);
-    expect(d.seen['w01-q01'].wrong.map((w) => w.pick)).toEqual(['B', null]);
-    expect(starredIds(d)).toEqual(['w01-q01']);
-    expect(d.handed[1].mark).toBe('W1 9/10');
-    // …and stays back after meeting the device that cleared.
-    const m = merge(d, clearAll(backup, T0 + DAY));
-    expect(progressOf(m)[1].at).toBe(T0);
-    expect(m.seen['w01-q01'].wrong.length).toBe(2);
-    expect(parseDoc(JSON.parse(JSON.stringify(d)), TERM)).toEqual(d);
+  it('holds until a question is answered again', () => {
+    const d = clearReview(full(), T0 + 1000);
+    expect(queuedIds(say(d, Q, true, 'week', T0 + DAY))).toEqual([Q]);
+    expect(queuedIds(say(d, Q, false, 'practice', T0 + DAY))).toEqual([Q]);
+    expect(queuedIds(say(d, Q, true, 'practice', T0 + DAY))).toEqual([]);
+    expect(queuedIds(recordGuess(d, Q, T0 + DAY))).toEqual([Q]);
+  });
+
+  it('is not the same as having finished with a question', () => {
+    let d = say(emptyDoc(TERM), Q, true, 'week', T0);
+    d = say(d, Q, true, 'review', T0 + 7 * DAY);
+    expect(clearedIds(clearReview(d, T0 + 8 * DAY))).toEqual([]);
   });
 });
 
-describe('restoring (adopt)', () => {
+describe('adding a copy (adopt)', () => {
+  const Q = 'w01-q01';
+
   it('adds weeks without removing or lowering anything', () => {
-    const mine = addAttempt(emptyDoc(TERM), 1, REC, T0);
-    let theirs = addAttempt(emptyDoc(TERM), 1, { ...REC, at: T0 + 5, score: 4 }, T0);
-    theirs = addAttempt(theirs, 3, { ...REC, at: T0 + 9 }, T0);
+    const mine = addAttempt(emptyDoc(TERM), 1, REC);
+    let theirs = addAttempt(emptyDoc(TERM), 1, { ...REC, at: T0 + 5, score: 4 });
+    theirs = addAttempt(theirs, 3, { ...REC, at: T0 + 9 });
     const d = adopt(mine, theirs, T0 + DAY);
     expect(progressOf(d)[1].score).toBe(9);
     expect(progressOf(d)[3].at).toBe(T0 + 9);
   });
 
-  it('keeps this device review schedule where both have one', () => {
-    const mine = say(emptyDoc(TERM), 'w01-q01', false, 'week', T0 + DAY);
-    const theirs = say(say(emptyDoc(TERM), 'w01-q01', true, 'week', T0), 'w01-q02', false, 'week', T0);
+  it('keeps the later review schedule where both have one', () => {
+    const mine = say(emptyDoc(TERM), Q, false, 'week', T0 + DAY);
+    const theirs = say(say(emptyDoc(TERM), Q, true, 'week', T0), 'w01-q02', false, 'week', T0);
     const d = adopt(mine, theirs, T0 + 2 * DAY);
-    expect(d.review['w01-q01'].idx).toBe(0);
-    expect(queuedIds(d).sort()).toEqual(['w01-q01', 'w01-q02']);
+    expect(d.review[Q].idx).toBe(0);
+    expect(queuedIds(d).sort()).toEqual([Q, 'w01-q02']);
+  });
+
+  it('brings back what was taken away since, and keeps what was written since', () => {
+    const copy = setNote(setNote(setStar(say(emptyDoc(TERM), Q, false, 'week', T0), Q, true, T0), Q, 'why', T0), 'w01-q02', 'old', T0);
+    let d = setNote(setStar(clearReview(copy, T0 + DAY), Q, false, T0 + DAY), Q, '', T0 + DAY);
+    d = setNote(d, 'w01-q02', 'new', T0 + DAY);
+    const back = adopt(d, copy, T0 + 2 * DAY);
+    expect([queuedIds(back), starredIds(back), noteOf(back, Q), noteOf(back, 'w01-q02')]).toEqual([[Q], [Q], 'why', 'new']);
+    // …and that also holds for the device on which it was taken away.
+    expect(merge(d, back)).toEqual(back);
+    expect(parseDoc(JSON.parse(json(back)), TERM)).toEqual(back);
+  });
+
+  forAll('has everything that was in either', (r) => {
+    const [mine, copy] = [randomDoc(r), randomDoc(r)];
+    const d = adopt(mine, copy, T0 + 30 * DAY);
+    expect(starredIds(d).sort()).toEqual([...new Set([...starredIds(mine), ...starredIds(copy)])].sort());
+    for (const side of [mine, copy]) {
+      for (const id of noteIds(side)) expect(noteOf(d, id)).toBeTruthy();
+      for (const [week, list] of Object.entries(side.done)) for (const x of list) expect(d.done[week]).toContainEqual(x);
+    }
+    expect(json(adopt(d, copy, T0 + 31 * DAY))).toBe(json(d)); // twice changes nothing
   });
 
   it('refuses another term', () => {
@@ -388,7 +490,7 @@ describe('restoring (adopt)', () => {
 });
 
 describe('parseDoc', () => {
-  const good = () => addAttempt(say(emptyDoc(TERM), 'w01-q01', false, 'week', T0), 1, REC, T0);
+  const good = () => addAttempt(say(emptyDoc(TERM), 'w01-q01', false, 'week', T0), 1, REC);
 
   it('rejects what is not a progress document for this term', () => {
     for (const bad of [null, 1, 'x', [], {}, { v: 2, term: TERM }, { v: 3 }, { v: 3, term: 'x' }]) expect(() => parseDoc(bad)).toThrow();
@@ -402,22 +504,33 @@ describe('parseDoc', () => {
     raw.done['2'] = [{ at: 'yesterday' }, null, { ...REC, score: 99 }, { ...REC }];
     raw.done.x = [REC];
     raw.stars = 7;
-    raw.notes = { 'w01-q01': { text: 5, t: 1 } };
-    raw.open = { 'week-1': { over: 5, starts: { 6: { nonsense: true }, x: {} } }, 'week-2': { starts: null } };
+    raw.notes = { 'w01-q01': { gone: {}, texts: { 7: { text: 5, t: 7 }, 8: null } }, 'w01-q02': { gone: { x: 1, 2: 'x', 3: 5 }, texts: { 3: { text: 'gone', t: 5 }, 4: { text: 'fine', t: 4 } } }, 'w01-q03': 'x' };
+    raw.open = { 'week-1': { gone: [5, 'x'], starts: { 6: { nonsense: true }, x: {} } }, 'week-2': { starts: null }, constructor: { gone: [5] } };
     raw.extra = 'ride along';
     const d = parseDoc(raw, TERM);
     expect(Object.keys(d.review)).toEqual(['w01-q01']);
     expect(d.done[2].length).toBe(1);
     expect(Object.keys(d.done)).toEqual(['1', '2']);
     expect(d.stars).toEqual({});
-    expect(d.notes).toEqual({});
-    expect(d.open).toEqual({ 'week-1': { over: 5, gone: [], starts: {} } });
+    expect(d.notes).toEqual({ 'w01-q02': { gone: { 3: 5 }, texts: { 4: { text: 'fine', t: 4 } } } });
+    expect(d.open).toEqual({ 'week-1': { gone: [5], starts: {} }, 'week-2': { gone: [], starts: {} } });
     expect(d.extra).toBeUndefined();
   });
 
   it('has no room for a name, an email or a code', () => {
-    const d = parseDoc({ ...good(), name: { value: 'Jordan', t: 1 }, email: 'j@example.edu', done: { 1: [{ ...REC, name: 'Jordan', code: '0WDFS4-DG9QGM', t: 1 }] } });
-    expect(JSON.stringify(d)).not.toMatch(/Jordan|example\.edu|0WDFS4/);
+    const d = parseDoc({
+      ...good(), name: { value: 'Jordan', t: 1 }, email: 'j@example.edu', done: { 1: [{ ...REC, name: 'Jordan', code: '0WDFS4-DG9QGM', t: 1 }] },
+      keys: { 'Jordan Rivera': { kept: true }, '7K3M9QX2ABCDEFGH1234': { kept: true }, '0a1b2c3d4e5f': { kept: true, key: '7K3M9QX2ABCDEFGH1234' } },
+    });
+    expect(JSON.stringify(d)).not.toMatch(/Jordan|example\.edu|0WDFS4|7K3M/);
+    expect(d.keys).toEqual({ '0a1b2c3d4e5f': { kept: true } });
+  });
+
+  it('keeps in mind which texts of a note were put behind, also if none is left', () => {
+    const note = (gone, texts = {}) => parseDoc({ ...emptyDoc(TERM), notes: { 'w01-q01': { gone, texts } } });
+    const [behind, old] = [note({ 5: 9 }), note({}, { 5: { text: 'old', t: 9 } })];
+    expect(noteOf(merge(behind, old), 'w01-q01')).toBe('');
+    expect(note({ 5: 0 }).notes).toEqual({}); // no moment at all
   });
 
   it('is safe against prototype keys', () => {
@@ -427,20 +540,20 @@ describe('parseDoc', () => {
     expect({}.idx).toBeUndefined();
   });
 
-  it('caps notes', () => {
-    const d = parseDoc({ v: 3, term: TERM, notes: { 'w01-q01': { text: 'x'.repeat(5000), t: 1 } } });
-    expect(d.notes['w01-q01'].text.length).toBe(NOTE_MAX);
+  it('caps notes, far above what can be typed', () => {
+    const d = parseDoc({ v: 3, term: TERM, notes: { 'w01-q01': { gone: {}, texts: { 1: { text: 'x'.repeat(50_000), t: 1 } } } } });
+    expect(noteOf(d, 'w01-q01').length).toBe(20_000);
   });
 });
 
 describe('sittings in progress', () => {
   const KEY = 'week-1';
   const Q = ['w01-q01', 'w01-q02', 'w01-q03'];
-  const begin = () => startSitting(emptyDoc(TERM), KEY, { ids: Q, label: 'Week 1' }, T0);
+  const begin = () => startSitting(emptyDoc(TERM), KEY, { ids: Q }, T0);
 
   it('keeps first and second picks apart, and what is on screen', () => {
     let d = pickInSitting(begin(), KEY, Q[0], 'B', T0 + 1);
-    expect(sitting(d, KEY)).toMatchObject({ picks: { [Q[0]]: 'B' }, again: {}, on: Q[0], label: 'Week 1' });
+    expect(sitting(d, KEY)).toMatchObject({ picks: { [Q[0]]: 'B' }, again: {}, on: Q[0] });
     d = moveOnInSitting(d, KEY, T0 + 2);
     expect(sitting(d, KEY).on).toBeNull();
     d = pickInSitting(d, KEY, Q[0], 'C', T0 + 3);
@@ -457,16 +570,16 @@ describe('sittings in progress', () => {
 
   it('an old tab cannot bring back what the student has put behind them', () => {
     const d = begin();
-    const left = endSitting(d, KEY);
     const stale = pickInSitting(d, KEY, Q[0], 'A', T0 + 60_000);
-    expect(sitting(merge(left, stale), KEY)).toBeNull();
     const next = startSitting(d, KEY, { ids: Q }, T0 + 5);
-    expect(sitting(merge(next, stale), KEY).picks).toEqual({});
+    expect(sitting(merge(next, stale), KEY)).toMatchObject({ at: T0 + 5, picks: {} });
   });
 
-  it('starting again always counts as newer, even on a slow clock', () => {
-    const d = startSitting(endSitting(begin(), KEY), KEY, { ids: Q }, T0 - DAY);
-    expect(sitting(merge(d, begin()), KEY)).toMatchObject({ at: T0 + 1 });
+  it('starting again is a new one also in the same millisecond, or on a clock that has gone back', () => {
+    const again = startSitting(begin(), KEY, { ids: Q }, T0);
+    expect(sitting(merge(again, begin()), KEY).at).toBe(T0 + 1);
+    const back = pickInSitting(startSitting(begin(), KEY, { ids: Q }, T0 - DAY), KEY, Q[1], 'C', T0 - DAY + 1);
+    expect(sitting(merge(back, begin()), KEY)).toMatchObject({ at: T0 - DAY, picks: { [Q[1]]: 'C' } });
   });
 
   // answers(start time, 'AB'): a sitting begun then, with these answers to the first questions.
@@ -486,32 +599,74 @@ describe('sittings in progress', () => {
   });
 
   it('a week finished on one device leaves the half-done one on another alone, and the other way around', () => {
-    const phone = fileSitting(answers(T0, 'BCD'), KEY);
+    const phone = fileSitting(answers(T0, 'BCD'), KEY, T0 + 9);
     const laptop = answers(T0 + 60_000, 'A');
     const both = merge(phone, laptop);
     expect(sitting(both, KEY)).toMatchObject({ at: T0 + 60_000, filed: 0, picks: { [Q[0]]: 'A' } });
     // The phone still has its results on screen.
     expect(sitting(both, KEY, T0)).toMatchObject({ at: T0, filed: T0 + 3, picks: { [Q[2]]: 'D' } });
+    expect(lastFinished(both, KEY).at).toBe(T0);
     // Finishing that one too leaves the latest.
-    expect(sitting(fileSitting(both, KEY), KEY).at).toBe(T0 + 60_000);
+    expect(sitting(fileSitting(both, KEY, T0 + DAY), KEY).at).toBe(T0 + 60_000);
   });
 
   it('a week that was wiped from the browser after it was finished, and begun anew, goes on', () => {
-    const server = fileSitting(answers(T0, 'BCD'), KEY);
+    const server = fileSitting(answers(T0, 'BCD'), KEY, T0 + 9);
     const afresh = answers(T0 + DAY, 'AA');
     expect(sitting(merge(server, afresh), KEY).picks).toEqual({ [Q[0]]: 'A', [Q[1]]: 'A' });
   });
 
-  it('of two practice tests with other questions, the one further along comes first, then the other', () => {
-    const [long, short] = [answers(T0, 'AAA', { ids: ['w02-q01', 'w02-q02', 'w02-q03', 'w02-q04'] }), answers(T0 + DAY, 'B')];
-    const both = merge(long, short);
-    expect(sitting(both, KEY)).toMatchObject({ at: T0, ids: ['w02-q01', 'w02-q02', 'w02-q03', 'w02-q04'] });
-    const later = fileSitting(both, KEY);
-    expect(sitting(later, KEY)).toMatchObject({ at: T0 + DAY, picks: { [Q[0]]: 'B' } });
+  it('starting again on one device leaves alone what was begun on another, which this one has never heard of', () => {
+    const phone = answers(T0, 'BC'); // in a tunnel
+    const done = fileSitting(answers(T0 + 60_000, 'BCD'), KEY, T0 + 60_009);
+    const again = answers(T0 + 120_000, 'A', { from: done });
+    const both = merge(phone, again);
+    expect(sitting(both, KEY, T0).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
+    expect(sitting(both, KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
+    // Nor does it matter if the laptop's clock was a year ahead when it finished.
+    const ahead = answers(T0 + 120_000, 'A', { from: fileSitting(answers(T0 + 365 * DAY, 'BCD'), KEY, T0 + 365 * DAY) });
+    expect(sitting(merge(phone, ahead), KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
+  });
+
+  it('of two practice tests with other questions, the one on screen stays, else the one used last; then the other', () => {
+    const other = ['w02-q01', 'w02-q02', 'w02-q03', 'w02-q04'];
+    const both = merge(answers(T0, 'AAA', { ids: other }), answers(T0 + DAY, 'B'));
+    expect(sitting(both, KEY)).toMatchObject({ at: T0 + DAY, picks: { [Q[0]]: 'B' } });
+    expect(sitting(both, KEY, T0)).toMatchObject({ at: T0, ids: other });
+    // With a result for one, or after starting over in it, the other still waits.
+    expect(sitting(fileSitting(both, KEY, T0 + 2 * DAY, T0 + DAY), KEY)).toMatchObject({ at: T0, ids: other });
+    const over = startSitting(both, KEY, { ids: Q }, T0 + 2 * DAY, T0);
+    expect(Object.keys(over.open[KEY].starts).map(Number)).toEqual([T0 + DAY, T0 + 2 * DAY]);
+  });
+
+  it('in a week, answers count also if a question was added or taken out before it was begun on the other device', () => {
+    const phone = answers(T0, 'BC');
+    const laptop = answers(T0 + DAY, 'D', { ids: [Q[2], Q[1]] }); // without the first one
+    expect(sitting(merge(phone, laptop), KEY)).toMatchObject({ at: T0 + DAY, picks: { [Q[1]]: 'C', [Q[2]]: 'D' } });
+    expect(sitting(merge(phone, laptop), KEY, T0).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C', [Q[2]]: 'D' });
+    // Once it has its result, nothing is left over that would look like a new try.
+    expect(sitting(fileSitting(merge(phone, laptop), KEY, T0 + 2 * DAY, T0), KEY)).toMatchObject({ at: T0, filed: T0 + DAY + 1 });
+  });
+
+  it('two practice tests that share a question keep their answers, and their results, apart', () => {
+    const [mine, theirs] = [[Q[0], Q[1]], [Q[1], Q[2]]];
+    const test = (ids, picks, at) => [...picks].reduce((d, pick, i) => pickInSitting(d, 'test-1', ids[i], pick, at + i + 1), startSitting(emptyDoc(TERM), 'test-1', { ids, atEnd: true }, at));
+    const both = merge(test(mine, 'A', T0), test(theirs, 'BC', T0 + DAY));
+    expect(sitting(both, 'test-1', T0).picks).toEqual({ [Q[0]]: 'A' });
+    expect(sitting(both, 'test-1', T0 + DAY).picks).toEqual({ [Q[1]]: 'B', [Q[2]]: 'C' });
+    // Finishing one leaves the other as it was.
+    const filed = fileSitting(pickInSitting(both, 'test-1', Q[1], 'D', T0 + 2 * DAY, T0), 'test-1', T0 + 2 * DAY, T0);
+    expect(sitting(filed, 'test-1')).toMatchObject({ at: T0 + DAY, filed: 0, picks: { [Q[1]]: 'B', [Q[2]]: 'C' } });
+    const [few, more] = [test(theirs, 'B', T0 + DAY), test(mine, 'AD', T0)]; // all of `few` is in `mine`, too
+    expect(sitting(fileSitting(merge(few, more), 'test-1', T0 + 2 * DAY, T0), 'test-1')).toMatchObject({ at: T0 + DAY, picks: { [Q[1]]: 'B' } });
+    // The same test, begun as one and gone on with on two devices, adds up like a week.
+    const one = test(mine, 'A', T0);
+    const [x, y] = [pickInSitting(one, 'test-1', Q[1], 'B', T0 + 50), one];
+    expect(sitting(merge(x, y), 'test-1').picks).toEqual({ [Q[0]]: 'A', [Q[1]]: 'B' });
   });
 
   it('a second round after the first is a new start, for whoever knows of the first', () => {
-    const first = fileSitting(answers(T0, 'BCD'), KEY);
+    const first = fileSitting(answers(T0, 'BCD'), KEY, T0 + 9);
     const [phone, laptop] = [answers(T0 + DAY, 'A', { from: first }), answers(T0 + DAY + 5000, 'CC', { from: first })];
     expect(sitting(phone, KEY).picks).toEqual({ [Q[0]]: 'A' });
     expect(sitting(merge(phone, laptop), KEY).picks).toEqual({ [Q[0]]: 'A', [Q[1]]: 'C' }); // one second round, on two devices
@@ -521,20 +676,45 @@ describe('sittings in progress', () => {
   it('two devices that find the same week complete put the same on record', () => {
     const [phone, laptop] = [answers(T0, 'BC'), answers(T0 + 60_000, 'BCD')];
     const both = merge(phone, laptop);
-    const [x, y] = [fileSitting(both, KEY), fileSitting(JSON.parse(JSON.stringify(both)), KEY)];
+    const [x, y] = [fileSitting(both, KEY, T0 + DAY), fileSitting(JSON.parse(JSON.stringify(both)), KEY, T0 + 2 * DAY)];
     expect(sitting(x, KEY)).toMatchObject({ at: T0, filed: T0 + 60_003, picks: { [Q[0]]: 'B', [Q[1]]: 'C', [Q[2]]: 'D' } });
     expect(x).toEqual(y);
-    expect(fileSitting(x, KEY)).toEqual(x);
+    expect(fileSitting(x, KEY, T0 + 3 * DAY)).toEqual(x);
     // The laptop's answers are in that result: its own sitting isn't left over, whatever it still sends.
     const more = pickInSitting(laptop, KEY, Q[0], 'A', T0 + 90_000);
     expect(sitting(merge(x, more), KEY, T0 + 60_000)).toMatchObject({ at: T0, filed: T0 + 60_003 });
   });
 
+  it('a result is never dated in the future, though the clock was ahead when the week was begun', () => {
+    const d = pickInSitting(answers(T0 + DAY, 'BC'), KEY, Q[2], 'D', T0);
+    expect(sitting(d, KEY).t).toBeGreaterThan(T0 + DAY);
+    expect(sitting(fileSitting(d, KEY, T0), KEY).filed).toBe(T0);
+  });
+
+  it('an explanation that is open on the laptop does not come up on the phone', () => {
+    const phone = moveOnInSitting(answers(T0, 'BC'), KEY, T0 + 10);
+    const laptop = answers(T0 + 60_000, 'A');
+    expect(sitting(laptop, KEY).on).toBe(Q[0]);
+    expect(sitting(merge(phone, laptop), KEY)).toMatchObject({ at: T0, on: null });
+    expect(sitting(merge(phone, laptop), KEY, T0)).toMatchObject({ at: T0, on: null });
+  });
+
   it('second tries go to the sitting on screen, not to one that has turned up since', () => {
-    const both = merge(fileSitting(answers(T0, 'BCD'), KEY), answers(T0 + DAY, 'A'));
+    const both = merge(fileSitting(answers(T0, 'BCD'), KEY, T0 + 9), answers(T0 + DAY, 'A'));
     const d = moveOnInSitting(pickInSitting(both, KEY, Q[1], 'A', T0 + 2 * DAY, T0), KEY, T0 + 2 * DAY + 1, T0);
     expect(sitting(d, KEY, T0)).toMatchObject({ again: { [Q[1]]: 'A' }, on: null });
     expect(sitting(d, KEY)).toMatchObject({ at: T0 + DAY, picks: { [Q[0]]: 'A' }, again: {} });
+  });
+
+  it('nothing that is behind comes back, however often a week is taken', () => {
+    let d = emptyDoc(TERM);
+    const all = [];
+    for (let i = 0; i < 150; i += 1) {
+      d = answers(T0 + i * DAY, 'BCD', { from: d });
+      all.push(d);
+      d = fileSitting(d, KEY, T0 + i * DAY + 9);
+    }
+    for (const old of all.slice(0, -1)) expect(merge(d, old)).toEqual(d);
   });
 
   forAll('no answer given in an unfinished sitting disappears when copies meet', (r) => {
@@ -543,22 +723,19 @@ describe('sittings in progress', () => {
     for (const [key, page] of docs.flatMap((d) => Object.entries(d.open))) {
       const now = m.open[key];
       for (const [at, was] of Object.entries(page.starts)) {
-        if (Number(at) <= Math.max(now?.over ?? 0, m.cleared.all) || now.gone.includes(Number(at))) continue; // put behind, or cleared
+        if (now.gone.includes(Number(at))) continue; // put behind
         for (const id of Object.keys(was.picks)) expect(now.starts[at].picks[id], `${key} ${id}`).toBeTruthy();
       }
       const s = sitting(m, key);
-      if (s && !s.filed) for (const x of Object.values(now.starts)) if (!x.filed) for (const id of Object.keys(x.picks)) expect(s.picks[id]).toBeTruthy();
+      if (!s || s.filed) continue;
+      for (const x of Object.values(now.starts)) if (!x.filed) for (const id of Object.keys(x.picks)) if (s.ids.includes(id)) expect(s.picks[id]).toBeTruthy();
     }
   });
 
-  it('a restored copy brings a half-done week back, also after a clear', () => {
+  it('a restored copy brings a half-done week back, but not one that was put behind since', () => {
     const copy = answers(T0, 'BC');
     expect(sitting(adopt(emptyDoc(TERM), copy, T0 + DAY), KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
-    const back = adopt(clearAll(copy, T0 + DAY), copy, T0 + DAY + 1);
-    expect(sitting(back, KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
-    expect(sitting(merge(back, clearAll(copy, T0 + DAY)), KEY).picks).toEqual({ [Q[0]]: 'B', [Q[1]]: 'C' });
-    // One that was put behind since stays there.
-    expect(sitting(adopt(endSitting(copy, KEY), copy, T0 + DAY), KEY)).toBeNull();
+    expect(sitting(adopt(startSitting(copy, KEY, { ids: Q }, T0 + DAY), copy, T0 + DAY + 1), KEY)).toMatchObject({ at: T0 + DAY, picks: {} });
   });
 
   it('drops picks for unknown questions and invalid letters', () => {

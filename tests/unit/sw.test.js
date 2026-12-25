@@ -58,11 +58,17 @@ function browser() {
       return {
         install: () => wait('install'),
         activate: () => wait('activate'),
-        // → the answer, or null when the worker leaves the request alone
-        async get(path, { mode = 'navigate', method = 'GET', origin = ORIGIN } = {}) {
+        // → the answer, or null when the worker leaves the request alone. With
+        // `safari`, the browser asks for the page ahead of the worker, and forgets
+        // about it once the worker has answered.
+        async get(path, { mode = 'navigate', method = 'GET', origin = ORIGIN, safari = false } = {}) {
           let answer = null;
-          on.fetch({ request: { url: origin + path, method, mode }, waitUntil() {}, respondWith: (p) => { answer = p; } });
-          return answer && (await answer);
+          let answered = false;
+          const preloadResponse = safari ? new Promise((resolve) => { b.network(path).then((res) => { if (!answered) resolve(res); }); }) : undefined;
+          on.fetch({ request: { url: origin + path, method, mode }, preloadResponse, waitUntil() {}, respondWith: (p) => { answer = p; } });
+          const res = answer && (await answer);
+          answered = true;
+          return res;
         },
       };
     },
@@ -102,20 +108,20 @@ describe('without a connection', () => {
   });
 
   // In a subway car between two stations. (A hundred times faster here.)
-  it('only the first page waits for a network that never answers, and pages are fresh again once it does', async () => {
+  it.each([['', false], [', in Safari', true]])('only the first page waits for a network that never answers, and pages are fresh again once it does%s', async (_, safari) => {
     const b = browser().publish('one');
     const w = await b.update();
     const { network } = b;
     const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
-    const time = async (path) => { const from = performance.now(); await w.get(path); return performance.now() - from; };
+    const time = async (path) => { const from = performance.now(); await w.get(path, { safari }); return performance.now() - from; };
     b.network = never;
     expect(await time('/')).toBeGreaterThan(30);
     expect(await time('/week-1/')).toBeLessThan(20);
     b.publish('two');
     b.network = async (path) => { await pause(5); return network(path); };
-    expect(await text(await w.get('/'))).toBe(html('one', 'home')); // finds out that the network is back
+    expect(await text(await w.get('/', { safari }))).toBe(html('one', 'home')); // finds out that the network is back
     await pause(15);
-    expect(await text(await w.get('/'))).toBe(html('two', 'home'));
+    expect(await text(await w.get('/', { safari }))).toBe(html('two', 'home'));
   });
 
   it('files without a build in their address are there at once', async () => {

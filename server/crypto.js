@@ -62,6 +62,9 @@ async function derive(kind, secret, params) {
   return { tag: urlSafe(toB64(bits.subarray(0, 24))), key: toB64(bits.subarray(24)) };
 }
 
+// What a recovery key is called: enough to tell it from another, and no help in guessing it.
+export const nameOf = (tag) => [...fromB64(tag.replaceAll('-', '+').replaceAll('_', '/'))].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
+
 // A session token is 256 random bits: no guessing that, so no need to be slow.
 export const fromToken = (token) => derive('session', token, { name: 'HKDF', info: new Uint8Array() });
 // A code is short enough to type, so each guess is made expensive.

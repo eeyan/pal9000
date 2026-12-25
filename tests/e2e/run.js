@@ -8,11 +8,12 @@
 //   export default [{
 //     name: 'what would go wrong for a student',
 //     browsers: ['webkit'],               default: all three
-//     serve: { rewrite, clock },          options for scripts/lib/serve.js
+//     serve: { rewrite, clock },          options for scripts/lib/serve.js (without `rewrite`: no test has a date yet)
 //     local: true,                        does things to `t.site` that no real host lets one do
 //     async run(t) {
 //       const phone = await t.phone();    a new device, with a page open; t.laptop() likewise
 //       await t.open(phone, '/week-1/');  and wait until it is drawn
+//       const line = await t.line();      a connection that can go wrong (line.js)
 //     },
 //   }]
 //
@@ -24,7 +25,8 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import * as playwright from 'playwright';
 import { serve } from '../../scripts/lib/serve.js';
-import { build, LAPTOP, open, PHONE } from './kit.js';
+import { build, LAPTOP, open, PHONE, withDates } from './kit.js';
+import { line } from './line.js';
 
 const AT_ONCE = 6;
 const LIMIT_MS = 60_000;
@@ -47,8 +49,9 @@ const site = remote ? null : build();
 const browsers = Object.fromEntries(await Promise.all([...new Set(jobs.map((j) => j.engine))].map(async (e) => [e, await playwright[e].launch()])));
 
 async function play({ engine, scenario }) {
-  const host = site ? await serve(site.dir, scenario.serve) : { url: remote, close() {} };
+  const host = site ? await serve(site.dir, { rewrite: withDates({}), ...scenario.serve }) : { url: remote, close() {} };
   const contexts = [];
+  const lines = [];
   const errors = [];
   async function device(shape, options = {}) {
     // Firefox has no phone mode.
@@ -57,17 +60,23 @@ async function play({ engine, scenario }) {
     contexts.push(context);
     await context.route(`${COUNTER}**`, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
     context.on('weberror', (e) => errors.push(e.error().stack ?? String(e.error())));
-    context.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|NetworkError|due to access control checks/.test(m.text())) errors.push(m.text()); });
+    // (Without an address, Firefox means the icon of a page that was left before it had come.)
+    context.on('console', (m) => { if (m.type() === 'error' && !/Failed to load (resource|‘’)|NetworkError|due to access control checks|downloadable font: download failed/.test(m.text())) errors.push(m.text()); });
     return context.newPage();
   }
+  async function ownLine() {
+    lines.push(await line(host.url));
+    return lines.at(-1);
+  }
   const t = {
-    site: host, engine, phone: (o) => device(PHONE, o), laptop: (o) => device(LAPTOP, o), open: (page, path) => open(page, host.url + path), errors,
+    site: host, engine, phone: (o) => device(PHONE, o), laptop: (o) => device(LAPTOP, o), open: (page, path) => open(page, host.url + path), line: ownLine, errors,
   };
   try {
     await Promise.race([scenario.run(t), new Promise((_, no) => { setTimeout(() => no(new Error(`not done after ${LIMIT_MS / 1000} s`)), LIMIT_MS).unref(); })]);
     if (errors.length) throw new Error(`errors in the page:\n${errors.join('\n')}`);
   } finally {
     await Promise.all(contexts.map((c) => c.close().catch(() => {})));
+    await Promise.all(lines.map((l) => l.close()));
     await host.close();
   }
 }

@@ -11,9 +11,8 @@
 //   feedback/<term>/<nonce>   { on, kind, about, text, question, pick, mixed, page, build, done }
 //                             { deleted }  by the instructor
 
-import { TERM } from '../src/assets/js/term.js';
 import { ABOUT, needsText, TEXT_MAX } from '../src/assets/js/topics.js';
-import { each, HttpError, json } from './api.js';
+import { dayOf, each, HttpError, json } from './api.js';
 
 const NONCE_RE = /^[\w-]{16,40}$/;
 const QUESTION_RE = /^w\d{2}-q\d{2,3}$/;
@@ -23,13 +22,9 @@ const folder = (term) => `feedback/${term}/`;
 const matches = (re, x) => typeof x === 'string' && re.test(x);
 const has = (map, key) => Object.keys(map).includes(key);
 
-// The day a moment falls on where the class is, as 'YYYY-MM-DD' (which is how
-// Swedes write a date).
-const dayOf = (now) => new Intl.DateTimeFormat('sv', { timeZone: TERM.zone }).format(now);
-
 // Line breaks stay. Other control characters, and the invisible ones that turn
 // the direction of text around, could garble the terminal this is read in.
-function clean(text) {
+export function clean(text) {
   if (typeof text !== 'string') return '';
   return text.replace(/\r\n?|[\u2028\u2029]/g, '\n').replaceAll('\t', ' ')
     .replace(/[^\P{Cc}\n]|[\u202A-\u202E\u2066-\u2069]/gu, '').trim();

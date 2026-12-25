@@ -2,8 +2,8 @@
 //
 // Its one job is that a student's progress survives anything that happens to a
 // device. Everything a device sends is merged into the record on the server
-// (doc.js: nothing finished is ever dropped) and written with a
-// compare-and-swap, so two devices saving at once can't overwrite each other.
+// (doc.js: that never drops anything) and written with a compare-and-swap, so two
+// devices saving at once can't overwrite each other.
 //
 // It never learns whose progress it keeps. There are no names, emails or
 // passwords; a record belongs to whoever can open it. A browser holds a pass
@@ -14,27 +14,36 @@
 //   acct/<id>   { sessions, key, docs, was }  a record; `docs` is sealed
 //               { movedTo, k }                combined with another record
 //               { gone }                      erased
-//   pair/<tag>  a pairing code: which record, and its key, wrapped; 15 minutes
-//   key/<tag>   a recovery key, likewise, for as long as the record exists
-//   snap/       sealed copies of a record: one per active day, one per clear
+//   key/<tag>   a recovery key: which record, and the record's key, wrapped
+//   pair/<tag>  a pairing code, for 15 minutes: the same, all of it sealed
+//   snap/       sealed copies of a record: one per active day
+//
+// Of when something was done with a record, only the day is noted.
 //
 // Storage and the clock are handed in, so the same code runs on the host, in
 // the dev server and in the tests. With `withRecords: false` no progress is taken
 // in or given out. More in docs/ARCHITECTURE.md.
 
-import { isEmpty, merge, parseDoc, same } from '../src/assets/js/doc.js';
-import { foldTyped, fromCode, fromToken, newKey, open, randomCode, randomId, sameSecret, seal } from './crypto.js';
+import { emptyDoc, isEmpty, keepKey, merge, parseDoc, same } from '../src/assets/js/doc.js';
+import { TERM } from '../src/assets/js/term.js';
+import { foldTyped, fromCode, fromToken, nameOf, newKey, open, randomCode, randomId, sameSecret, seal } from './crypto.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const PASS_DAYS = 400; // how long a browser keeps the cookie, at the longest
 const BODY_MAX = 512 * 1024;
+const DOC_MAX = 1024 * 1024; // several times what a student can fill in a semester
 const SESSIONS_MAX = 24;
 const PAIR_MS = 15 * 60_000;
 const PAIR_LENGTH = 8;
 const KEY_LENGTH = 20;
 const COPY_DAYS = 30;
 const GUESS_COST = 200_000; // rounds of hashing per typed code
+
+// The day a moment falls on where the class is, as 'YYYY-MM-DD' (which is how
+// Swedes write a date), and as a number to compare.
+export const dayOf = (now) => new Intl.DateTimeFormat('sv', { timeZone: TERM.zone }).format(now);
+export const startOf = (now) => Date.parse(dayOf(now));
 
 export class HttpError extends Error {
   constructor(status, error, extra = {}) {
@@ -113,7 +122,8 @@ export function createApi({
       doc = had && incoming ? merge(had, incoming) : (incoming ?? had);
       const next = await alsoChange(row);
       if (doc && (!had || !same(had, doc))) {
-        if (had) await keepCopy(row, doc.cleared.all > had.cleared.all || doc.cleared.review > had.cleared.review, now);
+        if (JSON.stringify(doc).length > DOC_MAX) throw new HttpError(413, 'too-large');
+        if (had) await keepCopy(row, now);
         return { ...next, docs: { ...next.docs, [term]: await seal(k, doc, docLabel(id)) } };
       }
       return next === row ? undefined : next;
@@ -121,10 +131,11 @@ export function createApi({
     return { acct, k, doc };
   }
 
-  // What the record held before the day's first change, and before every clear.
+  // What the record held before the day's first change. Merging never takes anything away,
+  // but a student can: a note, a star. And so could a mistake in a new version of the site.
   const kept = new Set(); // copies known to be there, so that the day's other saves don't try again
-  async function keepCopy(row, clearing, now) {
-    const key = `snap/${row.id}/${term}/${new Date(now).toISOString().slice(0, clearing ? 19 : 10).replaceAll(':', '')}`;
+  async function keepCopy(row, now) {
+    const key = `snap/${row.id}/${term}/${dayOf(now)}`;
     if (kept.has(key)) return;
     try {
       await store.set(key, row.docs[term], { ifNew: true });
@@ -171,7 +182,7 @@ export function createApi({
   function passesOf(req, body) {
     const cookie = new RegExp(`(?:^|;\\s*)${cookieName}=([^;]+)`).exec(req.headers.get('cookie') ?? '')?.[1];
     return [...new Set([body.pass, body.fresh === true ? null : cookie])].flatMap((pass) => {
-      const m = /^([\w-]{16,40})\.([\w-]{20,80})$/.exec(pass ?? '');
+      const m = typeof pass === 'string' && /^([\w-]{16,40})\.([\w-]{20,80})$/.exec(pass);
       return m ? [{ id: m[1], token: m[2] }] : [];
     });
   }
@@ -180,16 +191,16 @@ export function createApi({
     return `${cookieName}=${pass}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${insecureCookie ? '' : '; Secure'}`;
   }
 
+  // This device, and those used last.
   function withSession(sessions, tag, session) {
-    const all = { ...sessions, [tag]: session };
-    for (const [old] of Object.entries(all).sort(([, a], [, b]) => b.seen - a.seen).slice(SESSIONS_MAX)) delete all[old];
-    return all;
+    const others = Object.entries(sessions).filter(([other]) => other !== tag).sort(([, a], [, b]) => b.seen - a.seen);
+    return Object.fromEntries([...others.slice(0, SESSIONS_MAX - 1), [tag, session]]);
   }
 
   async function newSession(id, k, now) {
     const token = randomId(32);
     const mine = await fromToken(token);
-    return { token, tag: mine.tag, session: { k: await seal(mine.key, k, id), seen: now } };
+    return { token, tag: mine.tag, session: { k: await seal(mine.key, k, id), seen: startOf(now) } };
   }
 
   // → { acct, k, tag, token } for a device that is let in; { gone: true } if its
@@ -246,16 +257,14 @@ export function createApi({
     const k = newKey();
     const { token, tag, session } = await newSession(id, k, now);
     const acct = {
-      v: 1, id, created: now, key: null, sessions: { [tag]: session }, docs: { [term]: await seal(k, doc, docLabel(id)) },
+      v: 1, id, created: startOf(now), key: null, sessions: { [tag]: session }, docs: { [term]: await seal(k, doc, docLabel(id)) },
     };
     await swap(at(id), (row) => (row ? undefined : acct));
     return { acct, k, doc, token };
   }
 
   function reply({ acct, doc, token }, now) {
-    const record = {
-      devices: Object.values(acct.sessions).filter((s) => now - s.seen < 45 * DAY).length, key: Boolean(acct.key), since: acct.created,
-    };
+    const record = { devices: Object.values(acct.sessions).filter((s) => now - s.seen < 45 * DAY).length, key: acct.key ? nameOf(acct.key.tag) : null };
     const pass = `${acct.id}.${token}`;
     // Renewing the cookie each time keeps its 400 days running from the last visit.
     return json(200, { ok: true, doc, record, pass, now }, cookieFor(pass));
@@ -266,7 +275,7 @@ export function createApi({
     if (body.doc?.term && body.doc.term !== term) throw new HttpError(409, 'other-term', { term });
     try {
       const doc = parseDoc(body.doc, term);
-      return isEmpty(doc) && !doc.cleared.all && !doc.cleared.review ? null : doc;
+      return isEmpty(doc) ? null : doc;
     } catch {
       throw new HttpError(400, 'bad-document');
     }
@@ -289,7 +298,7 @@ export function createApi({
     }
     const { acct, doc } = await addDoc(who, incoming, now, (row) => {
       const s = row.sessions[who.tag];
-      return !s || now - s.seen < DAY / 2 ? row : { ...row, sessions: { ...row.sessions, [who.tag]: { ...s, seen: now } } };
+      return !s || s.seen === startOf(now) ? row : { ...row, sessions: { ...row.sessions, [who.tag]: { ...s, seen: startOf(now) } } };
     });
     return reply({ acct, doc, token: who.token }, now);
   }
@@ -301,22 +310,23 @@ export function createApi({
     const code = randomCode(PAIR_LENGTH);
     const until = now + PAIR_MS;
     const by = await fromCode('pair', code, guessCost);
-    await store.set(`pair/${by.tag}`, { acct: who.acct.id, k: await seal(by.key, who.k, by.tag), until });
+    await store.set(`pair/${by.tag}`, { box: await seal(by.key, { acct: who.acct.id, k: who.k }, by.tag), until });
     return json(200, { ok: true, code, until });
   }
 
   // The recovery key: always the same one, unless it is replaced. The record
-  // keeps it sealed, so any connected device can show it again.
+  // keeps it sealed, so any connected device can show it again. It comes with its name:
+  // by that the document remembers whether the student has kept this one (doc.js).
   async function recoveryKey({ req, body, ip, now }) {
     const who = await mustBeIn({ req, body });
     const { id, key: old } = who.acct;
-    const show = async (acct) => json(200, { ok: true, key: await open(who.k, acct.key.box, `${id} key`) });
+    const show = async (acct) => json(200, { ok: true, key: await open(who.k, acct.key.box, `${id} key`), name: nameOf(acct.key.tag) });
     if (old && body.replace !== true) return show(who.acct);
     limit('key', ip, 300, now);
     const code = randomCode(KEY_LENGTH);
     const by = await fromCode('key', code, guessCost);
     // The key must work before anything says that it exists.
-    await store.set(`key/${by.tag}`, { acct: id, k: await seal(by.key, who.k, by.tag), made: now });
+    await store.set(`key/${by.tag}`, { acct: id, k: await seal(by.key, who.k, by.tag), made: startOf(now) });
     const mine = { tag: by.tag, box: await seal(who.k, code, `${id} key`) };
     const acct = await swap(at(id), (row) => {
       if (!row || row.gone || row.movedTo) throw new Moved();
@@ -337,25 +347,29 @@ export function createApi({
   // it comes along, unless the student says that it isn't theirs.
   async function join({ req, body, ip, now }) {
     limit('join', ip, 300, now);
-    const code = foldTyped(body.code);
+    const code = typeof body.code === 'string' ? foldTyped(body.code) : '';
     const kind = { [PAIR_LENGTH]: 'pair', [KEY_LENGTH]: 'key' }[code.length];
     const by = kind && await fromCode(kind, code, guessCost);
     const row = by && await read(`${kind}/${by.tag}`);
-    const target = row && !(row.until <= now) ? await follow(await read(at(row.acct)), await open(by.key, row.k, by.tag)) : null;
+    const found = row && !(row.until <= now) && (row.box ? await open(by.key, row.box, by.tag) : { acct: row.acct, k: await open(by.key, row.k, by.tag) });
+    const target = found ? await follow(await read(at(found.acct)), found.k) : null;
     if (!target || target.acct.gone) throw new HttpError(400, 'wrong-code');
 
     const incoming = incomingDoc(body);
+    // Someone who has the recovery key at hand has kept it.
+    const held = kind === 'key' ? keepKey(emptyDoc(term), nameOf(by.tag)) : null;
+    const and = (doc) => (doc && held ? merge(doc, held) : doc ?? held);
     const who = await whoIs(req, body);
     const here = who?.acct ? who : null;
     let out;
     if (here?.acct.id === target.acct.id) {
-      out = { ...(await addDoc(target, incoming, now)), token: here.token };
+      out = { ...(await addDoc(target, and(incoming), now)), token: here.token };
     } else {
       const apart = body.join === 'separate';
       if (here && !apart) await combine(here, target, now);
       const { token, tag, session } = await newSession(target.acct.id, target.k, now);
       out = {
-        ...(await addDoc(target, apart ? null : incoming, now, (x) => ({ ...x, sessions: withSession(x.sessions, tag, session) }))),
+        ...(await addDoc(target, and(apart ? null : incoming), now, (x) => ({ ...x, sessions: withSession(x.sessions, tag, session) }))),
         token,
       };
     }
@@ -389,7 +403,7 @@ export function createApi({
     if (body.copy === undefined) {
       return json(200, { ok: true, copies: (await store.list(folder)).map((key) => key.slice(folder.length)).sort().reverse() });
     }
-    const sealed = /^[\dT-]{10,17}$/.test(body.copy) ? await read(folder + body.copy) : null;
+    const sealed = typeof body.copy === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.copy) ? await read(folder + body.copy) : null;
     if (!sealed) throw new HttpError(404, 'no-copy');
     return json(200, { ok: true, doc: parseDoc(await open(k, sealed, docLabel(acct.id)), term) });
   }
@@ -408,7 +422,7 @@ export function createApi({
   // (If this is cut off halfway, tidy finishes the job.)
   async function markGone(id, now) {
     let was = null;
-    await swap(at(id), (row) => { was = row; return row?.gone ? undefined : { v: 1, id, gone: now }; });
+    await swap(at(id), (row) => { was = row; return row?.gone ? undefined : { v: 1, id, gone: startOf(now) }; });
     if (was?.key) await store.delete(`key/${was.key.tag}`);
     for (const key of await store.list(`snap/${id}/`)) await store.delete(key);
     return was;
@@ -428,11 +442,24 @@ export function createApi({
 
   // Forget used-up codes, old copies, what an interrupted erase left behind and
   // progress from earlier semesters; and after the date promised on the privacy
-  // page, everything.
+  // page, everything. Should it be cut off, the next night goes on: so what was
+  // promised comes first, and whatever can go without being read goes without.
   async function tidy({ now = clock() } = {}) {
-    const removed = { codes: 0, copies: 0, records: 0 };
+    const removed = { codes: 0, copies: 0, records: 0, messages: 0 };
     const drop = async (key, what) => { await store.delete(key); removed[what] += 1; };
-    const over = isOver(now);
+    if (isOver(now)) {
+      const all = { pair: 'codes', key: 'codes', snap: 'copies', acct: 'records', feedback: 'messages', stats: 'messages' };
+      for (const [kind, what] of Object.entries(all)) await each(await store.list(`${kind}/`), (key) => drop(key, what));
+      return removed;
+    }
+    await each(await store.list('pair/'), async (key) => { if (!((await read(key))?.until > now)) await drop(key, 'codes'); });
+    const copies = [];
+    await each(await store.list('snap/'), async (key) => {
+      const [, id, ofTerm, name] = key.split('/');
+      if (ofTerm !== term || now - Date.parse(name) > COPY_DAYS * DAY) await drop(key, 'copies');
+      else copies.push([key, id]);
+    });
+
     const records = new Map();
     await each(await store.list('acct/'), async (key) => { records.set(key.slice(5), await read(key)); });
     // A list may be a minute out of date. So nothing is given up because a record
@@ -449,13 +476,13 @@ export function createApi({
         const to = await recordOf(row.movedTo);
         if (!to || to.gone) {
           await markGone(id, to?.gone ?? now);
-          records.set(id, { gone: now });
+          records.set(id, { gone: startOf(now) });
           return;
         }
       }
       const seen = Math.max(row.created ?? 0, ...Object.values(row.sessions ?? {}).map((s) => s.seen));
       const stale = row.gone ? now - row.gone > PASS_DAYS * DAY : !row.docs?.[term] && !row.movedTo && now - seen > COPY_DAYS * DAY;
-      if (over || stale) {
+      if (stale) {
         await drop(at(id), 'records');
         records.set(id, null);
       } else if (row.docs && Object.keys(row.docs).some((t) => t !== term)) {
@@ -464,17 +491,12 @@ export function createApi({
     });
     const living = async (id) => { const row = await recordOf(id); return row && !row.gone ? row : null; };
 
-    await each(await store.list('snap/'), async (key) => {
-      const [, id, ofTerm, name] = key.split('/');
-      if (ofTerm !== term || now - Date.parse(name.slice(0, 10)) > COPY_DAYS * DAY || !(await living(id))) await drop(key, 'copies');
-    });
-    await each(await store.list('pair/'), async (key) => { if (!((await read(key))?.until > now)) await drop(key, 'codes'); });
+    await each(copies, async ([key, id]) => { if (!(await living(id))) await drop(key, 'copies'); });
+    // (A new key is stored before its record says so. `made` is a day, so up to 29 hours ago.)
     await each(await store.list('key/'), async (key) => {
       const row = await read(key);
-      if (row && !(now - row.made < DAY) && (await living(row.acct))?.key?.tag !== key.slice(4)) await drop(key, 'codes');
+      if (row && !(now - row.made < 2 * DAY) && (await living(row.acct))?.key?.tag !== key.slice(4)) await drop(key, 'codes');
     });
-    // What students wrote to the instructor, and the class totals (feedback.js, stats.js).
-    if (over) for (const prefix of ['feedback/', 'stats/']) await each(await store.list(prefix), (key) => store.delete(key));
     return removed;
   }
 

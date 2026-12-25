@@ -13,5 +13,8 @@ export const when = (ms) => new Intl.DateTimeFormat('en-US', {
   timeZoneName: 'shortGeneric',
 }).format(ms);
 
+// "Tue, Mar 2, 2027", for a day the server has noted (startOf in server/api.js)
+export const onDay = (ms) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(ms);
+
 // "24.1 MB", "12 KB"
 export const size = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1e6).toFixed(1)} MB`);

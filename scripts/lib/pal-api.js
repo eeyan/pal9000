@@ -1,5 +1,7 @@
 // How the instructor's commands (scripts/pal.js) talk to the site.
 
+import site from '../../src/_data/site.js';
+
 const PATIENCE_MS = 65_000; // the host stops a request after 60 seconds
 const PAUSES_MS = [1_000, 4_000]; // before trying again when the connection or the site fails
 
@@ -8,9 +10,13 @@ export class Problem extends Error {}
 
 const MEANING = {
   'not-allowed': 'The site did not accept the token in PAL_ADMIN_TOKEN.',
-  'not-configured': 'This site has no admin token. Set PAL_ADMIN_TOKEN in its host\'s settings, then deploy it again.',
+  'not-configured': 'This site has no admin token, or one with fewer than 32 characters. Set PAL_ADMIN_TOKEN in its host\'s settings, then deploy it again.',
   'too-many': 'Too many wrong tokens. Try again in an hour.',
 };
+
+// The token opens the way to what every student has saved. So it goes to this site and to
+// nobody else: where it lives, its previews, and a copy that runs on this machine.
+const OURS = /^([\w-]+--)?pal9000\.netlify\.app$/;
 
 // → the address without anything after the host, or a Problem
 function originOf(address) {
@@ -23,6 +29,9 @@ function originOf(address) {
   const here = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !(here && url.protocol === 'http:')) {
     throw new Problem(`${address} has to start with https://, or the token could be read on its way.`);
+  }
+  if (!here && url.origin !== site.origin && !OURS.test(url.hostname)) {
+    throw new Problem(`${url.origin} is not an address of this site (src/_data/site.js), so it does not get the token.`);
   }
   return url.origin;
 }
