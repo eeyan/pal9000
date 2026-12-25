@@ -227,6 +227,42 @@ export default [
     },
   },
   {
+    name: 'the browser crashes in a student\'s first minutes and has forgotten them, and the server is out of reach at first: what was saved is set aside, and added with a tap',
+    local: true,
+    async run(t) {
+      const page = await t.phone();
+      await t.open(page, '/week-1/');
+      const early = await page.evaluate(() => ({ ...localStorage }));
+      await answer(page);
+      await answer(page);
+      await saved(page);
+      await page.goto('about:blank');
+      await page.addInitScript((was) => {
+        if (sessionStorage.crashed) return;
+        localStorage.clear();
+        for (const [key, value] of Object.entries(was)) localStorage.setItem(key, value);
+        sessionStorage.crashed = 'yes';
+      }, early);
+      const { handle } = t.site.api;
+      t.site.api.handle = async () => Response.json({ error: 'busy' }, { status: 503 });
+      await t.open(page, '/week-1/');
+      assert.equal(await at(page), `Question 1 of ${of}`);
+      await answer(page, false);
+      t.site.api.handle = handle;
+      await saved(page);
+      assert.match(await text(page, '[data-notice="aside"]'), /^Some progress on this device was set aside, because it may be someone else’s\./);
+      await page.getByRole('link', { name: 'Look at it in Settings' }).click();
+      await page.waitForURL(/settings/);
+      await button(page, 'Add it to my progress').click(); // asks whether to
+      await button(page, 'Add it to my progress').click();
+      await page.getByText('Added to your progress.').waitFor();
+      await saved(page);
+      const laptop = await t.laptop(await cookiesOnly(page));
+      await t.open(laptop, '/week-1/');
+      assert.equal(await at(laptop), `Question 3 of ${of}`);
+    },
+  },
+  {
     name: 'a browser that takes everything and keeps nothing: the page says so, and the answers come back from the server',
     async run(t) {
       const page = await t.phone();

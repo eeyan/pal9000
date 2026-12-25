@@ -24,7 +24,7 @@
 // the dev server and in the tests. With `withRecords: false` no progress is taken
 // in or given out. More in docs/ARCHITECTURE.md.
 
-import { contains, emptyDoc, isEmpty, keepKey, merge, parseDoc, same } from '../src/assets/js/doc.js';
+import { emptyDoc, isEmpty, keepKey, merge, parseDoc, same } from '../src/assets/js/doc.js';
 import { TERM } from '../src/assets/js/term.js';
 import { foldTyped, fromCode, fromToken, nameOf, newKey, open, randomCode, randomId, sameSecret, seal } from './crypto.js';
 
@@ -267,15 +267,16 @@ export function createApi({
     return { acct, k, doc, token };
   }
 
-  // The cookie goes along if this browser hasn't got it, and once a day (`seen`: the day of
-  // the last visit), so that its 400 days run from the last one. Not every time: an answer
-  // can be so late that the device is in other hands by then, and it would bring back the
-  // cookie of the student before.
-  function reply({ acct, doc, token }, { req, now, seen }) {
+  // The cookie goes along only if this browser hasn't got it. It needs no renewing: it outlasts
+  // a semester. And an answer can be so late that the device is in other hands by then, and
+  // would bring back the cookie of the student before.
+  function reply(who, { req, now }) {
+    const all = shown(who, now);
+    return json(200, { ok: true, ...all }, cookieOf(req) === all.pass ? null : cookieFor(all.pass));
+  }
+  function shown({ acct, doc, token }, now) {
     const record = { devices: Object.values(acct.sessions).filter((s) => now - s.seen < 45 * DAY).length, key: acct.key ? nameOf(acct.key.tag) : null };
-    const pass = `${acct.id}.${token}`;
-    const has = cookieOf(req) === pass && seen === startOf(now);
-    return json(200, { ok: true, doc, record, pass, now }, has ? null : cookieFor(pass));
+    return { doc, record, pass: `${acct.id}.${token}`, now };
   }
 
   function incomingDoc(body) {
@@ -291,22 +292,20 @@ export function createApi({
 
   // ---------- routes ----------
 
-  // `looked`: a page has something to save, and there was nothing for it when it looked before.
-  // So the cookie has come since. Either with the answer to its own first save, which it
-  // didn't live to see: then it still has all that is in the record. (Or the record has all
-  // that it still has, if the browser crashed and forgot the last minute.) Or the cookie
-  // came to a page of somebody else's that is still open.
-  async function isItsOwn({ acct, k }, incoming) {
-    const doc = acct && await docOf(acct, k);
-    return Boolean(doc && incoming) && (contains(incoming, doc) || contains(doc, incoming));
-  }
-
   // Save, and get back the merged result. This is also how a device with nothing
   // on it asks whether it has a record.
+  //
+  // `looked`: there was nothing for this browser when it looked before. So the cookie has come
+  // since. Perhaps with the answer to its own first save, which the page didn't live to see,
+  // perhaps to a page of somebody else's that is still open. Nothing is saved by it then. The
+  // page gets what the cookie opens, and can tell (store.js, `meet`).
   async function sync({ req, body, ip, now }) {
     const incoming = incomingDoc(body);
     const found = await whoIs(req, body);
-    const who = found?.unseen && body.looked === true && !(await isItsOwn(found, incoming)) ? null : found;
+    const isLate = found?.unseen && body.looked === true;
+    const doc = isLate && found.acct ? await docOf(found.acct, found.k) : null;
+    if (doc) throw new HttpError(409, 'look-first', shown({ ...found, doc }, now));
+    const who = isLate ? null : found;
     turnAway(who);
     if (!who) {
       // Someone looking around has nothing to save and gets no cookie, and the
@@ -315,12 +314,11 @@ export function createApi({
       limit('new', ip, 600, now);
       return reply(await createRecord(incoming, now), { req, now });
     }
-    const { seen } = who.acct.sessions[who.tag] ?? {};
-    const { acct, doc } = await addDoc(who, incoming, now, (row) => {
+    const saved = await addDoc(who, incoming, now, (row) => {
       const s = row.sessions[who.tag];
       return !s || s.seen === startOf(now) ? row : { ...row, sessions: { ...row.sessions, [who.tag]: { ...s, seen: startOf(now) } } };
     });
-    return reply({ acct, doc, token: who.token }, { req, now, seen });
+    return reply({ ...saved, token: who.token }, { req, now });
   }
 
   // A short code for connecting another device in the next few minutes.

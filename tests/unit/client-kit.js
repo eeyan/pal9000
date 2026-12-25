@@ -75,8 +75,9 @@ export function browser(w, { clockOff = 0, ...options } = {}) {
     const tab = {
       store,
       sync,
-      // Let `ms` pass, firing this tab's timers on the way.
+      // Let `ms` pass, firing this tab's timers on the way. (What is on its way now arrives first.)
       async wait(ms) {
+        await tab.settle();
         const end = w.now + ms;
         for (;;) {
           const next = [...timers].filter(([, t]) => t.at <= end).sort(([, x], [, y]) => x.at - y.at)[0];

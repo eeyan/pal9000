@@ -63,7 +63,7 @@ describe('saving', () => {
     expect(await kept(laptop)).toEqual(['1', '2']);
   });
 
-  it('the cookie comes when it is missing or somebody else\'s, and once a day, but not with every answer', async () => {
+  it('the cookie comes when it is missing or somebody else\'s, and never otherwise', async () => {
     const w = world();
     const [d, other] = [await student(w, 1), await student(w, 2)];
     const comes = async () => { await d.sync(); return Boolean(d.setCookie); };
@@ -75,8 +75,8 @@ describe('saving', () => {
     d.cookie = other.cookie;
     expect(await comes()).toBe(true);
     expect(d.cookie).toBe(`__Host-pal=${d.pass}`);
-    w.now += DAY;
-    expect([await comes(), await comes()]).toEqual([true, false]);
+    w.now += 30 * DAY; // it outlasts the semester, so there is nothing to renew
+    expect(await comes()).toBe(false);
   });
 
   it('two devices saving at the same moment both survive', async () => {
@@ -349,32 +349,22 @@ describe('connecting another device', () => {
     expect(await kept(laptop)).toEqual(['1', '3']);
   });
 
-  it('nor does one that has looked before and found nothing, unless it brought the cookie itself', async () => {
+  it('one that found nothing when it looked saves nothing by a cookie that has come since, but gets to see what that opens', async () => {
     const w = world();
     const [theirs, deleted, d] = [await student(w, 1), await student(w, 4), w.device()];
     await deleted.call('erase', { confirm: true });
-    const saves = () => d.send('sync', { doc: d.doc, looked: true });
     d.doc = finish(d.doc, 2);
-    d.cookie = theirs.cookie; // from a page of somebody else's that is still open
-    expect((await saves()).status).toBe(200);
-    expect([weeks(d), await kept(theirs)]).toEqual([['2'], ['1']]);
-    // The answer to its own first save, which came too late for the page: the same record.
-    const { pass } = d;
-    d.pass = null;
-    d.doc = finish(d.doc, 3);
-    await saves();
-    expect([d.pass, await kept(d)]).toEqual([pass, ['2', '3']]);
-    // Likewise after a crash, when the browser has forgotten the last minute.
-    d.wipeStorage();
-    d.doc = finish(d.doc, 2);
-    await saves();
-    expect([d.pass, weeks(d)]).toEqual([pass, ['2', '3']]);
+    d.cookie = theirs.cookie;
+    const before = JSON.stringify([...w.store.rows]);
+    const r = await d.call('sync', { doc: d.doc, looked: true });
+    expect(r).toMatchObject({ status: 409, error: 'look-first', pass: theirs.pass, record: { devices: 1, key: null } });
+    expect(weeks(r)).toEqual(['1']);
+    expect([JSON.stringify([...w.store.rows]), d.setCookie]).toEqual([before, null]);
     // What somebody else has deleted is nothing to ask this student about.
-    d.wipeStorage();
-    d.doc = finish(d.doc, 5);
+    d.pass = null;
     d.cookie = `__Host-pal=${deleted.pass}`;
-    expect((await saves()).status).toBe(200);
-    expect(await kept(d)).toEqual(['5']);
+    expect((await d.call('sync', { doc: d.doc, looked: true })).status).toBe(200);
+    expect([await kept(d), await kept(theirs)]).toEqual([['2'], ['1']]);
   });
 
   it('connecting to the record a device is already on changes nothing', async () => {

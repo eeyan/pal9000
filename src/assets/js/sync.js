@@ -108,6 +108,16 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // What tells the server which record this is.
   const whose = () => ({ pass: store.pass, ...(store.fresh && { fresh: true }) });
 
+  // An answer is about the student, and the record, that this device had when it was asked.
+  // By the time it arrives, another tab may have changed that.
+  function asking() {
+    const { turn, pass } = store;
+    return function isStill() {
+      store.refresh();
+      return store.turn === turn && store.pass === pass;
+    };
+  }
+
   // Every request goes through here. The answer also tells how far off this device's
   // clock is.
   async function call(path, body, options) {
@@ -147,19 +157,22 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   async function once(closing) {
     store.refresh(); // another tab may have connected this device to something else
     if (halted || closed) return;
-    const [sent, { turn }] = [news(), store];
+    const [sent, { turn }, isStill] = [news(), store, asking()];
     if (sent) set({ status: 'saving' });
     // The cookie finds the record of a page that has no pass. But if there was none when it
     // looked, one that is there now may be somebody else's, and the server is told. (Not where
     // nothing is stored: there the cookie is all that two tabs of one student have in common.)
-    const looked = sent && store.looked && store.kept;
+    const looked = store.looked && store.kept;
     try {
       const res = await call('sync', { doc: sent, ...(looked && { looked }) }, { keepalive: closing });
-      if (res.ok) {
-        if (!absorb(res, sent, turn)) later(SECOND_LOOK_MS); // things have changed here since: look again
-      } else if (WAITING[res.error] && turn === store.turn) {
+      if (!isStill() || (res.ok && !absorb(res, sent, turn))) {
+        later(SECOND_LOOK_MS); // things have changed here since: look again
+      } else if (res.error === 'look-first' && res.doc) {
+        store.meet({ ...res, doc: parseDoc(res.doc, TERM.id) });
+        await once(closing);
+      } else if (WAITING[res.error]) {
         halt(WAITING[res.error], res.error);
-      } else {
+      } else if (!res.ok) {
         throw Object.assign(new Error(res.error ?? `HTTP ${res.status}`), { answered: true });
       }
     } catch (err) {
@@ -229,11 +242,11 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
   // The recovery key: the same one every time, unless replaced.
   const recoveryKey = ({ replace = false } = {}) => inTurn(async () => {
     if (!store.pass && !halted) await once(false);
-    const { turn } = store;
+    const isStill = asking();
     const res = await ask('key', { replace });
     // No answer doesn't mean that there is no new key. The next look at the server tells.
-    if (res.error) run();
-    else if (turn === store.turn) store.hasKey(res.name);
+    if (res.error || !isStill()) run();
+    else store.hasKey(res.name);
     return res;
   });
 
@@ -330,9 +343,10 @@ export function createSync({ store, send = post, clock = Date.now, setTimer = se
 
   // Disconnect every other device.
   const leaveOthers = () => inTurn(async () => {
-    const { turn } = store;
+    const [{ turn }, isStill] = [store, asking()];
     const res = await ask('leave', { others: true });
-    if (!res.error) absorb(res, null, turn);
+    if (res.error || !isStill()) run();
+    else absorb(res, null, turn);
     return res;
   });
 

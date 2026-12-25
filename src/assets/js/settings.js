@@ -270,7 +270,7 @@ function drawShared() {
     act: leaving('/', () => sync.switchTo()),
   }));
   const asides = store.asides();
-  if (location.hash === '#shared') store.sawAsides();
+  if (location.hash === '#shared' && !document.hidden) store.sawAsides();
   part(box('asides'), [asides.map((a) => a.id), has()], () => asides.length > 0 && [
     h('h3', {}, 'Set aside on this device'),
     h('ul', { class: 'rows' }, asides.map(asideRow)),

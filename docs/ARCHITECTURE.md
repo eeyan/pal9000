@@ -64,7 +64,7 @@ common: a tab may be left from before the browser was cleared. Otherwise what is
 is set aside, never merged, and the pages say so (`unasked`). A page that was empty shows what it finds before anything is
 added to it. Of a student who takes their progress off the device only the number stays behind (`left`), so that no open tab
 brings it back. An answer from the server that a page asked for before the device changed hands (`turn`) was meant for
-someone else, and is dropped.
+someone else, and is dropped. So is one about a pass that another tab has replaced since.
 
 Progress that was set aside can be removed only after the server has shown that it has all of it. The question says so if
 perhaps nobody could open it there (`onlyHere`: no key kept, no other device connected).
@@ -120,9 +120,10 @@ From the most to the least automatic:
 **The cookie finds a record, and decides nothing.** The page sends its pass along, and then the cookie isn't looked at.
 Only a page that has no pass is given what the cookie opens, by `sync` and nothing else. On a shared device that can be
 somebody else's. So everything that combines, deletes or opens a record to others answers `look-first` until the page has
-shown it, and `/connect/` asks whose it is. It asks again if more has turned up since. And a page that looked, and was told
-that there is nothing, says so when it first saves (`looked`). A cookie that has come since is its own only if the page has
-all that is in the record, or the record all that the page has.
+shown it, and `/connect/` asks whose it is. It asks again if more has turned up since. And once a browser has been told that
+there is nothing for it, its pages say so (`looked`). By a cookie that has come since, nothing is saved. The page gets what
+it opens, and knows its own first save again. Anything else it sets aside, with a notice (`store.meet()`). The server sends
+the cookie only to a browser that hasn't got it, so that a late answer doesn't bring back the last student's.
 
 **Known gaps**, so that nobody has to find them again:
 
@@ -133,6 +134,8 @@ all that is in the record, or the record all that the page has.
   the page says. If a shared computer lost its storage but not the cookie, that can be the last student's
 - In a browser that stores nothing, the cookie is all that says whose it is. Somebody who starts there while the last
   student's page is still open can end up on that student's record
+- A shared device goes by nothing that was there before a hand-over (`fresh`). If its browser crashes right after the next
+  student's first save, and has forgotten that, what was saved in that minute is on a record that nobody opens again
 
 ### What is sent without saying whose it is
 

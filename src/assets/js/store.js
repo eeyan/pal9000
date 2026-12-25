@@ -170,9 +170,10 @@ export function createStore({ storage, clock = Date.now }) {
       return true;
     }
     if (!disk || isBlank(disk)) {
-      // Nobody has begun, or it was cleared under us. The next write settles that, with a new
-      // number: another tab may have had something that this one hasn't.
-      if (!disk && !blind && stored) [state, stored] = [{ ...mine, gen: newGen() }, false];
+      // Nobody has begun, or it was cleared under us (and somebody has looked in since). The
+      // next write settles that, with a new number: another tab may have had something that
+      // this one hasn't.
+      if (disk?.gen !== mine.gen && !blind && stored) [state, stored] = [{ ...mine, gen: newGen() }, false];
       return true;
     }
     if (!sameStudents(mine, disk)) {
@@ -300,6 +301,18 @@ export function createStore({ storage, clock = Date.now }) {
         syncedAt: clock(),
         ...(pass && { pass, fresh: false, localOnly: false }),
       });
+    },
+
+    // What the cookie opens, though the server had said that there is nothing (`looked`). If
+    // the one has all that the other has, it came with the answer to this page's own first
+    // save. If not, or if there is nothing here, it may be somebody else's. (Or the browser has
+    // crashed, and forgotten what this student did in the last minute.) Then it is set aside.
+    meet({ doc, pass, record }) {
+      if (!catchUp()) return;
+      const isOurs = !isEmpty(state.doc) && (contains(state.doc, doc) || contains(doc, state.doc));
+      const isKnown = isOurs || api.asides().some((a) => contains(a.doc, doc));
+      if (!isKnown) putAside({ doc, pass, record, name: '', synced: fingerprint(doc) }, { unasked: true });
+      change(isOurs ? { pass } : { fresh: true });
     },
 
     // The server's copy is gone or no longer this device's. What's here stays.

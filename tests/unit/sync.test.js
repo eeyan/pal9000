@@ -470,6 +470,58 @@ describe('more than one device', () => {
     expect(weeks(tab)).toEqual(['1', '2']);
   });
 
+  it('a tab that hears of that only once the device is connected again does not go by it', async () => {
+    const w = world();
+    const { tab: phone } = await student(w, 1);
+    const { key } = await phone.sync.recoveryKey();
+    const b = browser(w);
+    const [tab, slow] = [b.open(), b.open()];
+    await tab.sync.connect((await phone.sync.pair()).code);
+    await slow.sync.run();
+    await phone.sync.leaveOthers();
+    const release = b.hold('sync');
+    slow.sync.run();
+    await tab.settle();
+    await tab.sync.run();
+    expect(status(tab)).toBe('disconnected');
+    await tab.sync.connect(key, { mine: tab.store.doc });
+    b.ring(tab);
+    release();
+    await slow.wait(2_000);
+    expect([status(tab), status(slow)]).toEqual(['saved', 'saved']);
+  });
+
+  // (The pass changes when another device has combined this record with one more.)
+  it('nor does a tab go on with what it knew, if the pass has changed while it asked for something', async () => {
+    for (const asks of ['a new key', 'the others to be disconnected']) {
+      const net = network(world());
+      const [phone, tablet] = ['phone', 'tablet'].map((name) => net.browser(name).open());
+      const laptop = net.browser('laptop');
+      const [tab, other] = [laptop.open(), laptop.open()];
+      phone.store.update(finish(1));
+      const { name } = await phone.sync.recoveryKey();
+      phone.store.update((d) => keepKey(d, name));
+      tab.store.update(finish(2));
+      await tab.sync.recoveryKey();
+      await tablet.sync.connect((await tab.sync.pair()).code);
+      await tablet.sync.connect((await phone.sync.pair()).code, { mine: tablet.store.doc });
+      laptop.slow = true;
+      const answer = asks === 'a new key' ? tab.sync.recoveryKey({ replace: true }) : tab.sync.leaveOthers();
+      await net.settle();
+      const [request] = net.held;
+      laptop.slow = false;
+      await other.sync.run();
+      tab.store.refresh();
+      const knows = () => [tab.store.keyKept, tab.store.record.devices];
+      expect(knows(), asks).toEqual([true, 3]);
+      await net.step(request); // there
+      await net.step(request); // and back
+      expect((await answer).error, asks).toBeUndefined();
+      await net.settle();
+      expect(knows(), asks).toEqual(asks === 'a new key' ? [false, 3] : [true, 1]);
+    }
+  });
+
   it('an erased record leaves the decision about this device\'s copy to the student', async () => {
     const w = world();
     const { tab } = await student(w, 1);
@@ -751,14 +803,13 @@ describe('a shared device', () => {
     const sam = b.open();
     sam.store.update(finish(1));
     await sam.sync.run();
-    w.now += DAY; // the first save of a day brings the cookie
+    b.cookie = null; // lost. So the next answer brings it again
     b.slow = true;
     sam.store.update(finish(3));
     sam.sync.flush();
     const [late] = net.held;
     b.slow = false;
     b.storage.clear();
-    b.cookie = null;
     const jordan = b.open();
     await jordan.sync.run();
     expect(status(jordan)).toBe('none');
@@ -770,7 +821,25 @@ describe('a shared device', () => {
     await jordan.sync.run();
     expect([status(jordan), weeks(jordan)]).toEqual(['saved', ['2']]);
     await jordan.sync.switchTo(jordan.store.asides()[0]);
-    expect([status(jordan), weeks(jordan)]).toEqual(['saved', ['1', '3']]);
+    expect([status(jordan), weeks(jordan), jordan.store.pass]).toEqual(['saved', ['1', '3'], late.body.pass]);
+  });
+
+  it('nor does it show them the last one\'s, if they open the next page before they answer anything', async () => {
+    const w = world();
+    const { b, tab: sam } = await student(w, 1);
+    const { cookie } = b.wire;
+    sam.sync.close();
+    b.tabs.length = 0;
+    b.storage.clear();
+    b.wire.cookie = null;
+    await b.open().sync.start(); // Jordan's: nothing here
+    b.wire.cookie = cookie; // the answer to something that Sam's page had sent
+    for (const page of [b.open(), b.open()]) {
+      await page.sync.start();
+      expect([status(page), weeks(page)]).toEqual(['none', []]);
+      expect(page.store.asides().map((a) => [Object.keys(a.doc.done), a.pass, a.unasked])).toEqual([[['1'], sam.store.pass, true]]);
+    }
+    expect(b.wire.cookie).toBe(null);
   });
 
   // The browser has cleared its storage, but not the cookie, and that is Sam's. Jordan has
@@ -833,16 +902,19 @@ describe('a shared device', () => {
   });
 
   it('a device that another tab hands over at the same moment is not called connected', async () => {
-    const w = world();
-    const { b, tab } = await student(w, 1);
-    const { tab: phone } = await student(w, 2);
-    const other = b.open();
-    const arrives = b.hold('join');
-    const answer = tab.sync.connect((await phone.sync.pair()).code, { mine: tab.store.doc });
-    await other.sync.switchTo();
-    arrives();
-    expect((await answer).error).toBe('failed');
-    expect(weeks(b.open())).toEqual([]);
+    for (const hasHeard of [false, true]) {
+      const w = world();
+      const { b, tab } = await student(w, 1);
+      const { tab: phone } = await student(w, 2);
+      const other = b.open();
+      const arrives = b.hold('join');
+      const answer = tab.sync.connect((await phone.sync.pair()).code, { mine: tab.store.doc });
+      await other.sync.switchTo();
+      if (hasHeard) b.ring(other);
+      arrives();
+      expect((await answer).error).toBe('failed');
+      expect(weeks(b.open())).toEqual([]);
+    }
   });
 
   it('a second tab does not write the last student\'s progress back', async () => {
@@ -1059,14 +1131,18 @@ describe('a shared device', () => {
   });
 
   it('but what only another tab has is set aside, and not taken for a part of it', async () => {
-    for (const leaves of ['a page from before', 'a page opened since']) {
+    for (const leaves of ['a page from before', 'a page opened since', 'a page from before, though a new one has found nothing']) {
       const { b, tab } = await student(world(), 1);
       const late = b.open();
       b.online = false;
       late.store.update(finish(2));
       b.storage.clear(); // before that was saved online, and the others have noticed nothing
       b.online = true;
-      const page = leaves === 'a page from before' ? tab : b.open();
+      if (leaves.endsWith('nothing')) {
+        b.wire.cookie = null;
+        await b.open().sync.start();
+      }
+      const page = leaves === 'a page opened since' ? b.open() : tab;
       await page.sync.start();
       expect([weeks(page), (await page.sync.leave()).error], leaves).toEqual([['1'], undefined]);
       late.store.refresh();
@@ -1168,6 +1244,83 @@ describe('a shared device', () => {
   });
 });
 
+// After a crash a browser has what it had written to the disk by then: its storage as it was
+// some seconds ago, and the cookie as it was some other seconds ago.
+describe('a browser that has crashed', () => {
+  // A new student's first two answers, both called saved. Then the browser is back, with its
+  // newest cookie, and with the storage from before the first answer or from right after it.
+  const TIMES = ['before the first answer', 'after the first answer'];
+  async function crashed(when) {
+    const b = browser(world());
+    const tab = b.open();
+    await tab.sync.start();
+    const was = [new Map(b.storage.map)];
+    tab.store.update(finish(1));
+    was.push(new Map(b.storage.map));
+    await tab.sync.run();
+    tab.store.update(finish(2));
+    await tab.sync.run();
+    expect(status(tab)).toBe('saved');
+    tab.sync.close();
+    b.tabs.length = 0;
+    b.storage.restore(was[TIMES.indexOf(when)]);
+    return b;
+  }
+
+  it('gets everything back by the cookie, and nobody is asked anything if there is an answer left to tell by', async () => {
+    const b = await crashed('after the first answer');
+    const tab = b.open();
+    await tab.sync.start();
+    expect([status(tab), weeks(tab), tab.store.asides()]).toEqual(['saved', ['1', '2'], []]);
+  });
+
+  it('if there is none, it says that something is set aside, and has it back with a tap', async () => {
+    const b = await crashed('before the first answer');
+    const tab = b.open();
+    await tab.sync.start();
+    expect([status(tab), weeks(tab), tab.store.unasked]).toEqual(['none', [], true]);
+    await tab.sync.switchTo(tab.store.asides()[0]);
+    expect([status(tab), weeks(tab), tab.store.asides()]).toEqual(['saved', ['1', '2'], []]);
+  });
+
+  it('nothing is lost if the student goes on offline first: what can\'t be told to be theirs is set aside', async () => {
+    for (const when of TIMES) {
+      const b = await crashed(when);
+      const { cookie } = b.wire;
+      b.online = false;
+      const [tab, other] = [b.open(), b.open()];
+      await tab.sync.run();
+      tab.store.update(finish(3));
+      b.ring(tab);
+      b.online = true;
+      await Promise.all([tab.sync.run(), other.sync.run()]); // both hear of it at once
+      for (const page of [tab, other]) await page.wait(2_000);
+      const [aside, ...more] = tab.store.asides();
+      expect([status(tab), status(other), Object.keys(aside.doc.done), aside.unasked, more], when).toEqual(['saved', 'saved', ['1', '2'], true, []]);
+      expect(cookie, when).toBe(`__Host-pal=${aside.pass}`); // it still opens its record
+      // "Is it yours?" "Yes."
+      expect((await tab.sync.takeIn(aside)).error, when).toBeUndefined();
+      expect([status(tab), weeks(tab), tab.store.asides()], when).toEqual(['saved', ['1', '2', '3'], []]);
+    }
+  });
+
+  it('nor is anybody asked about the page\'s own first save, if only the answer to that got lost', async () => {
+    const w = world();
+    const b = browser(w);
+    const tab = b.open();
+    await tab.sync.start();
+    tab.store.update(finish(1));
+    b.loseAnswers = true;
+    await tab.sync.run();
+    b.loseAnswers = false;
+    const { cookie } = b.wire;
+    tab.store.update(finish(2));
+    await tab.sync.run();
+    expect([status(tab), weeks(tab), tab.store.asides()]).toEqual(['saved', ['1', '2'], []]);
+    expect(cookie).toContain(tab.store.pass); // the same record, and not a second one
+  });
+});
+
 // The pages ask for the recovery key to be saved until this says that it was. To say so
 // too early is worse than anything else they could get wrong about it: then nobody is
 // told that a lost phone would take everything with it.
@@ -1210,6 +1363,22 @@ describe('has the recovery key been kept?', () => {
       expect(tab.store.record.key).not.toBe(before);
       expect(tab.store.keyKept).toBe(false);
     }
+  });
+
+  it('nor by the name of an older one, if the device has been connected to another record since', async () => {
+    const w = world();
+    const { tab: phone } = await student(w, 1);
+    await phone.sync.recoveryKey(); // looked at, but not put anywhere
+    const { b, tab } = await student(w, 2);
+    keep(tab, await tab.sync.recoveryKey());
+    const other = b.open();
+    const release = b.hold('key');
+    const shown = other.sync.recoveryKey();
+    await other.settle();
+    await tab.sync.connect((await phone.sync.pair()).code, { mine: tab.store.doc });
+    release();
+    await shown;
+    expect([other, tab].map((page) => page.store.keyKept)).toEqual([false, false]);
   });
 
   it('whatever goes wrong on the way, only if one in the student\'s hands works', { timeout: 60_000 * RUNS }, async () => {

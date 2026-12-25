@@ -136,7 +136,7 @@ it('the numbers on the Privacy page are the ones in the code', () => {
   const days = (path, name) => new RegExp(`const ${name} = (\\d+)(?:;| \\* 86_400_000;)`).exec(read(path))?.[1];
   expect(privacy).toContain(`when at least ${FEWEST} students have finished the week`);
   expect(privacy).toContain(`each is deleted after ${days('server/api.js', 'COPY_DAYS')} days`);
-  expect(privacy).toContain(`up to ${days('server/api.js', 'PASS_DAYS')} days after your last visit`);
+  expect(privacy).toContain(`up to ${days('server/api.js', 'PASS_DAYS')} days.`);
   expect(privacy).toContain(`waits on your device for up to ${days('src/assets/js/outbox.js', 'KEEP_MS')} days`);
 });
 

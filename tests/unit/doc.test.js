@@ -58,7 +58,8 @@ function randomDoc(r) {
   }
   return d;
 }
-const RUNS = 1500 * Number(process.env.CHAOS ?? 1);
+const CHAOS = Number(process.env.CHAOS ?? 1);
+const RUNS = 1500 * CHAOS;
 const json = (d) => JSON.stringify(d);
 // A few devices that began as copies of one document and went their own ways.
 function randomFamily(r, n) {
@@ -76,7 +77,7 @@ function randomFamily(r, n) {
   });
 }
 function forAll(name, body) {
-  it(name, () => {
+  it(name, { timeout: 15_000 * CHAOS }, () => {
     for (let seed = 1; seed <= RUNS; seed += 1) {
       const r = rng(seed * 7919);
       try { body(r); } catch (err) { err.message = `seed ${seed}: ${err.message}`; throw err; }
