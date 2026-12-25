@@ -25,6 +25,17 @@ export function fakeStorage() {
   };
 }
 
+// Until nothing is under way any more, however long this computer takes for it: the
+// encryption is real.
+async function quiet(underWay) {
+  const start = performance.now();
+  for (let calm = 0; calm < 4;) {
+    await new Promise(setImmediate);
+    calm = underWay() ? 0 : calm + 1;
+    if (performance.now() - start > 20_000) throw new Error('a request has been under way for 20 seconds');
+  }
+}
+
 // One browser: shared storage and cookie, any number of tabs.
 export function browser(w, { clockOff = 0, ...options } = {}) {
   const b = { storage: fakeStorage(), wire: w.device(), online: true, tabs: [], requests: [], waiting: 0 };
@@ -73,11 +84,26 @@ export function browser(w, { clockOff = 0, ...options } = {}) {
         }
         w.now = end;
       },
-      // Until nothing is under way any more. (`waiting` is stuck when a test holds an answer back.)
-      async settle() { for (let calm = 0, n = 0; calm < 3 && n < 60; n += 1) { await new Promise(setImmediate); calm = b.waiting ? 0 : calm + 1; } },
+      settle: () => quiet(() => b.waiting),
     };
     b.tabs.push(tab);
     return tab;
+  };
+  // The next answer to `path` is kept back until what this returns is called.
+  b.hold = (path) => {
+    const { call } = b.wire;
+    let release;
+    const released = new Promise((done) => { release = done; });
+    b.wire.call = async (to, ...rest) => {
+      if (to !== path) return call(to, ...rest);
+      b.wire.call = call;
+      const res = await call(to, ...rest);
+      b.waiting -= 1;
+      await released;
+      b.waiting += 1;
+      return res;
+    };
+    return release;
   };
   // Browsers tell the other tabs when storage changes.
   b.ring = (from) => { for (const t of b.tabs) if (t !== from) t.store.refresh(); };
@@ -124,10 +150,8 @@ export function network(w, chance = Math.random) {
     if (!tab.gone) e.resolve(e.answer);
   };
 
-  // Until nothing is on its way any more. (What is held stays held.)
-  net.settle = async () => {
-    for (let calm = 0, n = 0; calm < 4 && n < 2000; n += 1) { await new Promise(setImmediate); calm = net.flying ? 0 : calm + 1; }
-  };
+  // (What is held stays held.)
+  net.settle = () => quiet(() => net.flying);
 
   // Let `ms` pass: timers fire in order on every page that is still there, and a page
   // gives up on a request after fifteen seconds.

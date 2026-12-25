@@ -759,17 +759,10 @@ describe('a shared device', () => {
   it('an answer meant for the last student never reaches the next', async () => {
     const w = world();
     const { b, tab } = await student(w, 1);
-    let release;
-    const real = b.wire.call;
-    b.wire.call = async (path, ...rest) => {
-      const res = await real(path, ...rest);
-      if (path === 'sync') await new Promise((r) => { release = r; });
-      return res;
-    };
+    const release = b.hold('sync');
     tab.store.update(finish(3));
     tab.sync.flush(); // the page went into the background; its answer is slow
     await tab.settle();
-    b.wire.call = real;
     await tab.sync.switchTo();
     release();
     await tab.settle();
