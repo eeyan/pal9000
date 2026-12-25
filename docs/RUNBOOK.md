@@ -126,8 +126,8 @@ Then `npx vitest run tests/unit/bank.test.js`, which names every question that h
 
 **5. If the address is going to change**, change it now: [Changing the address](#changing-the-address).
 
-**6. Try it on a preview** **(untried)**. A pull request gets a site of its own. It shows every week, and what is done
-there never mixes with what students do.
+**6. Try it on a preview.** A pull request gets a site of its own. It shows every week, and what is done there never
+mixes with what students do.
 
 ```sh
 git switch -c start-fall-2027
@@ -137,7 +137,7 @@ gh pr create --fill
 ```
 
 The last line of the answer ends with the number of the pull request. Some minutes later, with 12 for that number, in a
-terminal window of its own, because it gets the token of the previews:
+terminal window of its own, because it gets the token of the previews **(untried)**:
 
 ```sh
 export PAL_ADMIN_TOKEN="$(security find-generic-password -s pal9000-preview-token -w)"
@@ -150,7 +150,7 @@ You should see `… is fine: FA2027, and its storage answers.` and
 rely on the copy online: set `SERVER_COPY` to `false` in `term.js`. The site then keeps everything on the students'
 devices, and its pages say so.
 
-Now be a student:
+Now be a student **(untried on a real phone)**:
 
 1. On your phone, finish week 1. At the end it says "Saved online".
 2. On the phone, Settings → "Show code". On the laptop, open `/connect/` and enter it. Both show week 1 as done.
@@ -159,12 +159,17 @@ Now be a student:
 4. On the laptop, Progress → "Submit what I have now". It asks for a name, because a name never leaves its device.
    Invent one, and "Copy completion record". Paste it into a text file, and check that:
    `npm run -s verify -- <the file>`. You should see the name with 1 point, for week 1.
-5. On the phone, Progress → "Add the dates to your calendar". The phone should offer to add the tests. If it shows a
-   page of text instead, `netlify.toml` needs a header for `/calendar.ics`:
-   `Content-Type = "text/calendar; charset=utf-8"`.
+5. On the phone, Progress → "Add the dates to your calendar". The phone should offer to add the tests.
 
-`npm run e2e -- --url https://deploy-preview-12--pal9000.netlify.app` does much more of this by itself, in three
-browsers. (They come with `npx playwright install`.)
+This does much more by itself (the browsers come with `npx playwright install`):
+
+```sh
+npm run e2e -- connect --browser webkit --url https://deploy-preview-12--pal9000.netlify.app
+```
+
+`week`, `review`, `settings` and the other files in `tests/e2e/` work in the same way, and so do `chromium` and
+`firefox`. Take them one after the other: everything at once can look like an attack to the host, and then it shuts this
+network out of all its sites for some minutes.
 
 Something to correct? Commit and push it, and the preview follows.
 
