@@ -29,7 +29,8 @@ const HEADERS = Object.fromEntries([...HOST.matchAll(/^\s*([\w-]+) = "(.*)"$/gm)
 
 // → { url, store, api, close(), down }
 // Set `down` to true and nothing answers any more, as if the host were gone.
-export async function serve(dir, { port = 0, store = memoryStore(), clock = Date.now, adminToken = null, log = console.error } = {}) {
+// `rewrite(path, body)` can change a file on its way out.
+export async function serve(dir, { port = 0, store = memoryStore(), clock = Date.now, adminToken = null, rewrite = (path, body) => body, log = console.error } = {}) {
   const api = createApi({
     store, term: TERM.id, forgetAfter: null, adminToken, clock, routes: { ...feedbackRoutes, ...statsRoutes }, insecureCookie: true, log,
   });
@@ -58,7 +59,7 @@ export async function serve(dir, { port = 0, store = memoryStore(), clock = Date
     const found = file(url.pathname);
     const at = found ?? file('/404.html');
     res.writeHead(found ? 200 : 404, { ...HEADERS, 'Content-Type': TYPES[at ? extname(at) : ''] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(at ? readFileSync(at) : 'Not found');
+    res.end(at ? rewrite(url.pathname, readFileSync(at)) : 'Not found');
   }
 
   const server = createServer((req, res) => {

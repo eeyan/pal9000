@@ -1,0 +1,89 @@
+// npm run e2e                            everything, in every browser
+// npm run e2e -- review "two tabs"       scenarios whose file or name has one of these in it
+// npm run e2e -- week --browser webkit   chromium | webkit | firefox, may be repeated
+//
+// Each *.e2e.js file exports a list of scenarios:
+//
+//   export default [{
+//     name: 'what would go wrong for a student',
+//     browsers: ['webkit'],               default: all three
+//     serve: { rewrite, clock },          options for scripts/lib/serve.js
+//     async run(t) {
+//       const phone = await t.phone();    a new device, with a page open; t.laptop() likewise
+//       await t.open(phone, '/week-1/');  and wait until it is drawn
+//     },
+//   }]
+//
+// A scenario gets a site and a store of its own, so they run at the same time. It
+// fails on anything it throws (use node:assert), and on any error in a page.
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import * as playwright from 'playwright';
+import { serve } from '../../scripts/lib/serve.js';
+import { build, LAPTOP, open, PHONE } from './kit.js';
+
+const AT_ONCE = 6;
+const LIMIT_MS = 60_000;
+const COUNTER = 'https://stats.'; // the visit counter: never asked for from here
+
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { browser: { type: 'string', multiple: true, default: ['chromium', 'webkit', 'firefox'] } } });
+
+const jobs = [];
+for (const file of readdirSync(import.meta.dirname).filter((f) => f.endsWith('.e2e.js')).sort()) {
+  for (const scenario of (await import(join(import.meta.dirname, file))).default) {
+    const title = `${file.replace('.e2e.js', '')}: ${scenario.name}`;
+    if (positionals.length && !positionals.some((p) => title.toLowerCase().includes(p.toLowerCase()))) continue;
+    for (const engine of scenario.browsers ?? ['chromium', 'webkit', 'firefox']) if (values.browser.includes(engine)) jobs.push({ title, engine, scenario });
+  }
+}
+
+const site = build();
+const browsers = Object.fromEntries(await Promise.all([...new Set(jobs.map((j) => j.engine))].map(async (e) => [e, await playwright[e].launch()])));
+
+async function play({ engine, scenario }) {
+  const host = await serve(site.dir, scenario.serve);
+  const contexts = [];
+  const errors = [];
+  async function device(shape, options = {}) {
+    // Firefox has no phone mode.
+    const { isMobile, ...rest } = shape;
+    const context = await browsers[engine].newContext({ ...(engine === 'firefox' ? rest : shape), ...options });
+    contexts.push(context);
+    await context.route(`${COUNTER}**`, (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
+    context.on('weberror', (e) => errors.push(e.error().stack ?? String(e.error())));
+    context.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|NetworkError|due to access control checks/.test(m.text())) errors.push(m.text()); });
+    return context.newPage();
+  }
+  const t = {
+    site: host, engine, phone: (o) => device(PHONE, o), laptop: (o) => device(LAPTOP, o), open: (page, path) => open(page, host.url + path), errors,
+  };
+  try {
+    await Promise.race([scenario.run(t), new Promise((_, no) => { setTimeout(() => no(new Error(`not done after ${LIMIT_MS / 1000} s`)), LIMIT_MS).unref(); })]);
+    if (errors.length) throw new Error(`errors in the page:\n${errors.join('\n')}`);
+  } finally {
+    await Promise.all(contexts.map((c) => c.close().catch(() => {})));
+    await host.close();
+  }
+}
+
+const failed = [];
+const started = Date.now();
+const total = jobs.length;
+await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const from = Date.now();
+    try {
+      await play(job);
+      console.log(`  ok    ${job.title} [${job.engine}] ${((Date.now() - from) / 1000).toFixed(1)} s`);
+    } catch (err) {
+      failed.push(job);
+      console.log(`  FAIL  ${job.title} [${job.engine}]\n${String(err.stack ?? err).replace(/^/gm, '        ')}`);
+    }
+  }
+}));
+
+await Promise.all(Object.values(browsers).map((b) => b.close()));
+site.remove();
+console.log(`\n${total - failed.length} of ${total} passed in ${Math.round((Date.now() - started) / 1000)} s`);
+process.exitCode = failed.length || !total ? 1 : 0;

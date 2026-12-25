@@ -10,6 +10,7 @@
     "build": "eleventy",
     "dev": "node scripts/dev.js",
     "test": "vitest run",
+    "e2e": "node tests/e2e/run.js",
     "pal": "node scripts/pal.js",
     "digest": "node scripts/digest.js",
     "verify": "node scripts/verify.js",
