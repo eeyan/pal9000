@@ -27,13 +27,13 @@
 # worker that comes by way of a redirect: the old one would stay for good, and open its old
 # pages whenever the connection is slow. What it gets here removes the pages and itself.
 [[redirects]]
-  from = "https://pal9000.netlify.app/sw.js"
+  from = "https://deploy-preview-21--pal9000.netlify.app/sw.js"
   to = "/sw-gone.js"
   status = 200
   force = true
 
 [[redirects]]
-  from = "https://pal9000.netlify.app/*"
+  from = "https://deploy-preview-21--pal9000.netlify.app/*"
   to = "https://pal9000.app/:splat"
   status = 302
   force = true
