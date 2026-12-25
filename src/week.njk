@@ -1,26 +1,19 @@
 ---
 layout: layout.njk
+section: practice
+script: week.js
+css: [quiz, feedback]
 pagination:
   data: bank.weeks
   size: 1
   alias: w
 permalink: "/week-{{ w.week }}/"
 eleventyComputed:
-  title: "Week {{ w.week }} — {{ w.title | safe }}"
+  title: "Week {{ w.week }}: {{ w.title | safe }}"
 ---
-{% set s = w.week | setOf %}
-<nav class="crumb mono"><a href="/">← MISSION SELECT</a></nav>
-<section class="hero hero-quiz">
-  <p class="kicker mono">{% if s %}SET {{ s.set }} · {% endif %}WEEK {{ w.week | pad2 }} · {{ w.questions.length }} QUESTIONS</p>
-  <h1>{{ w.title }}</h1>
-</section>
-
-<div id="quiz" data-mode="week" data-week="{{ w.week }}">
-  <div class="quiz-panel">
-    <p class="readout mono">CONNECTING…</p>
-    <p class="done-note">If this message doesn't clear in a few seconds, PAL couldn't load — check your connection and reload.</p>
-  </div>
+<h1 class="week-heading"><span class="week-n">Week {{ w.week }}</span> {{ w.title }}</h1>
+<div id="quiz">
+  <p>Loading questions…</p>
+  <p class="small">If the questions do not appear, check your connection and reload the page.</p>
 </div>
-
-<script type="application/json" id="question-data">{{ w.questions | embedJson | safe }}</script>
-<script type="module" src="/assets/js/week-page.js"></script>
+<script type="application/json" id="week-data">{{ w | weekData | safe }}</script>

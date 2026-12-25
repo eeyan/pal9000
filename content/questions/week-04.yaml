@@ -1,7 +1,8 @@
 week: 4
 # Provenance: promptVersion gen-v4 · model claude-opus-5-5 · promoted 2026-09-26 (15 of 26 accepted candidates)
-published: true
-title: "The Cost of IT, the Value of IT, and Zara's Supply Chain"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "The cost of IT, the value of IT, and Zara's supply chain"
 questions:
   - id: w04-q01
     week: 4
@@ -9,11 +10,10 @@ questions:
     status: edited
     promptVersion: gen-v4
     stem: >-
-      In Chapter 4 of The Adventures of an IT Leader, Gary Geisler explains that IVK's IT overhead
-      formula first came to IVK with former CFO Mark Lundy, but that he alone has reworked it every
-      year since, adding usage measures such as e-mail accounts, concurrent users, and new database
-      records. Barton asks him for a one-page summary. According to Barton's thinking later that
-      afternoon, what is wrong with the formula as it stands?
+      In Chapter 4 of The Adventures of an IT Leader, Gary Geisler explains the formula that charges
+      IVK's IT overhead to its departments. He reworks it every year and has added usage measures
+      such as e-mail accounts, concurrent users, and new database records. Barton asks him for a
+      one-page summary. What does Barton later decide is wrong with the formula?
     options:
       - key: A
         text: It tracks resource use too loosely to be fair
@@ -50,6 +50,7 @@ questions:
       loc: >-
         Chapter Four, Thursday March 29 1:30 p.m. (Geisler on the chargeback formula) and 4:25 p.m.
         (whiteboard triangle)
+      label: The Adventures of an IT Leader, chapter 4
   - id: w04-q02
     week: 4
     type: definitional
@@ -95,6 +96,7 @@ questions:
       loc: >-
         Chapter Four, exhibit: Projected IT Budget Fiscal Year X (capital and expenses); Geisler's
         $29 million / $18.5 million figures
+      label: The Adventures of an IT Leader, chapter 4
   - id: w04-q03
     week: 4
     type: scenario-mcq
@@ -140,34 +142,33 @@ questions:
       loc: >-
         Chapter Four, 4:25 p.m. (Ruben's evolution story); exhibit: Ruben's Explanation of the
         Evolution of IVK's Applications Portfolio and Infrastructure
+      label: The Adventures of an IT Leader, chapter 4
   - id: w04-q04
     week: 4
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 5 of The Adventures of an IT Leader, Barton considers answering the CEO's value
       question by adding up the dollar benefits that business units projected in their approved IT
-      project proposals. Why does he doubt that figure would be credible with his executive peers?
+      project proposals. Why does Barton doubt that figure would be credible with his executive
+      peers?
     options:
       - key: A
-        text: IT is not a profit center, so it has no outside revenues to report on
+        text: Units inflate claimed savings, and claiming them for IT double-counts
       - key: B
         text: Most projects are Qualifiers, which provide no real competitive advantage
       - key: C
         text: Market value fell by more than half, so claimed benefits look hollow
       - key: D
-        text: Units inflate claimed savings, and claiming them for IT double-counts
-    answer: D
+        text: IT is not a profit center, so it has no outside revenues to report on
+    answer: A
     feedback:
       correct: >-
         Barton notes that business units claim huge savings from anything they want approved
         (everyone knows it's a game) and that some units may claim those savings as their own, so IT
         claiming them too would be double counting. Even real savings raise the hard question of how
         to split credit between the unit and IT.
-      A: >-
-        IT not being a profit center is why Barton needs a different kind of value answer in the
-        first place. It is not his objection to summing proposal benefits.
       B: >-
         Competes versus Qualifiers is Ruben's scheme from the next day's conversation, and Ruben
         says Qualifiers still have value: they keep IVK in business.
@@ -175,6 +176,9 @@ questions:
         The fall from almost $4.8 billion to about $1.95 billion comes later in the chapter, when
         Barton asks how IT might have diminished value. It isn't part of his doubts about proposal
         benefits.
+      D: >-
+        IT not being a profit center is why Barton needs a different kind of value answer in the
+        first place. It is not his objection to summing proposal benefits.
     selfExplainPrompt: >-
       Ruben and Barton later consider asking business units what lets them win deals and how fast
       competitors are catching up. Why might that be more credible than summing proposal benefits,
@@ -182,16 +186,17 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch05 The Value of IT.md
       loc: Chapter Five, Thursday April 5 9:30 a.m. (adding up projected benefits)
+      label: The Adventures of an IT Leader, chapter 5
   - id: w04-q05
     week: 4
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       In Chapter 5 of The Adventures of an IT Leader, Maggie summarizes Erik Brynjolfsson and Andrew
       McAfee's research on industries where most firms have invested heavily in IT. A lender in such
-      an industry rolls out an IT-enabled loan process, and rivals copy it within months. What does
-      the research predict for heavy IT investors over time?
+      an industry rolls out an IT-enabled loan process, and rivals copy it within months. The lender
+      keeps investing heavily in IT. What does the research predict for the lender over time?
     options:
       - key: A
         text: Returns converge to zero as IT becomes a commodity
@@ -226,6 +231,7 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch05 The Value of IT.md
       loc: Chapter Five, Thursday April 5 9:30 a.m. (Maggie on Brynjolfsson and McAfee)
+      label: The Adventures of an IT Leader, chapter 5
   - id: w04-q06
     week: 4
     type: scenario-mcq
@@ -271,15 +277,17 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch05 The Value of IT.md
       loc: Chapter Five, Friday April 6 4:20 p.m. (Ruben on ERP return on investment)
+      label: The Adventures of an IT Leader, chapter 5
   - id: w04-q07
     week: 4
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       The consultants' report on CIO William Davies, excerpted at the end of Chapter 5 of The
-      Adventures of an IT Leader, describes three types of IT leadership and rates Davies Type 1,
-      struggling to reach Type 2. What does the move to Type 2 require of IVK's IT leader?
+      Adventures of an IT Leader, describes three types of IT leadership and rates Davies Type 1, a
+      manager of individual functional systems who was struggling to reach Type 2. What does the
+      move to Type 2 require of IVK's IT leader?
     options:
       - key: A
         text: Setting strategy and managing information resources, not the portfolio
@@ -314,16 +322,17 @@ questions:
       loc: >-
         Chapter Five, Tuesday April 10 11:54 a.m.; exhibit: Excerpts from the IT Leadership
         Consulting Report (Type 1 to Type 2, Figure 2)
+      label: The Adventures of an IT Leader, chapter 5
   - id: w04-q08
     week: 4
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       IVK's CEO asks each department how much it spends and how that spending fuels growth, and
       IVK's IT spending runs about 8 percent of sales (Chapter 4 of The Adventures of an IT Leader).
       In Chapter 5, Maggie points Barton to Zara, which spends only 0.5 percent of revenues on IT.
-      What lesson does she draw from Zara?
+      What lesson does Maggie draw from Zara?
     options:
       - key: A
         text: Heavy IT investors gain share, so spend more than rivals do
@@ -358,6 +367,7 @@ questions:
       loc: >-
         Chapter Five, Thursday April 5 9:30 a.m. (Maggie on Zara and Carr); Chapter Four, Geisler on
         IT spending as a percentage of sales
+      label: The Adventures of an IT Leader, chapters 4 and 5
   - id: w04-q09
     week: 4
     type: scenario-mcq
@@ -372,7 +382,7 @@ questions:
       - key: A
         text: Shift them into a cost-minimizing mode of management
       - key: B
-        text: Measure what Zara can do with it versus without it
+        text: Measure what Zara can do with them versus without them
       - key: C
         text: Retire them, since copied systems no longer add value
       - key: D
@@ -402,26 +412,28 @@ questions:
       loc: >-
         Chapter Five, Friday April 6 4:20 p.m. (Competes versus Qualifiers); Rapid-Fire Fulfillment,
         Close the Loop, p. 3
+      label: >-
+        The Adventures of an IT Leader, chapter 5; "Rapid-Fire Fulfillment" (Harvard Business
+        Review)
   - id: w04-q10
     week: 4
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      Nicholas Carr's 'IT Doesn't Matter', as discussed in Chapter 5 of The Adventures of an IT
-      Leader, holds that IT has become a commodity that rivals can also buy. 'Rapid-Fire
-      Fulfillment' (Harvard Business Review) reports that Zara's stores send orders, sales trends,
-      and customer reactions to headquarters on customized handheld computers. Where does the
-      article locate the advantage in that link?
+      Nicholas Carr argues in 'IT Doesn't Matter' that IT is a commodity any rival can buy. Zara's
+      stores send orders, sales trends, and customer reactions to headquarters on customized
+      handheld computers. According to 'Rapid-Fire Fulfillment' (Harvard Business Review), what
+      turns this communication into an advantage for Zara?
     options:
       - key: A
-        text: In custom handheld devices that Zara's rivals could not obtain
+        text: Custom handheld devices that Zara's rivals could not obtain
       - key: B
-        text: In data warehouses mined for trends in customer demand
+        text: Data warehouses mined for trends in customer demand
       - key: C
-        text: In a flat organization that keeps key conversations on track
+        text: A flat organization that keeps key conversations on track
       - key: D
-        text: In computer-aided design linked straight to cutting machines
+        text: Computer-aided design linked straight to cutting machines
     answer: C
     feedback:
       correct: >-
@@ -447,15 +459,18 @@ questions:
       loc: >-
         Rapid-Fire Fulfillment, Close the Loop (handhelds and flat organization), p. 3; Adventures
         of an IT Leader ch. 5, Thursday April 5 (Maggie on Carr)
+      label: >-
+        "Rapid-Fire Fulfillment" (Harvard Business Review); The Adventures of an IT Leader, chapter
+        5
   - id: w04-q11
     week: 4
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      After three years of interviews with Inditex managers and a review of company documents, the
-      authors of 'Rapid-Fire Fulfillment' (Harvard Business Review) report what they found behind
-      Zara's supply chain performance. What was it?
+      The authors of 'Rapid-Fire Fulfillment' (Harvard Business Review) interviewed Inditex managers
+      for three years and reviewed company documents. What did the authors find behind Zara's supply
+      chain performance?
     options:
       - key: A
         text: Customized handheld computers linking stores to headquarters
@@ -489,6 +504,7 @@ questions:
     source:
       doc: Rapid_Fire_Fulfillment.pdf
       loc: Rapid-Fire Fulfillment, p. 2 (three principles) and Reinforcing Principles, p. 6
+      label: '"Rapid-Fire Fulfillment" (Harvard Business Review)'
   - id: w04-q12
     week: 4
     type: scenario-mcq
@@ -530,10 +546,11 @@ questions:
     source:
       doc: Rapid_Fire_Fulfillment.pdf
       loc: Rapid-Fire Fulfillment, Close the Loop (bullwhip effect, order adjustment), p. 3
+      label: '"Rapid-Fire Fulfillment" (Harvard Business Review)'
   - id: w04-q13
     week: 4
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       A retail consultant tells Zara that its empty racks and frequent stock-outs are costing sales
@@ -543,7 +560,7 @@ questions:
       - key: A
         text: Faster reaction to midseason changes in the colors customers want
       - key: B
-        text: More frequent store visits, and one item's absence selling another
+        text: More frequent store visits, and shoppers who buy something else
       - key: C
         text: Negative working capital, since goods sell within days of production
       - key: D
@@ -570,16 +587,16 @@ questions:
     source:
       doc: Rapid_Fire_Fulfillment.pdf
       loc: Rapid-Fire Fulfillment, Close the Loop (stock-outs, store visits, advertising), pp. 3–4
+      label: '"Rapid-Fire Fulfillment" (Harvard Business Review)'
   - id: w04-q14
     week: 4
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       Zara's distribution center in La Coruña has ample capacity for most of the year, yet in
       October 2003 Zara opened a new €100 million logistics center in Zaragoza. According to
-      'Rapid-Fire Fulfillment' (Harvard Business Review), what reasoning lies behind Zara's
-      generosity with capacity?
+      'Rapid-Fire Fulfillment' (Harvard Business Review), why does Zara keep so much spare capacity?
     options:
       - key: A
         text: Waiting times climb steeply near full use when demand varies
@@ -613,6 +630,7 @@ questions:
       loc: >-
         Rapid-Fire Fulfillment, Leverage Your Assets and exhibit 'For Fast Response, Have Extra
         Capacity on Hand', pp. 5–6
+      label: '"Rapid-Fire Fulfillment" (Harvard Business Review)'
   - id: w04-q15
     week: 4
     type: scenario-mcq
@@ -656,3 +674,4 @@ questions:
     source:
       doc: Rapid_Fire_Fulfillment.pdf
       loc: Rapid-Fire Fulfillment, Reinforcing Principles, p. 6
+      label: '"Rapid-Fire Fulfillment" (Harvard Business Review)'

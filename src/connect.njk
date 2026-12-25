@@ -1,0 +1,37 @@
+---
+layout: layout.njk
+title: Connect this device
+permalink: /connect/
+section: settings
+css: [settings]
+private: true
+eleventyComputed:
+  script: "{{ 'connect.js' if term.serverCopy else 'page.js' }}"
+---
+{% if term.serverCopy %}
+<div id="view">
+  <h1>Connect this device</h1>
+  <p>Already started on another device? Enter the code from that device, or your recovery key. Then both show the same progress.</p>
+  <p id="only" hidden>You chose to keep your progress on this device only. If you connect it, your progress is saved online again.</p>
+  <p id="aside" hidden>Did you set your progress aside on this device? Then you need no code. <a href="/settings/#shared">Continue in Settings</a></p>
+  <form id="connect" novalidate>
+    <label for="code">Code or recovery key</label>
+    <p class="problem" id="problem" role="alert"></p>
+    <p><input type="text" class="code" id="code" aria-describedby="hint problem" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></p>
+    <p class="small" id="hint">Use only a code of your own. Whoever it belongs to can see your progress afterwards.</p>
+    <p class="actions"><button type="submit" class="btn primary" disabled>Connect</button></p>
+  </form>
+  <div id="question"></div>
+  <div id="passkey"></div>
+  <h2>Where do I find the code?</h2>
+  <p>On the device that shows your progress, open Settings and tap “Show code”. The code works once, for 15 minutes.</p>
+  <h2>What if I have no code and no key?</h2>
+  <p>Your progress may still be in another browser, or in the app on your home screen. Look there, and get a code.</p>
+  <p>If you downloaded a copy or submitted a completion record, you can <a href="/settings/#copy">restore it in Settings</a>.</p>
+</div>
+{% else %}
+<h1>Connect this device</h1>
+<p>Your progress is not saved online, so devices cannot be connected. Each one keeps its own progress.</p>
+<p>To take your progress to another device, open Settings and download a copy. Then restore that copy on the other device.</p>
+<p class="actions"><a class="btn primary" href="/settings/#copy">Go to Settings</a></p>
+{% endif %}

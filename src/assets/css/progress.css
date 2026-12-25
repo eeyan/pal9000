@@ -1,0 +1,68 @@
+/* The Progress page. */
+
+.test { margin-bottom: var(--s7); }
+/* A link to the first test must not scroll past what is above it: a notice, or
+   where else the student's work may be. */
+#tests > :first-child { scroll-margin-top: 100vh; }
+
+/* The whole header opens and closes the test. */
+.test-head {
+  position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: var(--s4);
+  padding: var(--s3) 2rem var(--s3) 0; border-bottom: 1px solid var(--control);
+}
+.test-head h2 { margin: 0; }
+.test-head p { margin: 0; font-size: var(--ui); }
+.test-count { padding-top: 0.1em; } /* on the line of the larger heading */
+.test-line { grid-column: 1 / -1; color: var(--quiet); }
+.test-head h2 button { display: block; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.test-head h2 button::before { content: ''; position: absolute; inset: 0; }
+.test-head h2 button::after {
+  content: ''; position: absolute; right: 0.4rem; top: 1.2rem; width: 0.6rem; height: 0.6rem;
+  border: solid var(--control); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.test-head h2 button[aria-expanded="true"]::after { top: 1.5rem; transform: rotate(-135deg); }
+
+/* Within a line of text, but easier to hit than the line is high. */
+.test-line .link, .steps .link { position: relative; padding: 0 var(--s1); }
+.test-line .link::after, .steps .link::after { content: ''; position: absolute; inset: -0.75rem -0.25rem; }
+.submit ul a, .submit .small a { padding: 0.75rem 0; }
+
+.submit .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); margin: var(--s4) 0 0; overflow-wrap: anywhere; }
+.submit .panel > * { margin: 0; }
+.submit .panel > :empty { display: none; }
+.submit .panel > * > :last-child { margin-bottom: 0; }
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.steps > li { counter-increment: step; }
+.steps > li + li { margin-top: var(--s5); }
+.steps > li::before { content: counter(step) '.'; float: left; margin-right: 0.4em; font-weight: 600; }
+.steps p { margin-bottom: var(--s3); }
+.steps li > :last-child, .steps form > :last-child { margin-bottom: 0; }
+.told { font-weight: 600; }
+
+/* Each week starts at the edge, and what doesn't fit on its line is set in (where
+   the browser knows how). */
+.record {
+  margin: 0; padding: var(--s3); white-space: pre-wrap; font: 400 var(--ui)/1.5 'IBM Plex Sans', system-ui, sans-serif;
+  text-indent: 1em hanging each-line;
+  background: var(--page); border: 1px solid var(--rule); border-radius: var(--radius); -webkit-user-select: all; user-select: all;
+}
+.record span { display: inline-block; max-width: calc(100% - 1em); text-indent: 0; }
+.problem + .record { margin-top: var(--s2); }
+
+/* Where the type is large for the screen, long words need the room at the edges. */
+@container page (max-width: 13em) { .record { padding-inline: var(--s2); } }
+
+.week { display: flex; flex-wrap: wrap; column-gap: var(--s4); padding: var(--s3) 0; color: var(--text); text-decoration: none; }
+.week-n, .week-title { flex: 0 0 100%; }
+.week-title { font-weight: 600; line-height: 1.4; }
+.week-n, .week-state, .week-date { font-size: var(--ui); color: var(--quiet); }
+.week-state { flex: 1 1 auto; }
+.week[href]:hover .week-title { text-decoration: underline; text-underline-offset: 0.2em; }
+.week[data-state="complete"] .week-state { color: var(--right); }
+.week[data-state="started"] .week-state, .week[data-state="below"] .week-state { color: var(--text); font-weight: 600; }
+.week[data-state="soon"] .week-title { color: var(--quiet); font-weight: 400; }
+
+.later { margin: var(--s3) 0 0; font-size: var(--ui); color: var(--quiet); }
+.taken { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s4); padding: var(--s3) 0; }
+.take, #so-far p { margin: 0; }
+.take a, #so-far a { display: inline-block; padding: var(--s3) 0; }

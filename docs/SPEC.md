@@ -1,11 +1,45 @@
 ---
 type: plan
-status: MVP built 2026-07-26 (sample content) — this repo copy is canonical; vault plan.md is an archive
+status: used in Fall 2026; rebuilt for Spring 2027 (see the first section). This repo copy is canonical; vault plan.md is an archive
 date_created: 2026-07-24
 related: "[[CIS 9000 Study Tool]]"
 ---
 
-# CIS 9000 Study Tool — Slim MVP Spec (Draft)
+# CIS 9000 Study Tool
+
+## Spring 2027: what still holds
+
+Below this section is the plan the site was started with in July 2026, and the notes on what was built during the fall. It
+is kept as it was written. After the first semester the site was rebuilt. How it works now is in `ARCHITECTURE.md`, and
+how a semester is run is in `RUNBOOK.md`.
+
+**What the first semester taught.** Students do use it. What went wrong was almost all one thing: progress lived only in
+one browser. A link opened inside another app has a storage of its own, a home-screen app has yet another, and Safari
+clears a site's storage when nobody has used the site for a while. The second thing was that students couldn't tell what
+counted: some finished every week and never submitted the log.
+
+**Still true**
+
+- The goals, the two question types and their schema, and the authoring conventions.
+- Only questions a person has accepted. No chat tutor, no free-form AI.
+- No streaks, leaderboards or other game mechanics.
+- No accounts: no names, email addresses or sign-in. The site can't tell who anyone is.
+- Nothing on the site about points or grades. What the practice is worth is said on the LMS alone.
+- Two completion records per semester, one before each test. Their codes make tampering visible; they prove nothing.
+- A week is published after its class, with one `[deploy]`.
+
+**No longer true**
+
+| It said | Now |
+|---|---|
+| No backend, no server-side data | Each student's progress has a locked copy on the server, which can't open it and doesn't know whose it is. The reason is above; the design is in `ARCHITECTURE.md` |
+| Backups are the student's job | Saving is automatic. A recovery key, a passkey or a file are there for the day everything else fails |
+| Weekly sets, checkpoints, systems, review queue | Weeks, Test 1, Progress, Review: the words students used |
+| "Friendly HAL" cockpit look | A plain exam paper with an answer sheet; the eye is the one thing left of HAL |
+| No telemetry about answers | Anonymous totals per question ("6 of 10 got this right"), shown only from ten answers up |
+| About 30 candidates a week, two thirds of them rejected | 20 at most. A second reader corrects them before the instructor decides. The steps are in the `question-pipeline` skill |
+
+# The plan of July 2026
 
 **One-liner:** A static practice-quiz site for CIS 9000, fed by an AI question-generation pipeline that Ian curates. The app is deliberately boring; the pipeline is the portfolio piece.
 

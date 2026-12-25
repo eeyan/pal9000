@@ -1,7 +1,8 @@
 week: 10
 # Provenance: promptVersion gen-v4 · model claude-fable-5-2 · promoted 2026-11-18 (15 of 30 accepted candidates)
-published: true
-title: "Cybersecurity, Risk Trade-offs, and the Target Breach"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "Cybersecurity, risk trade-offs, and the Target breach"
 questions:
   - id: w10-q01
     week: 10
@@ -9,10 +10,10 @@ questions:
     status: edited
     promptVersion: gen-v4
     stem: >-
-      The chief executive of a mid-size insurer tells the chief information officer (CIO): 'Security
-      is a technical matter. Settle it in your department and send me the budget to sign.' According
-      to the Chapter 13 slides (Piccoli & Pigni), which decision is the chief executive wrongly
-      handing away?
+      The chief executive of a mid-size insurer tells the chief information officer (CIO) that
+      security is a technical matter: "Settle it in your department and send me the budget to sign."
+      According to the Chapter 13 slides (Piccoli & Pigni), which decision is the chief executive
+      wrongly handing away?
     options:
       - key: A
         text: Which defenses the IT group should build
@@ -39,30 +40,31 @@ questions:
         Finding out how an attack happened is part of the response after an incident. It is
         investigative work, not the trade-off the slides reserve for managers.
     selfExplainPrompt: >-
-      Compare this with 'Six IT Decisions Your IT People Should Not Make' (Ross and Weill, Week 7).
-      Which of their six decisions is the closest match, and why?
+      Compare this with Ross and Weill's "Six IT Decisions Your IT People Shouldn't Make". Which of
+      their six decisions is the closest match, and why?
     source:
       doc: CIS 9000 Chapter 13.pdf
       loc: slide 7 (Security cannot be left to IT alone); slide 44 (Learning objective 1)
+      label: Class slides for textbook chapter 13 (Piccoli and Pigni)
   - id: w10-q02
     week: 10
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       After a competitor's breach, a director at a hotel group says the firm should keep adding
       safeguards until a breach is impossible. The Chapter 13 slides (Piccoli & Pigni) chart how
-      costs change as the degree of security rises. Where on that chart do the slides say a firm
-      should aim?
+      costs change as the degree of security rises. Which cost do the slides say a firm should make
+      as low as possible?
     options:
       - key: A
-        text: Where anticipation cost is at its lowest
+        text: Anticipation cost
       - key: B
-        text: Where failure cost has fallen to zero
+        text: Failure cost
       - key: C
-        text: Where the two cost curves cross over
+        text: Insurance cost
       - key: D
-        text: Where total cost is at its lowest
+        text: Total cost
     answer: D
     feedback:
       correct: >-
@@ -76,24 +78,25 @@ questions:
         This is the director's position. On the chart, pushing failure cost toward zero drives
         anticipation cost up, so the total rises again past the low point.
       C: >-
-        The slides do not use the crossing point as the target. They add the two curves and look for
-        the lowest total, which need not sit where the curves meet.
+        The slides weigh two costs against each other, anticipation cost and failure cost. Insurance
+        is not the cost they ask a firm to make as low as possible.
     selfExplainPrompt: >-
       In Chapter 17 of The Adventures of an IT Leader, Barton says 100 percent protection is a pipe
       dream. How does his reasoning line up with the shape of the total cost curve?
     source:
       doc: CIS 9000 Chapter 13.pdf
       loc: slide 11 (The right amount of security is a trade-off)
+      label: Class slides for textbook chapter 13 (Piccoli and Pigni)
   - id: w10-q03
     week: 10
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       A financial analyst wants a quick summary of a client contract. Her firm has not approved any
       artificial intelligence (AI) tool, so she signs in to a chatbot with her personal account on
-      her work laptop and pastes the contract in. In the Chapter 13 slides' (Piccoli & Pigni)
-      classification of threats, which kind is this?
+      her work laptop and pastes the contract in. The Chapter 13 slides (Piccoli & Pigni) sort
+      threats into types. Which type of threat is this?
     options:
       - key: A
         text: Intentional malicious behavior
@@ -129,16 +132,18 @@ questions:
       loc: >-
         slide 14 (The internal threat: ill will and carelessness); slide 21 (AI is now on both sides
         of security); slide 49 (shadow AI)
+      label: Class slides for textbook chapter 13 (Piccoli and Pigni)
   - id: w10-q04
     week: 10
     type: scenario-mcq
-    status: accepted
+    status: edited
+    dated: Uses the 2026 Canvas breach.
     promptVersion: gen-v4
     stem: >-
-      In the 2026 Canvas breach described in the Chapter 13 slides (Piccoli & Pigni), an extortion
-      group took data tied to about 275 million users and put a ransom note on school login pages.
-      The attackers did not lock any systems. Why would complete, tested backups not have ended the
-      threat?
+      In the 2026 breach of Canvas, a learning platform used by schools (Chapter 13 class slides),
+      an extortion group took data tied to about 275 million users and put a ransom note on school
+      login pages. The attackers did not lock any systems. Why would complete, tested backups not
+      have ended the threat?
     options:
       - key: A
         text: The attackers could still publish their copy
@@ -161,8 +166,8 @@ questions:
         Reinfection is a real concern after an intrusion, but it is not the leverage the Canvas
         attackers held. Their threat was publication of data they had already taken.
       D: >-
-        Slow recovery matters when systems are down. In the Canvas case the systems were running;
-        the pressure came from the stolen data.
+        Slow recovery matters when locked or destroyed systems must be restored. Here nothing was
+        locked; the pressure came from the stolen data.
     selfExplainPrompt: >-
       The slides say privacy subsumes security. How does data-theft extortion illustrate that
       statement?
@@ -171,10 +176,11 @@ questions:
       loc: >-
         slide 5 (Three attacks worth knowing: Canvas); slide 18 (a newer twist); slide 49
         (data-theft extortion)
+      label: Class slides for textbook chapter 13 (Piccoli and Pigni)
   - id: w10-q05
     week: 10
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       A health-billing firm protects remote logins with a password plus a code sent by text message.
@@ -187,7 +193,7 @@ questions:
       - key: B
         text: Moving logins to passkeys or security keys
       - key: C
-        text: Sending the code by push approval instead of text
+        text: Replacing the text code with a push approval
       - key: D
         text: Adding a firewall around the login server
     answer: B
@@ -213,15 +219,17 @@ questions:
       loc: >-
         slide 23 (Match each threat with a safeguard; Change Healthcare); slide 49 (multi-factor
         authentication, passkey)
+      label: Class slides for textbook chapter 13 (Piccoli and Pigni)
   - id: w10-q06
     week: 10
     type: definitional
-    status: accepted
+    status: edited
+    dated: The reflection question compares 2017 figures with 2026 figures from the slides.
     promptVersion: gen-v4
     stem: >-
       Drolet's 'What does stolen data cost [per second]' reports that firms took about 191 days on
-      average to identify a breach and another 66 days to contain it. Which of the four reasons the
-      Chapter 13 slides (Piccoli & Pigni) give for why intrusions do so much damage does the first
+      average to identify a breach and another 66 days to contain it. The Chapter 13 slides (Piccoli
+      & Pigni) give four reasons why intrusions do so much damage. Which reason does the 191-day
       figure illustrate?
     options:
       - key: A
@@ -256,16 +264,19 @@ questions:
       loc: >-
         section 'How you react has a big impact' (191 and 66 days); CIS 9000 Chapter 13 slide 17
         (Why intrusions do so much damage) and slide 10
+      label: >-
+        Drolet, "What does stolen data cost [per second]" (CSO Online, 2018); Class slides for
+        textbook chapter 13 (Piccoli and Pigni)
   - id: w10-q07
     week: 10
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
       The Target Cyber Attack case (Columbia University case study) says that, on the whole, Target
-      did not have particularly poor information technology or payment practices. Which weakness
-      does the case say the attackers took advantage of to spread from one less secure device to the
-      store registers?
+      did not have particularly poor information technology or payment practices. According to the
+      case, which weakness let the attackers spread from one poorly protected device to the store
+      registers?
     options:
       - key: A
         text: A network lacking segmentation
@@ -299,17 +310,21 @@ questions:
     source:
       doc: Target Cyber Attack Final.pdf
       loc: p. 2 (A Chink in the Armor); p. 3 (PCI compliance); p. 5 (Summary and key takeaways)
+      label: Target Cyber Attack case (Columbia University)
   - id: w10-q08
     week: 10
     type: scenario-mcq
     status: edited
+    check: >-
+      Compare the new question with pages 2-4 of the Target case: did the portal accept a program
+      file from the contractor's account, and did that lead to the registers?
     promptVersion: gen-v4
     stem: >-
-      According to the Target Cyber Attack case (Columbia University case study), Target met
-      card-industry security standards, had invested in a malware detection service, and ran
-      firewalls on its registers. Even so, one stolen contractor login was enough for the attackers
-      to work their way from an invoicing portal to registers in stores. Which idea from the Chapter
-      13 slides (Piccoli & Pigni) was most clearly missing?
+      According to the Target Cyber Attack case (Columbia University case study), attackers signed
+      in to Target's invoicing portal with a contractor's stolen login. The account was not limited
+      to invoicing: the portal accepted a program file from it, and the attackers went on to reach
+      the registers in stores. Which idea from the Chapter 13 slides (Piccoli & Pigni) addresses
+      this problem most directly?
     options:
       - key: A
         text: Defense in depth
@@ -325,12 +340,10 @@ questions:
         Zero trust means never trust, always verify: being inside the network earns nothing, and
         each login gets the least access it needs. Target's portal accepted an executable file from
         a logged-in vendor, and its highly connected network let that foothold reach the registers.
-        In class the instructor made the same point about the portal treating whatever was uploaded
-        as trusted.
       A: >-
         Defense in depth stacks independent safeguards, and Target had several: card-rule
-        compliance, a detection service, firewalls on registers. The layers existed. The gap was
-        that getting inside was treated as proof of trustworthiness.
+        compliance, a detection service, firewalls on registers. The gap described here is that a
+        signed-in account was trusted to do more than its job required.
       C: >-
         This principle warns against relying on attackers not knowing how a system works. The case
         does not describe Target as counting on secrecy.
@@ -346,20 +359,21 @@ questions:
       doc: Target Cyber Attack Final.pdf
       loc: >-
         pp. 2–4 (A Chink in the Armor; missed controls); CIS 9000 Chapter 13 slide 24 (Three design
-        principles) and slide 38 (The attack chain); class discussion 2026-11-17 (Target and zero
-        trust)
+        principles) and slide 38 (The attack chain)
+      label: >-
+        Target Cyber Attack case (Columbia University); Class slides for textbook chapter 13
+        (Piccoli and Pigni)
   - id: w10-q09
     week: 10
     type: scenario-mcq
     status: edited
     promptVersion: gen-v4
     stem: >-
-      According to the Target Cyber Attack case (Columbia University case study), a service Target
-      paid for flagged the attackers' malware on November 30, the security operations team did not
-      fully investigate, and Target learned of the breach only when card companies saw a surge in
-      fraudulent transactions. On the Chapter 13 slides' (Piccoli & Pigni) map of the National
-      Institute of Standards and Technology (NIST) Cybersecurity Framework, which function failed
-      here?
+      The Target Cyber Attack case (Columbia University case study) says a service Target paid for
+      flagged the malware on November 30, but the security team did not fully investigate. Target
+      learned of the breach only when card companies saw a surge in fraud. The Chapter 13 slides
+      (Piccoli & Pigni) map the case onto the National Institute of Standards and Technology (NIST)
+      Cybersecurity Framework. Which function of the framework failed here?
     options:
       - key: A
         text: Identify
@@ -395,15 +409,18 @@ questions:
       loc: >-
         p. 4 (A Harsh Dose of Reality: the November 30 alert); CIS 9000 Chapter 13 slide 40 (Target
         on the NIST map)
+      label: >-
+        Target Cyber Attack case (Columbia University); Class slides for textbook chapter 13
+        (Piccoli and Pigni)
   - id: w10-q10
     week: 10
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      Target told customers about the breach four days after identifying it, and the Target Cyber
-      Attack case (Columbia University case study) notes that this was much quicker than other major
-      companies have been. According to the case, what else made Target appear to lack transparency?
+      After identifying the breach, Target took four days to tell its customers. The Target Cyber
+      Attack case (Columbia University case study) says this delay was one reason Target appeared to
+      lack transparency. What was the other reason?
     options:
       - key: A
         text: Card companies spotted the fraud before Target
@@ -430,11 +447,12 @@ questions:
         case uses that interview to explain Target's reasoning, and names the news breaking first as
         the transparency problem.
     selfExplainPrompt: >-
-      In Chapters 10 and 11 of The Adventures of an IT Leader (Week 8), IVK chose not to disclose a
-      possible intrusion. What does Target's experience add to the argument Jim Barton made then?
+      In Chapters 10 and 11 of The Adventures of an IT Leader, IVK chose not to disclose a possible
+      intrusion. What does Target's experience add to the argument Jim Barton made then?
     source:
       doc: Target Cyber Attack Final.pdf
       loc: p. 4 (A Harsh Dose of Reality); p. 10 (Annex A-3)
+      label: Target Cyber Attack case (Columbia University)
   - id: w10-q11
     week: 10
     type: scenario-mcq
@@ -477,6 +495,7 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch14 Vendor Partnering.md
       loc: ch. 14, Monday, October 1 (conversation with Maria Navarro)
+      label: The Adventures of an IT Leader, chapter 14
   - id: w10-q12
     week: 10
     type: scenario-mcq
@@ -488,7 +507,7 @@ questions:
       Bernie Ruben call the ultimate problem with managing technical staff this way?
     options:
       - key: A
-        text: The firm wants what is harder to measure than time
+        text: The hours miss the judgment and ideas the firm wants
       - key: B
         text: The best developers can outwit any tracking tool
       - key: C
@@ -516,10 +535,11 @@ questions:
     selfExplainPrompt: >-
       Ruben imagines a top developer logging twenty-five coding hours a week next to weaker
       colleagues logging forty or fifty. What would a ranking by hours do to each group, and how
-      does that relate to the key person risk raised in class?
+      does that relate to key person risk (depending on one employee whom nobody can replace)?
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch15 Managing Talent.md
       loc: ch. 15, Thursday, November 8, 12:32 p.m. (lunch with Bernie Ruben); whiteboard note
+      label: The Adventures of an IT Leader, chapter 15
   - id: w10-q13
     week: 10
     type: scenario-mcq
@@ -562,16 +582,17 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch16 Standardization and Innovation.md
       loc: ch. 16, Tuesday, December 11 (complexity, flexibility and the 'Friends and Family' example)
+      label: The Adventures of an IT Leader, chapter 16
   - id: w10-q14
     week: 10
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v4
     stem: >-
-      A firm made well-reasoned security investments and suffered a breach anyway. A director wants
-      the security chief fired, arguing that the result proves the decisions were poor. Which point
-      from CEO Carl Williams's poker story in Chapter 17 of The Adventures of an IT Leader answers
-      the director?
+      A firm spent its security budget on the risks its analysis ranked highest, and a breach came
+      through a risk it had ranked low. A director wants the security chief fired, arguing that the
+      result proves the decisions were poor. Which point from CEO Carl Williams's poker story in
+      Chapter 17 of The Adventures of an IT Leader answers the director?
     options:
       - key: A
         text: A cautious player seldom wins or loses big
@@ -605,10 +626,15 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch17 Managing Risk.md
       loc: ch. 17, Wednesday, February 20 (Williams's In-Between poker story)
+      label: The Adventures of an IT Leader, chapter 17
   - id: w10-q15
     week: 10
     type: scenario-mcq
-    status: accepted
+    status: rejected
+    note: >-
+      Retired for Spring 2027: The answer is whichever argument the instructor singled out in the
+      class of November 17, 2026. Another option was made in the same discussion, and no reading
+      settles it.
     promptVersion: gen-v4
     stem: >-
       In the November 17 class tabletop exercise, a medical-billing firm faces a $22 million ransom
@@ -648,3 +674,4 @@ questions:
     source:
       doc: Class transcript (2026-11-17).vtt
       loc: 'class discussion 2026-11-17 (tabletop, stage 2: the demand); CIS 9000 Chapter 13 slide 31'
+      label: Class discussion

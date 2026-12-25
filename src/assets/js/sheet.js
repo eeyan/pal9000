@@ -1,0 +1,35 @@
+// The answer sheet: one bubble per question, filled in as the student goes.
+
+import { h } from './dom.js';
+import { tally } from './sitting.js';
+
+const stateOf = (s, q, reveal) => {
+  const pick = s.picks[q.id];
+  if (!pick) return 'blank';
+  return !reveal ? 'filled' : pick === q.answer ? 'right' : 'wrong';
+};
+
+// Along the top of a quiz, where the text next to it says the same. `now` is the id of
+// the question on screen.
+export function smallSheet(s, questions, now) {
+  return h('ol', { class: 'sheet small', 'aria-hidden': 'true' }, tally(s, questions).ids.map((id) => h('li', {
+    class: `dot ${stateOf(s, questions.get(id), !s.atEnd)}${id === now ? ' now' : ''}`,
+  })));
+}
+
+// With the results: every number leads to its question below.
+export function sheet(s, questions) {
+  return h('ol', { class: 'sheet' }, tally(s, questions).ids.map((id, i) => {
+    const state = stateOf(s, questions.get(id), true);
+    const open = (event) => {
+      const card = document.getElementById(`look-${id}`);
+      if (!card) return;
+      event.preventDefault();
+      card.open = true;
+      card.scrollIntoView({ block: 'start' });
+      card.querySelector('summary').focus({ preventScroll: true });
+    };
+    return h('li', {}, h('a', { class: `dot ${state}`, href: `#look-${id}`, onclick: open },
+      h('span', { class: 'sr-only' }, 'Question '), String(i + 1), h('span', { class: 'sr-only' }, `, ${{ right: 'correct', wrong: 'not correct', blank: 'not answered' }[state]}`)));
+  }));
+}

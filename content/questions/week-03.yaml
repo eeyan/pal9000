@@ -1,35 +1,28 @@
 week: 3
 # Provenance: promptVersion gen-v3 · model claude-opus-5[1m] · promoted 2026-09-21 (15 of 29 accepted candidates)
-published: true
-title: "Value Creation, Digital Value Creation, and the New CIO"
+# Revised for Spring 2027 on 2026-12-24: docs/EVAL-LOG.md. As it ran in the fall: git tag fall-2026
+published: false
+title: "Value creation, digital value creation, and the new CIO"
 questions:
   - id: w03-q01
     week: 3
     type: definitional
-    status: accepted
+    status: edited
     promptVersion: gen-v3
     stem: >-
       A bank runs a payroll system that every employee depends on and that would halt operations if
-      it failed, but that works the same way it does at every rival bank. By the distinction drawn
-      in the Chapter 7 (Value Creation and Strategic Information Systems) summary, how should this
-      system be classified?
+      it failed, but that works the same way it does at every rival bank. Using the distinction in
+      Chapter 7 (Value Creation and Strategic Information Systems), how should this system be
+      classified?
     options:
       - key: A
-        text: >-
-          A strategic information system, since a failure would stop operations and destroy value
-          for the firm
+        text: A strategic information system
       - key: B
-        text: >-
-          An information technology dependent strategic initiative, since it is a large ongoing
-          investment in technology
+        text: An IT-dependent strategic initiative
       - key: C
-        text: >-
-          A transformation process, since it converts input resources into outputs the firm's
-          customers pay for
+        text: A transformation process
       - key: D
-        text: >-
-          A tactical information system, critical to operations but not a source of distinctive
-          value for the firm
+        text: A tactical information system
     answer: D
     feedback:
       correct: >-
@@ -41,8 +34,8 @@ questions:
         Criticality is not the test. This confuses the cost of losing a system with the distinctive
         value it creates.
       B: >-
-        Such an initiative is an identifiable competitive move that creates added value, not simply
-        a sizable technology spend.
+        Such an initiative is an identifiable competitive move that creates added value. Running the
+        same payroll system as every rival is not a competitive move.
       C: >-
         The transformation process describes the firm's whole conversion of inputs into outputs, not
         one supporting system inside it.
@@ -52,6 +45,7 @@ questions:
     source:
       doc: CIS 9000 Chapter 7.pdf
       loc: Chapter 7 slide 24 (summary; strategic versus tactical information systems)
+      label: Class slides for textbook chapter 7 (Piccoli and Pigni)
   - id: w03-q02
     week: 3
     type: scenario-mcq
@@ -64,9 +58,7 @@ questions:
       Strategic Information Systems), what best describes the startup's situation?
     options:
       - key: A
-        text: >-
-          It created real value but, no longer differentiated from its rivals, competed that value
-          away to customers
+        text: It created real value but could not keep a share of it, since rivals offered the same tool
       - key: B
         text: >-
           It created no value, since a profit that never rose shows that customers gained nothing
@@ -76,9 +68,7 @@ questions:
           It differentiated itself, but priced too low to appropriate the value that the booking
           tool created
       - key: D
-        text: >-
-          It raised supplier opportunity cost, since rivals bidding for the same inputs pushed the
-          floor of the analysis up
+        text: It raised supplier opportunity cost, since rivals now bid against it for the same inputs
     answer: A
     feedback:
       correct: >-
@@ -98,30 +88,30 @@ questions:
         Nothing in the scenario changes what the input resources would earn elsewhere. The pressure
         described is competition in the output market.
     selfExplainPrompt: >-
-      The next chapter asks whether an advantage is sustainable. Explain what the startup would have
-      needed so that its added value did not disappear when rivals copied the tool.
+      Explain what the startup would have needed so that its added value did not disappear when
+      rivals copied the tool.
     source:
       doc: CIS 9000 Chapter 7.pdf
       loc: Chapter 7 slides 11, 16, 18 (value appropriation; added value and competitive advantage)
+      label: Class slides for textbook chapter 7 (Piccoli and Pigni)
   - id: w03-q03
     week: 3
     type: definitional
     status: edited
     promptVersion: gen-v3
     stem: >-
-      A fuel retailer sells a product its customers buy every week and that is identical for every
-      buyer, and its payment app already records every purchase without asking anyone to do anything
-      extra. On the customer data framework in Chapter 8 (Digital Value Creation), which strategy
-      fits this position?
+      A fuel retailer's customers buy the same standard product every week. Its payment app already
+      records every purchase, with no extra effort from the customer. Which position in the customer
+      data framework of Chapter 8 (Digital Value Creation) does this retailer occupy?
     options:
       - key: A
-        text: A personalization strategy
+        text: Personalization
       - key: B
-        text: An acquisition strategy
+        text: Acquisition
       - key: C
-        text: A low payoff position
+        text: Low payoff
       - key: D
-        text: A reward strategy
+        text: Reward
     answer: D
     feedback:
       correct: >-
@@ -145,6 +135,7 @@ questions:
     source:
       doc: CIS 9000 Chapter 8.pdf
       loc: 'Chapter 8 slide 23 (acquiring the needed data: the third dimension)'
+      label: Class slides for textbook chapter 8 (Piccoli and Pigni)
   - id: w03-q04
     week: 3
     type: scenario-mcq
@@ -154,8 +145,8 @@ questions:
       A kitchenware brand sells mainly through a large marketplace that owns the customer
       relationship, ranks listings by its own algorithm, and sees every transaction. Sales are
       steady, but shoppers treat its pans as interchangeable with a dozen look-alikes and its
-      listings are sinking in the rankings. Following Chapter 8 (Digital Value Creation) on creating
-      value inside an aggregator, what should the brand treat as its central problem?
+      listings are sinking in the rankings. Following Chapter 8 (Digital Value Creation), what
+      should the brand treat as its central problem?
     options:
       - key: A
         text: >-
@@ -197,20 +188,22 @@ questions:
       loc: >-
         Chapter 8 slides 25-27 and summary slide 32 (value creation as an aggregator; value creation
         within aggregators)
+      label: Class slides for textbook chapter 8 (Piccoli and Pigni)
   - id: w03-q05
     week: 3
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v3
     stem: >-
       In Chapter 2 of The Adventures of an IT Leader, Jim Barton tells a young technologist at the
       bar that he definitely does not know the technical side but definitely does know the
-      management side. The technologist is unconvinced. What is the point he is pressing on Barton?
+      management side. The technologist is unconvinced. What point is the technologist making to
+      Barton?
     options:
       - key: A
         text: >-
-          That Barton may be wrong about which things belong in his known category, not only about
-          the unknown one
+          That Barton's certainty about the management side may itself be a mistake, one he has not
+          yet noticed
       - key: B
         text: >-
           That Barton should learn the technical material himself before trying to lead a technical
@@ -246,16 +239,17 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch02 CIO Challenges.md
       loc: Chapter 2, Friday March 23 evening (the conversation at Vinnie's Bar)
+      label: The Adventures of an IT Leader, chapter 2
   - id: w03-q06
     week: 3
     type: scenario-mcq
     status: edited
     promptVersion: gen-v3
     stem: >-
-      A newly appointed technology chief presents to the executive committee in the vocabulary of
-      throughput, latency, and platform migrations, and leaves with nothing approved. Maggie's notes
-      at the end of Chapter 2 of The Adventures of an IT Leader list imperatives for the role. Which
-      one does this executive most clearly need?
+      A newly appointed technology chief takes the executive committee through throughput, latency,
+      and platform migrations. The members ask no questions and approve nothing. Maggie's notes at
+      the end of Chapter 2 of The Adventures of an IT Leader list imperatives for the role. Which
+      imperative does this executive most clearly need to follow?
     options:
       - key: A
         text: >-
@@ -295,6 +289,7 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch02 CIO Challenges.md
       loc: Chapter 2, Maggie's Notes on The New CIO Role (imperatives)
+      label: The Adventures of an IT Leader, chapter 2
   - id: w03-q07
     week: 3
     type: scenario-mcq
@@ -303,7 +298,7 @@ questions:
     stem: >-
       In Chapter 3 of The Adventures of an IT Leader, Barton's directors insist they cannot hold a
       planning discussion without bringing specialists such as John Cho. Bernie Ruben then explains
-      why technology management might be different. What is the core of his explanation?
+      why technology management might be different. What is the core of Ruben's explanation?
     options:
       - key: A
         text: >-
@@ -311,16 +306,16 @@ questions:
           technical talent
       - key: B
         text: >-
-          That technology changes so fast that a manager's technical knowledge soon stops being
-          relevant at all
+          That technology changes too fast for planning meetings to be useful, whoever happens to
+          attend them
       - key: C
         text: >-
           That the directors lack confidence in Barton, so they want allies in the room for a first
           meeting
       - key: D
         text: >-
-          That managers can judge whether work is done but cannot independently verify the details
-          in between
+          That managers can judge whether work is done but cannot check the technical steps that
+          produced it
     answer: D
     feedback:
       correct: >-
@@ -332,8 +327,8 @@ questions:
         Ruben grants that some specialists have more horsepower in their specialty, but his
         conclusion concerns verification, not who should hold authority.
       B: >-
-        He does say his own programming knowledge aged badly, yet the speed of change is the setup
-        for the verification problem rather than the point.
+        Ruben does say his own programming knowledge aged badly, but his point is that managers need
+        specialists to check the details, not that planning is useless.
       C: >-
         Nothing in the chapter suggests the directors doubt Barton; the doubt runs the other way,
         with Barton wondering whether his managers are any good. Ruben's explanation is about what
@@ -344,6 +339,7 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch03 CIO Leadership.md
       loc: Chapter 3, Monday March 26 (Ruben's explanation in his office)
+      label: The Adventures of an IT Leader, chapter 3
   - id: w03-q08
     week: 3
     type: scenario-mcq
@@ -352,12 +348,12 @@ questions:
     stem: >-
       In Chapter 3 of The Adventures of an IT Leader, Barton spends more than $1,200 on technical
       books and works through subnets and the seven layers late into the night. When Maggie calls
-      just before midnight, what conclusion does he report?
+      just before midnight, what conclusion does Barton report?
     options:
       - key: A
         text: >-
-          That the detail he learned would help him manage only by accident, so his ideas of who can
-          know what must change
+          That the details he learned would help him manage only by accident, so he must rethink
+          what a manager can know
       - key: B
         text: >-
           That he can master the technical material if he keeps studying, so the specialists are
@@ -392,6 +388,7 @@ questions:
     source:
       doc: Austin Nolan O'Donnell - Adventures of an IT Leader ch03 CIO Leadership.md
       loc: Chapter 3, Wednesday March 28 late evening (the bookstore purchase and late-night study)
+      label: The Adventures of an IT Leader, chapter 3
   - id: w03-q09
     week: 3
     type: scenario-mcq
@@ -440,6 +437,7 @@ questions:
     source:
       doc: Freshdirect-5-1.pdf
       loc: FreshDirect case (Braddock on visibility into the workflow; building the real-time database)
+      label: FreshDirect case
   - id: w03-q10
     week: 3
     type: scenario-mcq
@@ -449,7 +447,7 @@ questions:
       The FreshDirect case reports that 85% of customers ordered three times or fewer before
       leaving, and that Braddock responded by ending first-time-buyer discounts for two years. Using
       the servitized-business metrics of Chapter 8 (Digital Value Creation), what was wrong with the
-      model he stopped?
+      model Braddock stopped?
     options:
       - key: A
         text: >-
@@ -485,23 +483,25 @@ questions:
         This misapplies the data monetization categories. The failure described concerns retention
         economics, not how data was monetized.
     selfExplainPrompt: >-
-      Today a loyal 65% of the base contributes 80% of revenue. Explain how the lifetime value of a
-      customer and the cost of acquiring one together account for that shift.
+      The case reports that a loyal 65% of customers bring in 80% of revenue. Explain how the
+      lifetime value of a customer and the cost of acquiring one make those customers worth keeping.
     source:
       doc: Freshdirect-5-1.pdf
       loc: >-
         FreshDirect case (churn and first-time-buyer discounts) with Chapter 8 slides 21-22 and
         summary slide 31 (servitized metrics; front-loaded acquisition cost)
+      label: FreshDirect case; Class slides for textbook chapter 8 (Piccoli and Pigni)
   - id: w03-q11
     week: 3
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v3
     stem: >-
-      The FreshDirect case reports that the company refuses slotting fees, asks suppliers to help it
-      market directly and lower prices, and pays them four business days after delivery rather than
-      the industry's thirty-five. In the terms of Chapter 7 (Value Creation and Strategic
-      Information Systems), what is this arrangement doing?
+      The FreshDirect case reports that the company refuses slotting fees (payments suppliers make
+      for shelf space). It asks suppliers to help it market directly and to lower their prices, and
+      it pays them four business days after delivery rather than the industry's thirty-five. In the
+      terms of Chapter 7 (Value Creation and Strategic Information Systems), what is this
+      arrangement doing?
     options:
       - key: A
         text: >-
@@ -543,6 +543,7 @@ questions:
       loc: >-
         FreshDirect case (supply chain, slotting fees, payment terms) with Chapter 7 slide 17 (how
         added value is created)
+      label: FreshDirect case; Class slides for textbook chapter 7 (Piccoli and Pigni)
   - id: w03-q12
     week: 3
     type: scenario-mcq
@@ -595,6 +596,7 @@ questions:
       loc: >-
         FreshDirect case (Favorites and the cross-selling recommender) with Chapter 8 slides 17-18
         (data monetization)
+      label: FreshDirect case; Class slides for textbook chapter 8 (Piccoli and Pigni)
   - id: w03-q13
     week: 3
     type: scenario-mcq
@@ -602,40 +604,40 @@ questions:
     promptVersion: gen-v3
     stem: >-
       Venkatraman's article on Netflix reports that the company built its streaming infrastructure
-      on Amazon Web Services even though Amazon runs a competing video service, and that Reed
-      Hastings wrote in 2012 that he did not expect Amazon to use that operation against Netflix.
-      Why, according to the article, did Netflix not settle for another provider to avoid depending
-      on a rival?
+      on Amazon Web Services, even though Amazon runs a competing video service. Reed Hastings wrote
+      in 2012 that he did not expect Amazon to use that operation against Netflix. According to the
+      article, why did Netflix accept depending on a rival instead of choosing another cloud
+      provider?
     options:
       - key: A
         text: >-
-          That Netflix was poor at predicting its own growth, which made owning data center capacity
-          a costly bet
+          Because Netflix was poor at predicting its own growth, which made owning data center
+          capacity a costly bet
       - key: B
         text: >-
-          That cloud computing was the future, and Netflix had so far only experimented with it at
-          small scale
+          Because cloud computing was the future, and Netflix had so far only experimented with it
+          at small scale
       - key: C
         text: >-
-          That a second-best provider would have compromised the quality of service Netflix offered
-          its customers
+          Because a second-best provider would have compromised the quality of service Netflix
+          offered its customers
       - key: D
         text: >-
-          That a contract prevented Amazon from competing in video while it supplied the
+          Because a contract prevented Amazon from competing in video while it supplied the
           infrastructure to Netflix
     answer: C
     feedback:
       correct: >-
-        The article frames the decision as a judgment about where Netflix should spend its own
-        engineering attention: letting Amazon run data center infrastructure freed Netflix engineers
-        for the customer-facing business. Choosing a weaker provider to avoid depending on a rival
-        would have cost the very quality the strategy rested on.
+        Choosing a weaker provider to avoid depending on a rival would have cost the very quality
+        the strategy rested on. The article also frames the move to the cloud as a judgment about
+        where Netflix should spend its own engineering attention: letting Amazon run data center
+        infrastructure freed Netflix engineers for the customer-facing business.
       A: >-
         This is one of the four reasons the article lists for moving to the cloud, but any cloud
         provider would have solved it. It does not explain accepting dependence on a rival.
       B: >-
-        Also among the article's four reasons, and also true of the cloud in general rather than of
-        Amazon in particular.
+        This is one of the article's four reasons for moving to the cloud, but it is true of the
+        cloud in general rather than of Amazon in particular.
       D: >-
         No such restriction appears. Hastings expressed a belief about Amazon's conduct, not a
         contractual guarantee.
@@ -646,6 +648,7 @@ questions:
     source:
       doc: Venkatraman - Netflix A Case of Transformation for the Digital Future (2017, Medium).md
       loc: Netflix article, Cloud Plus Data and Analytics; point 2 of The Digital Matrix in Action
+      label: 'Venkatraman, "Netflix: A Case of Transformation for the Digital Future" (2017)'
   - id: w03-q14
     week: 3
     type: scenario-mcq
@@ -654,11 +657,12 @@ questions:
     stem: >-
       Venkatraman's article on Netflix contrasts how networks traditionally commissioned shows with
       how Netflix committed to two full seasons of House of Cards without seeing a scene. According
-      to the article, what made Netflix's commitment different in kind from the networks' approach?
+      to the article, what made Netflix's commitment fundamentally different from the networks'
+      approach?
     options:
       - key: A
         text: >-
-          Netflix held viewing data that let it estimate demand, where its rivals relied on pilots
+          Netflix held viewing data that let it estimate demand, while its rivals relied on pilots
           and sampling
       - key: B
         text: >-
@@ -692,14 +696,15 @@ questions:
     source:
       doc: Venkatraman - Netflix A Case of Transformation for the Digital Future (2017, Medium).md
       loc: Netflix article, Cloud Plus Data and Analytics; point 3 of The Digital Matrix in Action
+      label: 'Venkatraman, "Netflix: A Case of Transformation for the Digital Future" (2017)'
   - id: w03-q15
     week: 3
     type: scenario-mcq
-    status: accepted
+    status: edited
     promptVersion: gen-v3
     stem: >-
-      Venkatraman's article on Netflix argues that the company's first decade of success in
-      mail-order rentals should have trapped it. What does the article say the trap was?
+      Venkatraman's article on Netflix argues that the company's early success could easily have
+      trapped it. What does the article say the trap was?
     options:
       - key: A
         text: >-
@@ -707,8 +712,8 @@ questions:
           distribution network
       - key: B
         text: >-
-          Building its future around shipping and distribution, the skill that its first decade had
-          perfected
+          Building its future around shipping and distribution, the skills it had spent ten years
+          perfecting
       - key: C
         text: >-
           Betting on a rival's cloud, which left its streaming service dependent on a potential
@@ -739,3 +744,4 @@ questions:
     source:
       doc: Venkatraman - Netflix A Case of Transformation for the Digital Future (2017, Medium).md
       loc: Netflix article, Origins (DVD-by-Mail business model) and Netflix 2.0 — Video Streaming
+      label: 'Venkatraman, "Netflix: A Case of Transformation for the Digital Future" (2017)'

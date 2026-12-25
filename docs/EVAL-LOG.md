@@ -102,6 +102,7 @@ several slide figures are images, invisible to text extraction; they were transc
 | 2026-11-06 | gen-v4 | claude-opus-5-5 | 8 | 28 | 25 | 3 | 89% | trivia ×3 |
 | 2026-11-13 | gen-v4 | claude-fable-5-2 | 9 | 31 | 26 | 5 | 84% | unspecified ×3, trivia ×2 |
 | 2026-11-18 | gen-v4 | claude-fable-5-2 | 10 | 36 | 30 | 6 | 83% | unspecified ×5, trivia ×1 |
+| 2026-11-25 | gen-v4 | claude-fable-5-2 | 11 | 38 | 34 | 4 | 89% | unspecified ×3, trivia ×1 |
 
 Week 4 notes (gen-v4, in-session on Opus 5.5): 26 of 30 kept by the curator, 15 promoted, split across
 *The Adventures of an IT Leader* chapters 4–5 and the Zara case ("Rapid-Fire Fulfillment", HBR 2004), with
@@ -204,7 +205,6 @@ after: seven feedback lines that went past the source or dropped a hedge, three 
 distractors that were not real claims from the chapter, an event invented for a named case, and one
 distractor too close to the text. Keep-vs-reject agreement 30 of 36. The bank lint caught a positional
 reference ("the first option", meaning the chapter's first proposal) in one promoted feedback line.
-| 2026-11-25 | gen-v4 | claude-fable-5-2 | 11 | 38 | 34 | 4 | 89% | unspecified ×3, trivia ×1 |
 
 Week 11 notes (gen-v4, in-session on Fable 5.2): the AI-disclosure debate week, with no textbook deck. Sources
 were four required readings (Schilke and Reimann, Walther, Leibowicz, Anthropic), the Meridian memo and
@@ -221,3 +221,65 @@ of 38. The bank lint caught the case's policy names ("Option A", "Option B") in 
 where they read as answer letters once options shuffle; the promoted file uses the policy names (Proactive
 Disclosure, Professional Discretion) instead. Rule for next time: never refer to a case's lettered options
 by letter in feedback or self-explain prompts.
+
+## Spring 2027: the fall bank, carried over (2026-12-24)
+
+Model reviewers read all 152 fall questions as a student would meet them a term later, without the
+sources. Their replacement texts were then read critically and applied one by one. No question was
+generated and no fact was added. As the questions ran in the fall: git tag `fall-2026`.
+
+| Week | Questions | Ready | To check first | Retired | `dated` |
+|---|---|---|---|---|---|
+| 1 | 12 | 9 | 3 | 0 | 3 |
+| 2 | 15 | 15 | 0 | 0 | 0 |
+| 3 | 15 | 15 | 0 | 0 | 0 |
+| 4 | 15 | 15 | 0 | 0 | 0 |
+| 5 | 15 | 11 | 3 | 1 | 2 |
+| 6 | 10 | 10 | 0 | 0 | 3 |
+| 7 | 10 | 10 | 0 | 0 | 3 |
+| 8 | 15 | 11 | 3 | 1 | 2 |
+| 9 | 15 | 15 | 0 | 0 | 2 |
+| 10 | 15 | 13 | 1 | 1 | 2 |
+| 11 | 15 | 10 | 4 | 1 | 4 |
+| **Total** | **152** | **134** | **14** | **4** | **21** |
+
+How the reviewers sorted them, by the prompt that wrote them:
+
+| promptVersion | Questions | Good as they are | Need a refresh | Retire | Wording gives the answer away | Two answers can be right | Language too hard |
+|---|---|---|---|---|---|---|---|
+| gen-v1 | 12 | 9 | 3 | 0 | 0 | 0 | 3 |
+| gen-v2 | 15 | 13 | 2 | 0 | 4 | 1 | 4 |
+| gen-v3 | 15 | 15 | 0 | 0 | 4 | 1 | 7 |
+| gen-v4 | 110 | 74 | 32 | 4 | 15 | 15 | 29 |
+
+What this says about the prompts:
+
+- **Class transcripts date a bank.** gen-v4 was the first to use them. Its questions named the class, the week
+  or the instructor, and some had no other source than what was said that evening. 18 of the 152 fall questions
+  pointed to a week by its number, and 25 mentioned the class, the instructor or a student.
+- **The accept rate did not show it.** The curator kept 80 to 89% of gen-v4's candidates, and a third of those
+  that shipped needed work a term later. A question can be right on the day and still not last.
+- **Hints to the answer survived every version.** A program sees only the crudest ones. The lint's check for
+  shared words finds 4 of the 23 that the reviewers found, because the others are paraphrases. The prompt and
+  a reader have to do the rest.
+
+What gen-v5 changes:
+
+- **Worth asking.** No question whose answer is a name, a figure, a date, a code or a format: 33 of the 51
+  rejects in the fall were trivia.
+- **Built to be used again.** Nothing that points to a week, a date, a slide or the class. A transcript now
+  shows what to weigh and gives examples, but the right answer rests on a slide or a reading. What still
+  depends on the time says so in `dated`.
+- **Wrong answers with a place of their own in the materials**, so that the feedback never has to say "the
+  source doesn't say this".
+- **No invented facts about named companies, and claims credited to whoever made them.** A term with several
+  meanings comes with the one that is tested.
+- **A source label for students** with every question, because the site now shows where an explanation comes from.
+- **Plain language**, short sentences, and a question that can be read on its own.
+- **20 candidates instead of 30 to 38.** At about 247 words each, the curator read up to 9,400 words a week to
+  ship 10 to 15 questions.
+
+The process changed with it: the lint (`src/lib/bank-lint.js`) runs on every batch before anyone reads it, and
+the review page does not open while it finds an error. On the fall bank it reports 50 questions and no false
+alarm. The second reviewer now fixes the batch and ranks it by what is worth asking, before the curator reads
+it. A reject counts as trivia unless another reason is picked, because 11 of the last 15 had none.

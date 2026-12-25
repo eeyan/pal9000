@@ -1,13 +1,42 @@
 ---
 name: question-pipeline
-description: PAL 9000 weekly question pipeline — generating a week's candidates (API or in-session gen-v4), dual curation review and diff-decisions merge, the review page, curate, promote/publish, and verifying completion logs. Use when generating, curating, promoting, or verifying any week's questions.
+description: PAL 9000 question pipeline — writing a week's candidate questions (gen-v5, through the API or in a session), the lint, a second reader who fixes the batch, the instructor's review page, curate, promote, and correcting or reusing questions that are already in the bank. Use when generating, curating, promoting, editing or reusing any week's questions.
 ---
 
-# Question pipeline commands
+# From the readings to a week of questions
 
-- `npm run generate <week> [target]` — Groundwork candidate generation (local only, needs Claude API auth; writes `content/questions/week-NN.candidates.yaml`). Alternative, used for Weeks 1–2 of Fall 2026: generate in an interactive Claude Code session (subscription, no key) — reuse the SYSTEM prompt from `scripts/generate.js` (gen-v4 since 2026-09-20: parallel option lengths with the correct option mid-length, direct-question stems, name the source and spell out acronyms, real-claim distractors, no stem-to-key echo, bare-term option sets, feedback grounded like the stem, one item per keyed concept, proportional coverage, cross-source items only when the framework honestly applies), author the batch as structured JSON (`{type, stem, correct:{text,feedback}, distractors:[…×3], answerPos, selfExplainPrompt, sourceDoc, sourceLoc}`), then `npm run build-candidates <week> <file.json> [--model id]` writes the candidates file in the exact shape the API path produces and prints batch stats and lint warnings. Slide decks: `pdftotext` misses image-only slides — view those PDF pages directly before generating
-- `npm run diff-decisions <a.json> <b.json> [--merge out.json]` — compare two curation reviews of one batch (the curator's export and an independent fresh-context review) and merge them for `curate`. Weeks 1–3 used both reviews; keep doing it
-- `npm run review <week>` — builds `content/questions/week-NN.review.html` (gitignored) from the candidates file: a local keyboard-driven curation page (A/E/R, optional reject reason — a reject with none is exported and curated as `rejected: unspecified` — free-text guidance note per question) with per-question lint warnings from `src/lib/candidates.js` (longest correct option, unexpanded acronyms, unnamed source, verbatim spans, which-reasoning stems). `npm run curate <week>` writes its exported decisions back into the candidates YAML (`pbpaste | npm run curate 1`); never edit candidate statuses by hand. `npm run promote <week> --ids a,b,c --title "…"` copies accepted/edited candidates into `week-NN.yaml` with sequential ids (`--force` to replace an existing file, `--publish` to go live) and stamps `promotedAs` on the candidates
-- `npm run verify <file>` — bulk-check pasted completion logs (`--set N`, `--csv`, `--min-score 0.7` default; stdin if no file)
+The bank is `content/questions/week-NN.yaml`. Weeks 1–11 have questions from Fall 2026, so a term usually needs only a few new ones a week.
 
-After each curation batch, add a row to `docs/EVAL-LOG.md` (root CLAUDE.md → Repository Conventions).
+1. **Sources** go into `content/sources/week-NN/`, which is never committed: PDF, Markdown or text, and class transcripts as `.vtt` or `.srt` with the date in the file name. `pdftotext` misses slides that are pictures, so look at those pages before writing.
+2. **Write 20 candidates**, or fewer when the week needs only two or three new ones: the instructor reads about 250 words for each. Two ways, same result (`week-NN.candidates.yaml`):
+   - Through the API: `node scripts/generate.js <week> [how-many]`.
+   - In this session, without an API key: follow `SYSTEM` in `scripts/generate.js`, and `TRANSCRIPT_RULES` when there is a transcript. Read a transcript only as `node scripts/transcript.js <file>` prints it, which takes out the names of the students who speak. Write a JSON array of `{ type, stem, correct: { text, feedback }, distractors: [{ text, feedback } ×3], selfExplainPrompt, sourceDoc, sourceLoc, sourceLabel, dated }`, then run `node scripts/build-candidates.js <week> <file.json> --model <the model that wrote it>`.
+3. **Fix what the lint found.** Both commands end with a list. The errors have to go (the review page doesn't open before that). A warning is a reason to look again, not always to change something.
+4. **A second reader fixes the batch.** Start a subagent (`model: opus`) that hasn't seen the questions being written, and give it the candidates file, the sources and `SYSTEM`. It corrects the file itself instead of writing comments: wrong or overstated facts, a second answer that can be defended, wording that gives the answer away, wrong answers without a place in the sources. What can't be saved gets `status: "rejected: <reason>"`. What has to be looked up gets `check: "<what>"`. Then it puts the questions in order, the one most worth asking first, and leaves the ids as they are. The fall's reviewers let trivia through that the instructor rejected, so ask for each question what a student could do with the answer on another case.
+5. **The instructor decides.** `node scripts/review.js <week>` builds the review page; its last lines say how to open it. A accepts, E asks for an edit (with a note), R rejects as trivia, 1–5 rejects for another reason. "Copy decisions", then `pbpaste | node scripts/curate.js <week>`. Never edit a decision by hand. Then do what the notes on the edited ones ask for.
+6. **Into the bank.** `node scripts/promote.js <week> --add` puts the kept questions after those the week has. `--ids a,b,c` chooses which ones and their order. A new week needs `--title "…"`, in sentence case. `--force` replaces a week's questions, so never use it after students have started the week. Then `npx vitest run tests/unit/bank.test.js`.
+7. **Log it.** `node scripts/eval-log.js <week>` adds the row to `docs/EVAL-LOG.md`. Write a few lines below the table: what the second reader fixed, what the instructor rejected and why, and a rule for next time if there is one. A new rule goes into `SYSTEM`, with a new `PROMPT_VERSION`.
+
+`node scripts/diff-decisions.js <a.json> <b.json> [--merge out.json]` compares two people's decisions about one batch.
+
+# What the fields in the bank mean
+
+| Field | Meaning |
+|---|---|
+| `status` | `accepted` or `edited`. `rejected`, with a `note` that says why, is a retired question: it stays in the file so that its id isn't used again |
+| `check` | A fact somebody has to look up in the source. The site leaves the question out until this line is deleted |
+| `dated` | What ties the question to its time: an event, a syllabus, an edition. `npm run new-term` lists these |
+| `source.label` | What students see under the explanation, as on the reading list. Two sources are joined with "; " |
+| `source.doc`, `source.loc` | The file and the place in it, for us |
+
+A week is on the site when its file says `published: true`. That is the instructor's decision, week by week.
+
+# Changing a question that is already in the bank
+
+- Open the source first. If it isn't on this machine, don't change a fact: add `check`.
+- A better wording keeps the id. A question that asks something else is a new question: retire the old one and add the new one.
+- Read it once as the page shows it: the last sentence of the stem stands apart, in bold.
+- While a week is open, don't move its answers to other letters. The class statistics are kept by letter.
+- The repo is public: nothing about students goes into a question, a `note` or the log.
+
+Checking what students submitted is another job: see the top of `scripts/verify.js`.

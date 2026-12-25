@@ -1,15 +1,19 @@
 {
   "name": "pal9000",
   "version": "0.1.0",
-  "description": "PAL 9000 — Practice And Learn. Practice-quiz site for CIS 9000 (IT Strategy), built on the Groundwork generation/curation pipeline.",
+  "description": "PAL 9000 (Practice And Learn): practice questions for CIS 9000, IT Strategy, built on the Groundwork generation and curation pipeline.",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "build": "eleventy",
-    "dev": "eleventy --serve",
+    "dev": "node scripts/dev.js",
     "test": "vitest run",
+    "e2e": "node tests/e2e/run.js",
+    "pal": "node scripts/pal.js",
+    "digest": "node scripts/digest.js",
+    "verify": "node scripts/verify.js",
     "generate": "node scripts/generate.js",
     "build-candidates": "node scripts/build-candidates.js",
     "diff-decisions": "node scripts/diff-decisions.js",
@@ -17,16 +21,19 @@
     "curate": "node scripts/curate.js",
     "promote": "node scripts/promote.js",
     "eval-log": "node scripts/eval-log.js",
-    "verify": "node scripts/verify.js"
+    "new-term": "node scripts/new-term.js"
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.1.8",
     "@anthropic-ai/sdk": "^1.22.0",
+    "axe-core": "^4.14.1",
     "cheerio": "^1.0.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.15",
     "js-yaml": "^5.6.0"
   },
   "license": "MIT",

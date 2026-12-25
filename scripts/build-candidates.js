@@ -1,23 +1,22 @@
-// In-session generation, made a command: turns a batch authored as structured
-// JSON into content/questions/week-NN.candidates.yaml with exactly the shape,
-// validation and statistics scripts/generate.js produces — so curation,
-// review, promote and eval-log work unchanged whichever path made the batch.
+// Turns a batch of questions written in a Claude Code session into
+// content/questions/week-NN.candidates.yaml, the same file that
+// scripts/generate.js makes, so everything after it works the same way.
 //
-// Usage:  node scripts/build-candidates.js <week-number> <questions.json> [--force] [--model <id>]
-// Input:  a JSON array of items in either shape:
-//           structured  { type, stem, correct: {text, feedback}, distractors: [{text, feedback}×3],
-//                         answerPos: 0-3, selfExplainPrompt?, sourceDoc, sourceLoc }
-//           schema      { type, stem, options, answer, feedbackCorrect, distractorFeedback, … }
-//         (the structured shape is the one to author in: letters are assigned here)
-// Output: content/questions/week-NN.candidates.yaml (status: candidate; malformed
-//         items pre-marked rejected), plus a batch summary on stdout
-// promptVersion is read from scripts/generate.js so the two paths log the same
-// version; the model defaults to the current session model and is recorded.
+// Usage:  node scripts/build-candidates.js <week-number> <questions.json> --model <id> [--force]
+// Input:  a JSON array of
+//           { type, stem, correct: { text, feedback }, distractors: [{ text, feedback } ×3],
+//             answerPos?: 0-3, selfExplainPrompt?, sourceDoc, sourceLoc, sourceLabel, dated? }
+//         or of questions in the shape the API returns (SCHEMA in scripts/generate.js).
+// Output: every question with status: candidate, or "rejected: malformed" if a
+//         part of it is missing. The summary says what to fix before the review.
+//
+// The prompt version is read from scripts/generate.js. The model is the one that
+// wrote the batch: docs/EVAL-LOG.md compares both.
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as yaml from 'js-yaml';
-import { fromStructured, buildCandidatesDoc, batchStats, formatStats, lintCandidate } from '../src/lib/candidates.js';
+import { fromStructured, buildCandidatesDoc, describeBatch } from '../src/lib/candidates.js';
 
 function die(msg) {
   console.error(msg);
@@ -30,8 +29,9 @@ const value = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : 
 const positional = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--model');
 const week = Number(positional[0]);
 const input = positional[1];
-if (!Number.isInteger(week) || week < 1 || !input) {
-  die('Usage: node scripts/build-candidates.js <week-number> <questions.json> [--force] [--model <id>]');
+const model = value('--model');
+if (!Number.isInteger(week) || week < 1 || !input || !model) {
+  die('Usage: node scripts/build-candidates.js <week-number> <questions.json> --model <id> [--force]');
 }
 
 const ww = String(week).padStart(2, '0');
@@ -44,7 +44,6 @@ if (!existsSync(sourceDir)) die(`No source material at ${sourceDir}/ — sourceD
 
 const sourceNames = readdirSync(sourceDir).filter((f) => /\.(md|txt|pdf|vtt|srt)$/i.test(f)).sort();
 const promptVersion = /PROMPT_VERSION = '([^']+)'/.exec(readFileSync('scripts/generate.js', 'utf8'))?.[1] ?? 'unknown';
-const model = value('--model') ?? 'claude-fable-5-1';
 
 let items;
 try {
@@ -54,17 +53,6 @@ try {
 }
 if (!Array.isArray(items) || items.length === 0) die('Input must be a non-empty JSON array of questions.');
 
-const questions = items.map(fromStructured);
-const { doc, malformed } = buildCandidatesDoc({ week, questions, promptVersion, model, sourceNames });
+const doc = buildCandidatesDoc({ week, questions: items.map(fromStructured), promptVersion, model, sourceNames });
 writeFileSync(outPath, yaml.dump(doc, { lineWidth: 100 }));
-
-const stats = batchStats(doc.questions);
-console.log(`Wrote ${doc.questions.length} candidates to ${outPath}${malformed ? ` (${malformed} pre-marked "rejected: malformed")` : ''}`);
-console.log(`${promptVersion} · ${model} · ${formatStats(stats)}`);
-for (const [d, n] of Object.entries(stats.bySource)) console.log(`  ${String(n).padStart(2)}  ${d}`);
-const warned = doc.questions.map((q) => [q.id, lintCandidate(q)]).filter(([, w]) => w.length);
-if (warned.length) {
-  console.log(`Lint warnings on ${warned.length} candidate(s) (also shown on the review page):`);
-  for (const [id, w] of warned) console.log(`  ${id}: ${w.join(' · ')}`);
-}
-console.log(`Next: node scripts/review.js ${week}`);
+console.log(describeBatch(doc, outPath));

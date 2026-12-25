@@ -3,38 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{% if title %}{{ title }} · {% endif %}PAL 9000</title>
-  <meta name="description" content="PAL 9000 — Practice And Learn. Weekly practice questions for CIS 9000: IT Strategy.">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <title>{% if title %}{{ title }} | {% endif %}{{ site.name }}</title>
+  <meta name="description" content="Weekly practice questions for {{ term.course }}: {{ term.courseTitle }}, {{ term.label }}.">
+  <meta name="theme-color" content="#f7f7f5">
+{% if not private %}  <meta name="visits" content="counted" data-to="{{ site.counter.to }}" data-site="{{ site.counter.site }}" data-on="{{ site.origin }}">
+{% endif %}{% if movedTo %}  <meta http-equiv="refresh" content="0; url={{ movedTo }}">
+{% endif %}  <script src="/boot.js"></script>
   <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
-  <script src="/assets/js/theme.js"></script>
-  <script src="/assets/js/sw-register.js" defer></script>
-  <script defer src="https://stats.ianjoshua.com/script.js" data-website-id="c4244f82-9345-4b28-981c-ac5346fd6baf" data-domains="pal9000.netlify.app"></script>
+  <meta property="og:title" content="{% if title %}{{ title }} | {% endif %}{{ site.name }}">
+  <meta property="og:description" content="Weekly practice questions for {{ term.course }}: {{ term.courseTitle }}.">
+  <meta property="og:image" content="{{ site.origin }}/assets/icons/share.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="/assets/fonts/ibm-plex-sans-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/style.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='%23FFB000'/><circle cx='50' cy='50' r='16' fill='%23FFDD88'/></svg>">
+  <link rel="stylesheet" href="{{ build.assets }}/css/base.css">
+{% for name in css %}  <link rel="stylesheet" href="{{ build.assets }}/css/{{ name }}.css">
+{% endfor %}{% set main = script or 'page.js' %}
+{% for file in main | imports %}  <link rel="modulepreload" href="{{ build.assets }}/js/{{ file }}">
+{% endfor %}  <script type="module" src="{{ build.assets }}/js/{{ main }}"></script>
 </head>
 <body>
+  <a class="skip" href="#main">Skip to the content</a>
   <header class="site-head">
-    <a class="wordmark" href="/">
-      <span class="pal-eye" aria-hidden="true"></span>
-      <span class="wordmark-text">PAL<span class="wordmark-num">9000</span></span>
-    </a>
-    <span class="head-status" role="status">ALL CIRCUITS FUNCTIONING</span>
-    <nav class="head-nav" aria-label="Site">
-      <a class="head-link mono" href="/systems/"{% if page.url == '/systems/' %} aria-current="page"{% endif %}>SYSTEMS</a>
-      <button id="theme-toggle" class="theme-toggle mono" type="button" aria-label="Switch to light mode">☀</button>
+    <div class="ident">
+      <a class="mark" href="/"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><circle class="eye-rim" cx="12" cy="12" r="11"/><circle class="eye-iris" cx="12" cy="12" r="8"/><circle class="eye-pupil" cx="12" cy="12" r="2.75"/></svg><span>PAL 9000</span></a>
+      <a class="lamp" data-lamp-text href="/settings/#saving" hidden></a>
+    </div>
+    <a class="to-settings" href="/settings/"{% if section == 'settings' %} aria-current="page"{% endif %}>Settings</a>
+    <nav class="tabs" aria-label="Main">
+      <a href="/"{% if section == 'practice' %} aria-current="{{ 'page' if page.url == '/' else 'true' }}"{% endif %}>Practice</a>
+      <a href="/review/"{% if section == 'review' %} aria-current="{{ 'page' if page.url == '/review/' else 'true' }}"{% endif %}>Review<span class="count" id="due-count" hidden></span></a>
+      <a href="/progress/"{% if section == 'progress' %} aria-current="{{ 'page' if page.url == '/progress/' else 'true' }}"{% endif %}>Progress</a>
     </nav>
   </header>
-  <main class="wrap">
-    {{ content | safe }}
+  <div id="notices" class="notices" aria-live="polite">{% if build.preview %}<p class="notice">Preview. Weeks that are not open yet are shown, and nothing here counts.</p>{% endif %}</div>
+  <main id="main" class="page" tabindex="-1">
+    <noscript><p class="notice">PAL 9000 needs JavaScript. Turn it on in your browser’s settings, then reload this page.</p></noscript>
+{{ content | safe }}
   </main>
   <footer class="site-foot">
-    <p><span class="mono">PAL 9000</span> · Practice And Learn — practice questions for CIS 9000: IT Strategy</p>
-    <p class="foot-dim">Your progress is stored only on this device — back it up or clear it in <a href="/systems/">SYSTEMS</a>. Built on the Groundwork pipeline.</p>
+    <nav aria-label="About this site">
+      <a href="/help/"{% if page.url == '/help/' %} aria-current="page"{% endif %}>Help</a>
+      <a href="/privacy/"{% if page.url == '/privacy/' %} aria-current="page"{% endif %}>Privacy</a>
+      <a href="/accessibility/"{% if page.url == '/accessibility/' %} aria-current="page"{% endif %}>Accessibility</a>
+      <a href="/feedback/"{% if page.url == '/feedback/' %} aria-current="page"{% endif %}>Send feedback</a>
+    </nav>
+    <p>{{ site.name }}. Practice questions for {{ term.course }}: {{ term.courseTitle }}, {{ term.label }}.</p>
   </footer>
+  <p id="said" class="sr-only" role="status"></p>
 </body>
 </html>

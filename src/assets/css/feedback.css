@@ -1,0 +1,14 @@
+/* A message to the instructor: on the page for it, and under a question. */
+
+.feedback-form fieldset { border: 0; margin: 0 0 var(--s2); padding: 0; min-width: 0; }
+.feedback-form legend { padding: 0; font-weight: 600; }
+.feedback-form .topic { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: var(--s1) 0; font-weight: 400; line-height: 1.4; cursor: pointer; }
+.feedback-form .topic input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ink); }
+.feedback-form .small { display: block; font-weight: 400; line-height: 1.5; }
+.feedback-form .actions { margin: var(--s4) 0; }
+.feedback-form > :last-child { margin-bottom: 0; }
+
+/* Under a question. While it is open, the button for the next one waits below it:
+   lying on top, it would be taken for "Send". */
+.feedback-form.panel { margin-top: var(--s2); scroll-margin-top: 5.5rem; } /* clear of the bar */
+.quiz:has(.feedback-form:not([hidden])) .dock { position: static; }

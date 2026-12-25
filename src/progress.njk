@@ -1,0 +1,44 @@
+---
+layout: layout.njk
+title: Progress
+permalink: /progress/
+section: progress
+script: progress.js
+css: [progress]
+---
+<h1>Progress</h1>
+<div id="intro">
+  <p>This page shows which weeks are complete. Before each test, copy your completion record here and submit it on {{ term.lms }}.</p>
+  <div id="start"></div>
+</div>
+
+<div id="tests">
+{% for s in term.sets %}
+<section class="test" id="{{ s.key }}" aria-labelledby="{{ s.key }}-name">
+  <header class="test-head">
+    <h2 id="{{ s.key }}-name">{{ s.title }}: {{ s.range }}</h2>
+    <p class="test-count"></p>
+    <p class="test-line">{% if s.dueLong %}Submit by {{ s.dueLong }}{% else %}Date to be announced{% endif %}</p>
+  </header>
+  <div class="test-body" id="{{ s.key }}-body">
+    <div class="submit"></div>
+    <h3>Weeks</h3>
+    <ol class="rows">
+{% for n in s.weeks %}{% set w = bank.weeks | findWeek(n) %}{% if w %}
+      <li><a class="week" href="/week-{{ n }}/" data-week="{{ n }}">
+        <span class="week-n">Week {{ n }}{% if w.draft %} (preview){% endif %}</span>
+        <span class="week-title">{{ w.title }}</span>
+        <span class="week-state"></span>
+        <span class="week-date"></span>
+      </a></li>
+{% endif %}{% endfor %}
+    </ol>
+{% set waiting = s.weeks | without(bank.weeks) %}{% if waiting.length %}
+    <p class="later">{{ waiting | weekSpan }} {{ 'opens after class.' if waiting.length == 1 else 'open after class each week.' }}</p>
+{% endif %}
+    <div class="practice"></div>
+  </div>
+</section>
+{% endfor %}
+</div>
+<div id="so-far" class="small"></div>

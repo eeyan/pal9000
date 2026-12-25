@@ -1,67 +1,104 @@
-import { load, loadReviewState, KEYS } from './storage.js';
-import { dueIds, queueSize } from './scheduler.js';
-import { SETS } from './sets.js';
-import { warnIfInAppBrowser } from './browser-check.js';
+// The Practice page: what to do next, and how every week stands. The page itself
+// lists the weeks; this fills in the student's part.
 
-warnIfInAppBrowser();
+import weeks from './bank/index.js';
+import { notice, onlyHere, ready, started, store, sync } from './app.js';
+import { isEmpty } from './doc.js';
+import { $, $$, fill, h } from './dom.js';
+import { installHint } from './install.js';
+import { nextStep, practiceTestOpen, setStatus, weekStatus } from './status.js';
+import { isOpen, longDate, SETS, TERM, testKey, testTitle } from './term.js';
+import { count, date, onDay } from './words.js';
 
-const progress = load(KEYS.progress, {});
-document.querySelectorAll('[data-week-status]').forEach((el) => {
-  const p = progress[el.dataset.weekStatus];
-  if (p) {
-    el.textContent = `${p.score}/${p.total} ✓`;
-    el.classList.add('ok');
+const titleOf = (week) => weeks.find((w) => w.week === week)?.title;
+const button = (href, text) => h('p', { class: 'actions' }, h('a', { class: 'btn primary', href }, text));
+
+function drawNext() {
+  const now = store.now();
+  const step = nextStep(store.doc, weeks, now);
+  const set = step.set && testTitle(step.set);
+  const reviews = step.due > 0 && step.kind !== 'review'
+    && h('p', { class: 'next-review' }, h('a', { href: '/review/' }, `Review ${count(step.due, 'question')} due today`));
+  const parts = {
+    submit: () => [`Submit for ${step.set.test}`, `Your completion record is ready. Submit it on ${TERM.lms}.`, button(`/progress/#${testKey(step.set)}`, 'Open your record')],
+    resume: () => [`Next: finish week ${step.week}`,
+      [titleOf(step.week), h('br'), !step.left ? 'Every question is answered. Open it to see your result.'
+        : step.best ? `${count(step.left, 'question')} to go in your new try. Your best score, ${step.best.score} of ${step.best.total}, is kept.`
+          : `${count(step.left, 'question')} to go.`],
+      button(`/week-${step.week}/`, `Continue week ${step.week}`)],
+    start: () => [`Next: week ${step.week}`, titleOf(step.week), button(`/week-${step.week}/`, `Start week ${step.week}`)],
+    again: () => [`Next: week ${step.week} again`, [titleOf(step.week), h('br'), 'It is not complete yet. Your best score is kept.'], button(`/week-${step.week}/`, `Open week ${step.week}`)],
+    practice: () => [`Next: practice for ${step.set.test}`, `All ${count(step.set.weeks.length, 'week')} done. A practice test shows what to go over again.`, button(`/practice-test/#${testKey(step.set)}`, `Practice test for ${set}`)],
+    review: () => ['Next: review', `${count(step.due, 'question')} due today.`, button('/review/', 'Open review')],
+    clear: () => ['Nothing due', step.next ? `You are up to date. Your next review is ${onDay(step.next, now)}.` : 'You are up to date.', null],
+  };
+  const [title, text, action] = parts[step.kind]();
+  // Someone new gets the page's own introduction, with the same button.
+  if (isEmpty(store.doc)) { fill($('#next-action'), action); return; }
+  $('#next').classList.add('known');
+  $('#next h1').textContent = title;
+  fill($('#next-text'), text);
+  fill($('#next-action'), action, reviews);
+}
+
+const WEEK = {
+  soon: ({ opens }, now) => [opens ? `Opens ${date(opens, now)}` : 'Not open yet', 'soon'],
+  new: ({ total }) => [count(total, 'question'), 'new'],
+  started: ({ answered, total, best }) => [`${best ? `${best.score} of ${best.total}. New try: ` : ''}${answered} of ${total} answered`, 'started'],
+  below: ({ best }) => [`${best.score} of ${best.total}, take it again`, 'below'],
+  complete: ({ best }) => [`Done, ${best.score} of ${best.total}`, 'complete'],
+};
+
+function drawWeeks() {
+  const now = store.now();
+  for (const row of $$('[data-week]')) {
+    const w = weeks.find((x) => x.week === Number(row.dataset.week));
+    const status = weekStatus(store.doc, w, now);
+    const [text, state] = WEEK[status.state](status, now);
+    row.dataset.state = state;
+    if (state === 'soon') row.removeAttribute('href');
+    else row.setAttribute('href', `/week-${w.week}/`);
+    $('.week-state', row).textContent = text;
   }
-});
-
-// Per-set tally in each set heading — the number a student hands in.
-document.querySelectorAll('[data-set-status]').forEach((el) => {
-  const s = SETS.find((x) => String(x.set) === el.dataset.setStatus);
-  if (!s) return;
-  const done = s.weeks.filter((w) => progress[w]).length;
-  el.textContent = `${done}/${s.weeks.length} COMPLETE`;
-  if (done === s.weeks.length) el.classList.add('ok');
-});
-
-// ---------- install hint ----------
-
-// Only worth asking once a student has something to lose, and only where the
-// answer is actionable: not already installed, not already waved off.
-const INSTALL_HINT_KEY = 'pal9000.installHint.v1';
-
-function isInstalled() {
-  return navigator.standalone === true
-    || window.matchMedia('(display-mode: standalone)').matches;
 }
 
-function hintDismissed() {
-  try {
-    return localStorage.getItem(INSTALL_HINT_KEY) === 'dismissed';
-  } catch {
-    return false; // private mode — nothing was ever stored
+function drawSets() {
+  const now = store.now();
+  const open = weeks.filter((w) => isOpen(w.week, now));
+  for (const set of SETS) {
+    const box = $(`[data-set="${set.set}"]`);
+    if (!box) continue;
+    const { complete, of, over, submitted } = setStatus(store.doc, set, now);
+    const by = set.due ?? set.testDate;
+    $('.set-count', box).textContent = isEmpty(store.doc) ? '' : `${complete} of ${of} done`;
+    $('.set-due', box).textContent = submitted === 'yes' ? 'Submitted'
+      : submitted === 'changed' && !over ? `Your record has changed since you submitted it. Submit it again${by ? ` by ${longDate(by)}` : ''}.`
+        : !by ? 'Date to be announced' : over ? `Closed ${longDate(by)}` : `Submit by ${longDate(by)}`;
+    $('.set-test', box).hidden = !practiceTestOpen(set, open, now);
   }
 }
 
-const hint = document.getElementById('install-hint');
-if (hint && Object.keys(progress).length > 0 && !isInstalled() && !hintDismissed()) {
-  hint.hidden = false;
-  document.getElementById('install-hint-dismiss').addEventListener('click', () => {
-    hint.hidden = true;
-    try {
-      localStorage.setItem(INSTALL_HINT_KEY, 'dismissed');
-    } catch { /* private mode — it'll just ask again next time */ }
-  });
+// (Not before a week is finished: until then there is little to lose.)
+function drawKey() {
+  notice('key', onlyHere() && store.kept && Object.keys(store.doc.done).length > 0
+    && ['Your progress is saved online, but only this browser can open it. ', h('a', { href: '/settings/#key' }, 'Save your recovery key')]);
 }
 
-// ---------- review queue ----------
-
-const review = loadReviewState();
-const due = dueIds(review, Date.now()).length;
-const total = queueSize(review);
-const el = document.getElementById('review-count');
-if (total === 0) {
-  el.textContent = 'EMPTY';
-} else {
-  el.textContent = `${due} DUE / ${total}`;
-  if (due > 0) el.classList.add('alert');
+function draw() {
+  drawNext();
+  drawWeeks();
+  drawSets();
+  drawKey();
+  $('#connect-hint').hidden = !isEmpty(store.doc);
 }
+
+// With nothing on this device, the server may still have something: until it has
+// answered, the page says nothing about what was done.
+if (!isEmpty(store.doc)) draw();
+await ready;
+draw();
+store.subscribe(draw);
+sync.subscribe(drawKey);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
+installHint($('#install'));
+started();

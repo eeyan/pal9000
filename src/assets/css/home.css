@@ -1,0 +1,35 @@
+/* The Practice page. */
+
+.next { margin-bottom: var(--s7); }
+.course { margin: 0 0 var(--s1); font-size: var(--ui); color: var(--quiet); }
+.next h1 { margin-bottom: var(--s2); }
+.next .actions { margin: 0 0 var(--s2); }
+.next-review a, #connect-hint a { display: inline-block; padding: var(--s3) 0; }
+.next-review, #connect-hint { margin: 0; }
+
+.set { margin-bottom: var(--s6); }
+.set-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: var(--s4);
+  padding-bottom: var(--s3); border-bottom: 1px solid var(--control);
+}
+.set-head h2 { margin: 0; }
+.set-head p { margin: 0; font-size: var(--ui); }
+.set-due { flex: 1 0 100%; color: var(--quiet); }
+
+.weeks { list-style: none; margin: 0; padding: 0; }
+.weeks li { margin: 0; }
+.week {
+  display: grid; grid-template: "n state" auto "title title" auto / minmax(0, 1fr) auto; column-gap: var(--s4);
+  padding: var(--s3) 0; border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none;
+}
+.week-n { grid-area: n; font-size: var(--ui); color: var(--quiet); }
+.week-title { grid-area: title; font-weight: 600; line-height: 1.4; }
+.week-state { grid-area: state; font-size: var(--ui); color: var(--quiet); }
+.week[href]:hover .week-title { text-decoration: underline; text-underline-offset: 0.2em; }
+.week[data-state="complete"] .week-state { color: var(--right); }
+.week[data-state="started"] .week-state, .week[data-state="below"] .week-state { color: var(--text); font-weight: 600; }
+.week[data-state="soon"] .week-title { color: var(--quiet); font-weight: 400; }
+
+.later, .set-test { margin: var(--s3) 0 0; font-size: var(--ui); color: var(--quiet); }
+.set-test a { display: inline-block; padding: var(--s2) 0; }
+.set-test .small { display: block; }

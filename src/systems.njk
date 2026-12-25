@@ -1,92 +1,11 @@
 ---
 layout: layout.njk
-title: Systems
+title: This page has moved
 permalink: /systems/
+section: progress
+movedTo: /progress/
 ---
-<nav class="crumb mono"><a href="/">← MISSION SELECT</a></nav>
-<section class="hero hero-quiz">
-  <p class="kicker mono">PAL 9000 · SYSTEMS</p>
-  <h1>Your data, your device.</h1>
-  <p class="lede">Your progress is stored only in this browser — your answers and scores are never sent anywhere. Back it up, move it, or clear it here.</p>
-</section>
-
-<p class="status-strip mono" id="status-strip" hidden></p>
-
-<section class="sys-block" aria-labelledby="name-h">
-  <h2 id="name-h" class="panel-label mono">NAME</h2>
-  <p class="sys-note">As it appears in Brightspace. Saved on this device only and printed on the log below; every completion code is tied to it (capitalization doesn’t matter, spelling does). Changing it later doesn’t change weeks already finished — they stay marked SIGNED AS the old spelling.</p>
-  <form class="name-form" id="name-form">
-    <label class="paste-label" for="name-input">Your name</label>
-    <div class="name-row">
-      <input class="name-input" id="name-input" type="text" autocomplete="name" maxlength="60" placeholder="Not set yet" autocapitalize="words" autocorrect="off" spellcheck="false">
-      <button class="btn-next" type="submit">SAVE NAME</button>
-    </div>
-  </form>
-  <p class="status-msg" id="name-msg" aria-live="polite"></p>
-</section>
-
-<section class="sys-block" aria-labelledby="log-h">
-  <h2 id="log-h" class="panel-label mono">COMPLETION LOG</h2>
-  <p class="sys-note">Hand this in twice: before Test 1 (weeks 1–5) and before the final (weeks 6–11). Tap COPY AS TEXT and paste it into the checkpoint assignment on Brightspace; a screenshot also works. Practice on more than one device? Restore your latest backup here first so one log has every week.</p>
-  <p class="sys-note keep-copy"><strong>Keep your own copy.</strong> Browsers sometimes clear saved data — a week away from the site, a cleared history, or a new phone can do it. Each time you finish a week, tap COPY AS TEXT and paste the log into a note or an email to yourself. A saved log can be handed in exactly as it is, and pasting it into PASTE BACKUP below puts those weeks back on this device.</p>
-  <div class="term">
-    <div class="term-head"><span>COMPLETION RECORDS · THIS DEVICE</span><button class="term-copy mono" type="button" id="copy-log">COPY AS TEXT</button></div>
-    <div class="term-body" id="log-body">CONNECTING…</div>
-  </div>
-  <p class="status-msg" id="log-msg" aria-live="polite"></p>
-</section>
-
-<section class="sys-block" aria-labelledby="backup-h">
-  <h2 id="backup-h" class="panel-label mono">BACKUP &amp; RESTORE</h2>
-  <p class="sys-note">Backup holds your name, completion records, and review schedule — download it as a small file, or copy it as text if downloads don’t work on your phone. Restoring a backup replaces what’s on this device, which is how you move between phone, laptop, and the installed app. PASTE BACKUP also accepts a completion log you saved: that adds its finished weeks back without removing anything.</p>
-  <div class="act">
-    <button class="btn-next" type="button" id="export-btn">DOWNLOAD BACKUP</button>
-    <button class="btn-ghost" type="button" id="copy-backup-btn">COPY BACKUP</button>
-    <button class="btn-ghost" type="button" id="import-btn">RESTORE FROM FILE…</button>
-    <button class="btn-ghost" type="button" id="paste-btn">PASTE BACKUP…</button>
-    <input type="file" id="import-file" accept="application/json,.json" hidden>
-  </div>
-  <div class="paste-form" id="paste-form" hidden>
-    <label class="paste-label" for="paste-text">Paste the backup text you copied — or a completion log you saved — then choose IMPORT.</label>
-    <textarea class="paste-text mono" id="paste-text" rows="4" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
-    <div class="act">
-      <button class="btn-next" type="button" id="paste-import">IMPORT</button>
-      <button class="btn-ghost" type="button" id="paste-cancel">CANCEL</button>
-    </div>
-  </div>
-  <div class="confirm warn" id="import-confirm" hidden>
-    <p id="import-confirm-text"></p>
-    <div class="act">
-      <button class="btn-next" type="button" id="import-replace">REPLACE DATA</button>
-      <button class="btn-ghost" type="button" id="import-cancel">CANCEL</button>
-    </div>
-  </div>
-  <p class="status-msg" id="backup-msg" aria-live="polite"></p>
-</section>
-
-<section class="sys-block" aria-labelledby="reset-h">
-  <h2 id="reset-h" class="panel-label mono">RESET</h2>
-  <p class="sys-note">Clearing the queue keeps your completion records. A full reset deletes them too — you’ll be asked to confirm.</p>
-  <div class="act">
-    <button class="btn-ghost" type="button" id="clear-queue-btn">CLEAR REVIEW QUEUE</button>
-    <button class="btn-danger" type="button" id="full-reset-btn">FULL RESET</button>
-  </div>
-  <div class="confirm warn" id="clear-confirm" hidden>
-    <p id="clear-confirm-text"></p>
-    <div class="act">
-      <button class="btn-next" type="button" id="clear-yes">CLEAR QUEUE</button>
-      <button class="btn-ghost" type="button" id="clear-cancel">CANCEL</button>
-    </div>
-  </div>
-  <div class="confirm" id="reset-confirm" hidden>
-    <p id="reset-confirm-text"></p>
-    <div class="act">
-      <button class="btn-next" type="button" id="reset-backup">DOWNLOAD BACKUP FIRST</button>
-      <button class="btn-danger" type="button" id="reset-yes">ERASE EVERYTHING</button>
-      <button class="btn-ghost" type="button" id="reset-cancel">CANCEL</button>
-    </div>
-  </div>
-  <p class="status-msg" id="reset-msg" aria-live="polite"></p>
-</section>
-
-<script type="module" src="/assets/js/systems-page.js"></script>
+{# The Progress page used to be here, and old announcements still link to it. #}
+<h1>This page has moved</h1>
+<p>Your completion record is now on the Progress page.</p>
+<p class="actions"><a class="btn primary" href="/progress/">Go to Progress</a></p>

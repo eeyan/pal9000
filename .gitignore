@@ -19,7 +19,21 @@ PLAN.md
 # Local Netlify folder
 .netlify
 
+# What `npm run dev` saves
+.dev/
+
 # local tool state
 .claude/*
 !.claude/skills/
 .playwright-cli/
+
+# About students, and this repository is public: what the checker and the digest read
+# and write, wherever it was saved, and decisions about one student
+*.zip
+*.csv
+/*.txt
+/*.html
+scripts/grading.local.json
+
+# Test reports
+.vitest/

@@ -1,0 +1,11 @@
+---
+layout: layout.njk
+title: Send feedback
+permalink: /feedback/
+script: feedback.js
+css: [feedback]
+---
+<h1>Send feedback</h1>
+<p>Tell your instructor what does not work or what would help you. The site sends your message without your name, so your instructor cannot see who wrote it.</p>
+<p>Need an answer? Message your instructor on {{ term.lms }}.{% if term.serverCopy %} Is some of your work missing? <a href="/connect/">Connect this device</a> to get it back.{% endif %}</p>
+<div id="message"></div>
