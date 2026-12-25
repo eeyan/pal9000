@@ -511,6 +511,43 @@ describe('housekeeping', () => {
     for (const [, row] of w.store.rows) expect(JSON.parse(row.json).gone).toBeGreaterThan(0);
   });
 
+  // The host's lists can be a minute behind.
+  it('a record that a list does not show yet loses nothing in the nightly run', async () => {
+    const store = memoryStore();
+    let hidden = null;
+    const w = world({ store: { ...store, list: async (prefix) => (await store.list(prefix)).filter((key) => key !== hidden) } });
+    const [phone, laptop] = [await student(w, 1), await student(w, 2)];
+    const { key } = await phone.call('key');
+    const { pass } = laptop;
+    await phone.invite(laptop);
+    w.now += 2 * DAY;
+    phone.doc = finish(phone.doc, 3);
+    await phone.sync();
+    hidden = `acct/${phone.pass.split('.')[0]}`;
+    await w.api.tidy();
+
+    Object.assign(laptop, { pass, cookie: null }); // it never heard that its record was combined
+    expect((await laptop.sync()).status).toBe(200);
+    expect((await phone.call('copies')).copies.length).toBeGreaterThan(0);
+    const newPhone = w.device();
+    expect((await newPhone.join(key)).status).toBe(200);
+    expect(weeks(newPhone)).toEqual(['1', '2', '3']);
+  });
+
+  it('a device that was forgotten in a drawer does not bring back what was deleted', async () => {
+    const w = world();
+    const [phone, laptop] = [await student(w, 1), w.device()];
+    await phone.invite(laptop);
+    await phone.call('erase', { confirm: true });
+    w.now += 100 * DAY;
+    await w.api.tidy();
+    expect(await laptop.sync()).toMatchObject({ status: 410, error: 'erased' });
+    expect(kinds(w)).toEqual(['acct']); // the empty marker
+    w.now += 301 * DAY; // by now no browser has a pass from then
+    await w.api.tidy();
+    expect(kinds(w)).toEqual([]);
+  });
+
   it('after the promised date everything is gone and saving stops', async () => {
     const w = world({ forgetAfter: T0 + 30 * DAY });
     const d = await student(w, 1);
@@ -526,4 +563,14 @@ describe('housekeeping', () => {
     expect(await d.sync()).toMatchObject({ status: 410, error: 'term-over' });
     expect(w.store.rows.size).toBe(0);
   });
+});
+
+it('with records turned off, no progress is taken in, and the rest goes on', async () => {
+  const w = world({ withRecords: false, routes: { 'POST feedback': async () => new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json' } }) } });
+  const d = w.device();
+  d.doc = finish(d.doc, 1);
+  expect(await d.sync()).toMatchObject({ status: 404, error: 'not-found' });
+  expect(w.store.rows.size).toBe(0);
+  expect((await d.call('feedback')).status).toBe(200);
+  expect((await d.call('health', {}, { method: 'GET' })).status).toBe(200);
 });

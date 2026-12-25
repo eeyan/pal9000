@@ -19,14 +19,15 @@
 //   snap/       sealed copies of a record: one per active day, one per clear
 //
 // Storage and the clock are handed in, so the same code runs on the host, in
-// the dev server and in the tests. More in docs/ARCHITECTURE.md.
+// the dev server and in the tests. With `withRecords: false` no progress is taken
+// in or given out. More in docs/ARCHITECTURE.md.
 
 import { isEmpty, merge, parseDoc, same } from '../src/assets/js/doc.js';
 import { foldTyped, fromCode, fromToken, newKey, open, randomCode, randomId, sameSecret, seal } from './crypto.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const COOKIE_DAYS = 400; // the longest browsers honor
+const PASS_DAYS = 400; // how long a browser keeps the cookie, at the longest
 const BODY_MAX = 512 * 1024;
 const SESSIONS_MAX = 24;
 const PAIR_MS = 15 * 60_000;
@@ -46,7 +47,7 @@ export class HttpError extends Error {
 class Moved extends Error {}
 
 export function createApi({
-  store, term, forgetAfter = null, adminToken = null, routes = {}, clock = Date.now, insecureCookie = false, guessCost = GUESS_COST,
+  store, term, withRecords = true, forgetAfter = null, adminToken = null, routes = {}, clock = Date.now, insecureCookie = false, guessCost = GUESS_COST,
   log = () => {}, pause = (ms) => new Promise((r) => { setTimeout(r, ms); }),
 }) {
   const cookieName = insecureCookie ? 'pal' : '__Host-pal';
@@ -121,10 +122,14 @@ export function createApi({
   }
 
   // What the record held before the day's first change, and before every clear.
+  const kept = new Set(); // copies known to be there, so that the day's other saves don't try again
   async function keepCopy(row, clearing, now) {
-    const name = new Date(now).toISOString().slice(0, clearing ? 19 : 10).replaceAll(':', '');
+    const key = `snap/${row.id}/${term}/${new Date(now).toISOString().slice(0, clearing ? 19 : 10).replaceAll(':', '')}`;
+    if (kept.has(key)) return;
     try {
-      await store.set(`snap/${row.id}/${term}/${name}`, row.docs[term], { ifNew: true });
+      await store.set(key, row.docs[term], { ifNew: true });
+      if (kept.size > 10_000) kept.clear();
+      kept.add(key);
     } catch (err) {
       log('keeping a copy failed', err?.message); // worth knowing, not worth failing a save over
     }
@@ -171,7 +176,7 @@ export function createApi({
     });
   }
 
-  function cookieFor(pass, maxAge = COOKIE_DAYS * 86_400) {
+  function cookieFor(pass, maxAge = PASS_DAYS * 86_400) {
     return `${cookieName}=${pass}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${insecureCookie ? '' : '; Secure'}`;
   }
 
@@ -389,8 +394,9 @@ export function createApi({
     return json(200, { ok: true, doc: parseDoc(await open(k, sealed, docLabel(acct.id)), term) });
   }
 
-  // Everything in the record is deleted. What stays is an empty marker, so that
-  // the student's other devices learn of it instead of uploading again.
+  // Everything in the record is deleted. What stays is an empty marker, for as
+  // long as another device of the student's may still have a pass: it would
+  // upload everything again. (Nor can an older copy that is put back.)
   async function erase({ req, body, now }) {
     if (body.confirm !== true) throw new HttpError(400, 'confirm');
     const who = await mustBeIn({ req, body });
@@ -429,34 +435,43 @@ export function createApi({
     const over = isOver(now);
     const records = new Map();
     await each(await store.list('acct/'), async (key) => { records.set(key.slice(5), await read(key)); });
+    // A list may be a minute out of date. So nothing is given up because a record
+    // isn't in it: the record itself is asked first.
+    const recordOf = async (id) => {
+      if (!records.has(id)) records.set(id, await read(at(id)));
+      return records.get(id);
+    };
 
     await each(records.keys(), async (id) => {
       const row = records.get(id);
       if (!row) return;
-      if (row.movedTo && (records.get(row.movedTo)?.gone || !records.has(row.movedTo))) {
-        await markGone(id, records.get(row.movedTo)?.gone ?? now);
-        records.set(id, { gone: now });
-        return;
+      if (row.movedTo) {
+        const to = await recordOf(row.movedTo);
+        if (!to || to.gone) {
+          await markGone(id, to?.gone ?? now);
+          records.set(id, { gone: now });
+          return;
+        }
       }
-      const seen = Math.max(row.created ?? 0, row.gone ?? 0, ...Object.values(row.sessions ?? {}).map((s) => s.seen));
-      const stale = !row.docs?.[term] && !row.movedTo && now - seen > COPY_DAYS * DAY;
+      const seen = Math.max(row.created ?? 0, ...Object.values(row.sessions ?? {}).map((s) => s.seen));
+      const stale = row.gone ? now - row.gone > PASS_DAYS * DAY : !row.docs?.[term] && !row.movedTo && now - seen > COPY_DAYS * DAY;
       if (over || stale) {
         await drop(at(id), 'records');
-        records.delete(id);
+        records.set(id, null);
       } else if (row.docs && Object.keys(row.docs).some((t) => t !== term)) {
         await swap(at(id), (x) => (x?.docs ? { ...x, docs: x.docs[term] ? { [term]: x.docs[term] } : {} } : undefined));
       }
     });
-    const lives = (id) => records.has(id) && !records.get(id)?.gone;
+    const living = async (id) => { const row = await recordOf(id); return row && !row.gone ? row : null; };
 
     await each(await store.list('snap/'), async (key) => {
       const [, id, ofTerm, name] = key.split('/');
-      if (!lives(id) || ofTerm !== term || now - Date.parse(name.slice(0, 10)) > COPY_DAYS * DAY) await drop(key, 'copies');
+      if (ofTerm !== term || now - Date.parse(name.slice(0, 10)) > COPY_DAYS * DAY || !(await living(id))) await drop(key, 'copies');
     });
     await each(await store.list('pair/'), async (key) => { if (!((await read(key))?.until > now)) await drop(key, 'codes'); });
     await each(await store.list('key/'), async (key) => {
       const row = await read(key);
-      if (row && !(now - row.made < DAY) && !(lives(row.acct) && records.get(row.acct).key?.tag === key.slice(4))) await drop(key, 'codes');
+      if (row && !(now - row.made < DAY) && (await living(row.acct))?.key?.tag !== key.slice(4)) await drop(key, 'codes');
     });
     // What students wrote to the instructor, and the class totals (feedback.js, stats.js).
     if (over) for (const prefix of ['feedback/', 'stats/']) await each(await store.list(prefix), (key) => store.delete(key));
@@ -484,7 +499,7 @@ export function createApi({
     const name = `${req.method} ${path}`;
     try {
       if (name === 'GET health') return await health();
-      const route = table[name] ?? more[name];
+      const route = (withRecords && table[name]) || more[name];
       if (!route) throw new HttpError(404, 'not-found');
       const now = clock();
       if (path.startsWith('admin/')) await adminOnly(req, ip, now);
