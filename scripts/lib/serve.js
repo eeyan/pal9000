@@ -5,8 +5,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { createApi } from '../../server/api.js';
-import { feedbackRoutes } from '../../server/feedback.js';
-import { statsRoutes } from '../../server/stats.js';
+import { routes } from '../../server/host.js';
 import { memoryStore } from '../../server/store-memory.js';
 import { SERVER_COPY, TERM } from '../../src/assets/js/term.js';
 
@@ -32,7 +31,7 @@ const HEADERS = Object.fromEntries([...HOST.matchAll(/^\s*([\w-]+) = "(.*)"$/gm)
 // `rewrite(path, body)` can change a file on its way out.
 export async function serve(dir, { port = 0, store = memoryStore(), clock = Date.now, adminToken = null, rewrite = (path, body) => body, log = console.error } = {}) {
   const api = createApi({
-    store, term: TERM.id, forgetAfter: null, adminToken, clock, routes: { ...feedbackRoutes, ...statsRoutes }, insecureCookie: true, log,
+    store, term: TERM.id, withRecords: SERVER_COPY, forgetAfter: null, adminToken, clock, routes, insecureCookie: true, log,
   });
   const site = { store, api, down: false };
 
@@ -46,7 +45,7 @@ export async function serve(dir, { port = 0, store = memoryStore(), clock = Date
   async function answer(req, res) {
     if (site.down) { req.socket.destroy(); return; }
     const url = new URL(req.url, `http://${req.headers.host}`);
-    if (url.pathname.startsWith('/api/') && SERVER_COPY) {
+    if (url.pathname.startsWith('/api/')) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const reply = await api.handle(new Request(url, {
