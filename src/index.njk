@@ -5,7 +5,7 @@ script: home.js
 css: [weeks, home]
 ---
 <section id="next" class="next">
-  <p class="label kicker">{{ term.course }} · {{ term.courseTitle }} · {{ term.label }}</p>
+  <p class="label kicker">{{ term.course }} · {{ term.courseTitle }} · {{ term.label | replace(' ', '&nbsp;') | safe }}</p>
   <h1><span class="hello">Hello.</span> Ready to practice?</h1>
   <p id="next-text">Answer a short set of questions each week. Questions you miss come back for review. Before each test, submit your completion record on {{ term.lms }}.</p>
   <div id="next-action"></div>
