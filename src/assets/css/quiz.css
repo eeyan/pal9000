@@ -78,8 +78,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .dock .btn { flex: 1 0 100%; }
 .dock .problem { margin: 0; }
 @media (min-width: 45rem) { .dock .btn { flex: 0 0 16rem; } }
-/* Little height, or very large type: let the question have the screen. */
-@media (max-height: 26rem), (max-width: 15rem) { .dock, .quiz-bar { position: static; } }
 
 /* ---------- the result ---------- */
 
@@ -101,6 +99,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .source { margin: var(--s4) 0 var(--s2); }
 .tools { display: flex; flex-wrap: wrap; column-gap: var(--s5); font-size: var(--ui); }
 .tools > * { display: inline-flex; align-items: center; min-height: 48px; }
+
+/* Little height, or very large type: let the question have the screen. */
+@media (max-height: 26rem) { .dock, .quiz-bar { position: static; } .verdict { scroll-margin-top: 0; } }
+@container page (max-width: 13em) { .dock, .quiz-bar { position: static; } .verdict { scroll-margin-top: 0; } }
 
 /* ---------- the end ---------- */
 
@@ -129,6 +131,6 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
 @media (forced-colors: active) {
   .option:has(input:checked) { outline: 3px solid Highlight; }
-  .dot.filled, .dot.right { background: CanvasText; }
+  .dot.filled, .dot.right, .sheet.small .now::after { background: CanvasText; }
   .option.right, .option.wrong { border-width: 3px; }
 }

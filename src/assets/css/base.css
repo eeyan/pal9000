@@ -80,7 +80,8 @@ body {
 
 /* One column, the width of a readable line. */
 .page, .site-head, .site-foot, .notices { width: min(42.5rem, 100% - 2.5rem); margin-inline: auto; }
-.page { flex: 1; padding-bottom: var(--s7); }
+/* (A container, so that a page can also give way when the type is large for its width.) */
+.page { flex: 1; padding-bottom: var(--s7); container: page / inline-size; }
 
 h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: break-word; }
 h1 { font-size: var(--title); margin-bottom: var(--s4); }
