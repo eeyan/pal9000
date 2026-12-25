@@ -25,16 +25,18 @@ const DOUBLE_TAP_MS = 400;
 //   back,       { href, text }: the way out
 //   complete,   (doc, sitting, now) → doc: what to record, in the same write,
 //               when every question has a first answer
-//   finish,     (root, sitting, { arriving }) draws the end; `arriving` when the
-//               page opened on it
+//   finish,     (root, sitting, { arriving }) draws the end
 // })
 // → { show, begin, busy }
 //   show()       go on with the sitting there is
 //   begin(setup) start a new one: { ids, label, atEnd, mix } (startSitting)
+// Both move the focus to what they show, except with `{ arriving: true }`, for a
+// page that has just been opened.
 export function createQuiz(root, { store, key, questions, mode, back, complete = (doc) => doc, finish }) {
   let shown = null; //   what is on screen, so that news from elsewhere redraws only if it matters
   let drawnAt = 0;
   let planned = null; // { setup, s, after }: begun on this page, but nothing answered yet
+  let open = false; //   until the page asks for it, the root is the page's own
 
   const nameOf = (s, at) => `${s.at} ${at.phase} ${at.id} ${at.again}`;
   // A double tap must not go through to the button that takes the first one's place.
@@ -48,18 +50,18 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
   const stillPlanned = (doc) => planned !== null && (stored(doc)?.at ?? 0) === planned.after;
   const current = () => (stillPlanned() ? planned.s : stored());
 
-  function begin(setup) {
+  function begin(setup, how) {
+    open = true;
     planned = { setup, s: sitting(startSitting(store.doc, key, setup, store.now()), key), after: stored()?.at ?? 0 };
-    draw();
+    draw(how);
   }
 
-  function draw() {
+  function draw({ arriving = false } = {}) {
     const s = current();
     if (!s) return;
     const at = position(s, questions);
     const name = nameOf(s, at);
     if (name === shown) return;
-    const arriving = shown === null;
     shown = name;
     drawnAt = performance.now();
     if (at.phase === 'done') { finish(root, s, { arriving }); return; }
@@ -180,10 +182,13 @@ export function createQuiz(root, { store, key, questions, mode, back, complete =
     return button;
   }
 
-  store.subscribe(draw);
+  store.subscribe(() => { if (open) draw(); });
 
   return {
-    show: draw,
+    show(how) {
+      open = true;
+      draw(how);
+    },
     begin,
     // Would reloading the page now take something away, or move it under someone's eyes?
     busy: () => !document.hidden || Boolean($('input[name="answer"]:checked:enabled', root)),

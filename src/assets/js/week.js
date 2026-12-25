@@ -31,7 +31,7 @@ const quiz = createQuiz(root, {
 });
 
 // The first time in the bank's order, the same for everyone; after that mixed.
-const begin = () => quiz.begin({ ids: [...questions.keys()], mix: Boolean(bestAttempt(store.doc, week)) });
+const begin = (how) => quiz.begin({ ids: [...questions.keys()], mix: Boolean(bestAttempt(store.doc, week)) }, how);
 
 function finish(box, s, { arriving }) {
   const { right, total, missed } = tally(s, questions);
@@ -79,7 +79,7 @@ function onward(complete) {
   const next = openWeeks().find((w) => set.weeks.includes(w.week) && w.week !== week && ['new', 'started'].includes(weekStatus(store.doc, w, store.now()).state));
   const due = dueNow().length;
   const go = (href, text) => h('a', { class: 'btn primary', href }, text);
-  const again = (kind) => h('button', { type: 'button', class: `btn ${kind}`, onclick: begin }, `Take week ${week} again`);
+  const again = (kind) => h('button', { type: 'button', class: `btn ${kind}`, onclick: () => begin() }, `Take week ${week} again`);
   if (!complete) return h('p', { class: 'actions' }, again('primary'), h('a', { class: 'btn', href: '/' }, 'All weeks'));
   return h('p', { class: 'actions' },
     status.complete === status.of && status.submitted !== 'yes' && !status.over ? go(`/progress/#${testKey(set)}`, `Submit for ${set.test}`)
@@ -99,9 +99,9 @@ function setLine() {
 
 function open() {
   const best = bestAttempt(store.doc, week);
-  if (sitting(store.doc, `week-${week}`)) quiz.show();
+  if (sitting(store.doc, `week-${week}`)) quiz.show({ arriving: true });
   else if (best) results(root, { right: best.score, total: best.total, arriving: true });
-  else begin();
+  else begin({ arriving: true });
 }
 
 await ready;
