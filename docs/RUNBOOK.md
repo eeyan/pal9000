@@ -96,7 +96,9 @@ grep -h -B4 -A4 -E "^ +(check|dated):" content/questions/week-*.yaml
 
 Then `npx vitest run tests/unit/bank.test.js`, which names every question that has a problem.
 
-**4. Set up the host** (Netlify) **(untried)**, before the first `[deploy]` of the semester.
+**4. Set up the host** (Netlify) **(untried)**, at the latest before the `[deploy]` that opens week 1. The site can be
+online without it, as it was from December 29, 2026 on, and saves students' work. But their messages wait unread, and
+`digest` and all of `pal` except `health` stay locked out.
 
 - *The plan.* When its credits are used up, every site of the account stops until the next month. In December 2026 each
   `[deploy]` cost 15 of them, and the free plan had 300 a month. Look under the team's billing page, and keep enough for
@@ -136,7 +138,7 @@ git push -u origin start-fall-2027
 gh pr create --fill
 ```
 
-The last line of the answer ends with the number of the pull request. Some minutes later, with 12 for that number, in a
+The last line of the answer ends with the number of the pull request. A minute later, with 12 for that number, in a
 terminal window of its own, because it gets the token of the previews **(untried)**:
 
 ```sh
@@ -184,8 +186,9 @@ Everything is on `main` already? `git commit --allow-empty -m "Fall 2027 is onli
 
 It can stay like that for weeks: it says "No week is open yet" and "Date to be announced", and has no question in it.
 
-Some minutes later, `npm run pal -- health` says FA2027, and `npm run pal -- check` that all changes were kept. If it
-still has the old semester, go on as in [Every week](#every-week), step 3.
+A minute later, `npm run pal -- health` says FA2027, and `npm run pal -- check` that all changes were kept. (In December
+2026 it was online 21 seconds after the push.) If it still has the old semester after five minutes, go on as in
+[Every week](#every-week), step 3.
 
 **The next day**, `npm run pal -- summary` has to show last night at "Last nightly clean-up". If it says "none yet",
 nothing will be deleted on the day that you promised. In Netlify, Functions → `tidy` has its log, and "Run now" starts
@@ -254,18 +257,19 @@ it once more. Otherwise:
 git commit -m "Week 4 is open [deploy]" content/questions/week-04.yaml && git push
 ```
 
-**3. See that it is there**, some minutes later:
+**3. See that it is there**, a minute later:
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' https://pal9000.app/week-4/
 ```
 
-`200` is yes, `404` is not yet. If it is still `404` after ten minutes:
+`200` is yes, `404` is not yet. If it is still `404` after five minutes:
 
 - `git log -1 --format=%s origin/main` has to show `[deploy]`. If something else was pushed after it:
   `git commit --allow-empty -m "Week 4 is open [deploy]" && git push`
-- In Netlify, look under Deploys **(untried)**. "Failed": the end of its log says why, and the version before stays
-  online. Nothing new at all: look for a notice that the account is paused.
+- In Netlify, look under Deploys. Failed **(untried)**: the end of its log says why, and the version before stays
+  online. Nothing new at all: look for a notice that the account is paused. Each push without `[deploy]` is in that list
+  too, as "Canceled build due to no content change". That is how it should be.
 
 **4. Tell the class**: the weekly announcement. Whoever has the site on the home screen gets the new week the next time
 they open it with a connection.
@@ -528,7 +532,8 @@ at the end of `netlify.toml`, and another old address needs the same two:
 
 - `/sw.js` is answered with `src/sw-gone.js`, which removes the pages that a browser has stored for that address, and
   then itself. Without this rule they would stay for good and open whenever the connection is slow, because a browser
-  takes no service worker from a redirect. (Tried with the fall's version in three browsers.)
+  takes no service worker from a redirect. (On December 29, 2026 the fall's version went away like this in three
+  browsers, and what a student had done stayed.)
 - Everything else is redirected, with `force = true` and the status 302. (Browsers remember a 301 for good, and then
   there is no way back.)
 
