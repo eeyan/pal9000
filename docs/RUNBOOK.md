@@ -83,18 +83,13 @@ Progress, and your last day under "How long is it kept?" on Privacy.
 Then let your phone remind you. Put a line with a 📅 into `pal9000/TODO.md` in the planning folder for each of these: 14,
 7 and 1 day before each test, the day after it, and the day after `forgetAfter`, when you have to delete your copies.
 
-**3. Look at the marked questions.**
+**3. Leave the marked questions for their week.** Some wait for a fact that somebody has to look up, and stay off the site
+until then. Some are tied to the time they were written. You settle them when you review their week: [Every
+week](#every-week), step 1. To see them all:
 
 ```sh
 grep -h -B4 -A4 -E "^ +(check|dated):" content/questions/week-*.yaml
 ```
-
-- `check` says which fact somebody has to look up. The question stays off the site until you delete that line.
-- `dated` says what ties the question to its time. Does it still make sense? The line stays.
-- To retire a question, write `status: rejected` and a `note:` that says why. Don't delete it: its id would be used
-  again.
-
-Then `npx vitest run tests/unit/bank.test.js`, which names every question that has a problem.
 
 **4. Set up the host** (Netlify) **(untried)**, at the latest before the `[deploy]` that opens week 1. The site can be
 online without it, as it was from December 29, 2026 on, and saves students' work. But their messages wait unread, and
@@ -237,11 +232,22 @@ At the end, delete the folder and `scripts/grading.local.json`.
 
 After class.
 
-**1. Read the week** as a student does: `npm run dev -- --drafts`, then http://localhost:8080/week-4/. Is one of its
-questions marked? `grep -h -B4 -A4 -E "^ +(check|dated):" content/questions/week-04.yaml`
+**1. Review its questions**, before the week is open. Read them as a student does: `npm run dev -- --drafts`, then
+http://localhost:8080/week-4/. Then settle the marked ones. Those with a `check` aren't on that page:
+
+```sh
+grep -h -B4 -A4 -E "^ +(check|dated):" content/questions/week-04.yaml
+```
+
+- `check` says which fact somebody has to look up. The question stays off the site until you delete that line.
+- `dated` says what ties the question to its time. Does it still make sense? The line stays.
+- To retire a question, write `status: rejected` and a `note:` that says why. Don't delete it: its id would be used
+  again.
+
+Claude can look things up for you: "Let's review week 4." What depends on your class is still yours to decide.
 
 New questions from this class? Put the readings or the transcript into `content/sources/week-04/`, and ask Claude for
-them (the `question-pipeline` skill). You decide about each one on the review page. Do that before the week is open.
+them (the `question-pipeline` skill). You decide about each one on the review page.
 
 **2. Open it.**
 

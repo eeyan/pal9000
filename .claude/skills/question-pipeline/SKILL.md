@@ -1,6 +1,6 @@
 ---
 name: question-pipeline
-description: PAL 9000 question pipeline — writing a week's candidate questions (gen-v5, through the API or in a session), the lint, a second reader who fixes the batch, the instructor's review page, curate, promote, and correcting or reusing questions that are already in the bank. Use when generating, curating, promoting, editing or reusing any week's questions.
+description: PAL 9000 question pipeline — writing a week's candidate questions (gen-v5, through the API or in a session), the lint, a second reader who fixes the batch, the instructor's review page, curate, promote, the review of a week before it opens, and correcting or reusing questions that are already in the bank. Use when reviewing a week, or when generating, curating, promoting, editing or reusing any week's questions.
 ---
 
 # From the readings to a week of questions
@@ -30,6 +30,17 @@ The bank is `content/questions/week-NN.yaml`. Weeks 1–11 have questions from F
 | `source.doc`, `source.loc` | The file and the place in it, for us |
 
 A week is on the site when its file says `published: true`. That is the instructor's decision, week by week.
+
+# Reviewing a week before it opens
+
+"Let's review week 5." The marked questions are settled here, each in its own week and not all at once before the semester.
+
+1. Find the questions with `check` or `dated` in the week's file. Look up what can be looked up: in the source if it is on this machine, otherwise in a public copy or on an official page. Write down where it says so. Nothing found? Say that, and don't answer from memory.
+2. Show the instructor each of them in full, right answer first, with what you found and one suggestion: keep it, this new wording, or retire it. "Keep it only if you will teach it again" is a question only the instructor can answer.
+3. Do what was decided. Settled: delete the `check` line; a `dated` line stays. Retired: `status: rejected` and a `note`. Then `npx vitest run tests/unit/bank.test.js`.
+4. New questions from this week's class go through the steps at the top. Finish both before the week opens.
+
+Opening the week comes after that: `docs/RUNBOOK.md`, "Every week".
 
 # Changing a question that is already in the bank
 
